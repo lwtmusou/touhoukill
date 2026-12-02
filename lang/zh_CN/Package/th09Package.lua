@@ -391,8 +391,8 @@ return
 	["#yuma"] = "战无不胜的刚欲同盟盟主",
 	["designer:yuma"] = "秦朵露",
 
-	["illustrator:yuma"] = "谁",
-	["origin:yuma"] = "多少",
+	["illustrator:yuma"] = "久蒼穹",
+	["origin:yuma"] = "p号：93873237；个人id：66038798",
 
 	["yucan"] = "欲喰",
 	[":yucan"] = "你需要使用基本牌时，可展示任意名角色的共计三张手牌，若这些牌均是或不是基本牌，你将展示的牌当此牌使用。<font color=\"green\"><b>每回合限一次。</b></font>",
