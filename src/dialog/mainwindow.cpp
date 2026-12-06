@@ -452,8 +452,10 @@ void MainWindow::openReplay(const QString &filename)
         const bool converted = task->converted();
         const QString path = task->result();
 
+        // 立即删除。上面排队的 show() 绑的是 progress，deleteLater() 会让它
+        // 有机会先把提示框放出来，再随延迟删除消失，画面闪一下。
         progress->close();
-        progress->deleteLater();
+        delete progress;
         task->deleteLater();
 
         if (cancelled) {
