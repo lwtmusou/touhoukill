@@ -93,3 +93,11 @@ d3dcompiler_47.dll
 /libgcc*.dll
 /libstdc++-6.dll
 /libwinpthread-1.dll
+
+# Local build products and study notes
+build_*.log
+qmake_config.log
+sanguosha_wrap.cpp
+QSanguosha_resource.rc
+/cardtables.json
+/workspace/
