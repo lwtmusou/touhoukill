@@ -2,6 +2,1019 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="zh_CN">
 <context>
+    <name>AITestCardListDialog</name>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="925"/>
+        <source>牌名</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="925"/>
+        <source>花色点数</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="926"/>
+        <source>视为延时锦囊</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="926"/>
+        <source>横置</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="945"/>
+        <source>每类装备位只能放一件；勾选「横置」的装备以横置状态进场，其余正常。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="946"/>
+        <source>判定区里同名的延时锦囊只能有一张；非延时牌要逐张指定被视为哪一种延时锦囊。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="948"/>
+        <source>添加牌...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="949"/>
+        <source>删除选中</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="974"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1017"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1243"/>
+        <source>不能重复</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="975"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1244"/>
+        <source>判定区里已经有「%1」了，同名延时锦囊只能有一张。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1010"/>
+        <source>还不能应用</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1011"/>
+        <source>「%1」不是延时锦囊，请删除后重新添加，并指定它被视为哪一种。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1018"/>
+        <source>判定区里已经有「%1」了。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1102"/>
+        <source>任意</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1110"/>
+        <source>勾选后这件装备以横置状态进场</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1173"/>
+        <source>转化</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1174"/>
+        <source>「%1」被视为哪一种延时锦囊：</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1177"/>
+        <source>确定</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1178"/>
+        <source>取消</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1194"/>
+        <source>选择装备牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1194"/>
+        <source>选择判定区牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1229"/>
+        <source>装备位已占用</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1230"/>
+        <source>「%1」所在的装备位已经有牌了，请先删除。</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AITestCardPickDialog</name>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="460"/>
+        <source>输入关键字筛选…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="462"/>
+        <source>已在其它座位或其它区域用掉的牌不会出现在列表里。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="469"/>
+        <source>基本牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="471"/>
+        <source>锦囊牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="473"/>
+        <source>装备牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="477"/>
+        <source>牌名</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="477"/>
+        <source>花色</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="477"/>
+        <source>点数</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="513"/>
+        <source>添加 →</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="514"/>
+        <source>← 移除</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="515"/>
+        <source>清空</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AITestDialog</name>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="225"/>
+        <source>黑桃</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="227"/>
+        <source>红桃</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="229"/>
+        <source>梅花</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="231"/>
+        <source>方块</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="277"/>
+        <source>确定</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="278"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1832"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2097"/>
+        <source>取消</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1658"/>
+        <source>自定义剧场 —— 局面配置</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1667"/>
+        <source>刷新</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1668"/>
+        <source>另存为...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1669"/>
+        <source>导入...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1674"/>
+        <source>预设方案</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1684"/>
+        <source>座位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1684"/>
+        <source>控制</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1684"/>
+        <source>武将</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1685"/>
+        <source>体力 / 上限 / 下限</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1685"/>
+        <source>摸牌 / 恢复轮</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1686"/>
+        <source>手牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1686"/>
+        <source>装备</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1686"/>
+        <source>判定</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1686"/>
+        <source>标记</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1686"/>
+        <source>X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1712"/>
+        <source>身份局</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1713"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2272"/>
+        <source>斗地主</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1714"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2274"/>
+        <source>欢乐成双</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1715"/>
+        <source>国战</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1719"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2819"/>
+        <source>%1 人</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1722"/>
+        <source>增加座位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1723"/>
+        <source>删除座位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1724"/>
+        <source>删除选中的座位；没有选中时删除最后一座</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1725"/>
+        <source>上移</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1726"/>
+        <source>下移</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1727"/>
+        <source>把选中的座位和上面一位交换</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1728"/>
+        <source>把选中的座位和下面一位交换</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1733"/>
+        <source>锁定后，随机座位与随机武将都按这个种子复现</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1736"/>
+        <source>锁定种子</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1739"/>
+        <source>锁定座位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1740"/>
+        <source>勾选后按「控制」列固定人机位置；不勾选则随机分配座位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1743"/>
+        <source>模式</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1746"/>
+        <source>人数</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1760"/>
+        <source>身份局选项</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1762"/>
+        <source>内奸数量随人数变化：6 人可选双内奸，8 / 10 人还可选无内奸</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1770"/>
+        <source>内奸胜利需要存活：忠臣 ≤</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1771"/>
+        <source>内奸获胜时，场上存活的忠臣数不大于这个值</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1772"/>
+        <source>内奸数量</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1778"/>
+        <source>反贼 ≤</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1779"/>
+        <source>内奸获胜时，场上存活的反贼数不大于这个值</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1785"/>
+        <source>国战模式选项</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1787"/>
+        <source>不使用奖励</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1788"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1791"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1794"/>
+        <source>立刻结算奖励</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1789"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1792"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1795"/>
+        <source>延迟结算奖励</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1797"/>
+        <source>通常</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1798"/>
+        <source>始终摸3张</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1803"/>
+        <source>首亮奖励</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1805"/>
+        <source>珠联璧合</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1807"/>
+        <source>半血奖励</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1809"/>
+        <source>野心家击杀</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1831"/>
+        <source>应用</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1918"/>
+        <source>新方案（全随机）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1950"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2260"/>
+        <source>机器人</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1951"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2259"/>
+        <source>玩家</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1957"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2287"/>
+        <source>随机</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1958"/>
+        <source>自选...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1971"/>
+        <source>默认</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1986"/>
+        <source>摸牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1990"/>
+        <source>不恢复</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1999"/>
+        <source>初始手牌：开局摸牌数（起手手牌总数）+ 指定牌，余量随机；未设置时沿用默认 4 张</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2004"/>
+        <source>X（额外武将牌）：仅神封兽鵺可用，最多 3 张</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2094"/>
+        <source>删除武将</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2095"/>
+        <source>从候选列表里删除「%1」？</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2096"/>
+        <source>删除</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2126"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2128"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2142"/>
+        <source>%1 张</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2127"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2128"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2130"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2142"/>
+        <source>无</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2127"/>
+        <source>%1 件</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2130"/>
+        <source>%1 项</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2131"/>
+        <source>标记 %1 项，标记牌 %2 种</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2231"/>
+        <source>单内奸</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2233"/>
+        <source>双内奸</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2235"/>
+        <source>无内奸</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2262"/>
+        <source>%1号 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2264"/>
+        <source>·%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2270"/>
+        <source>国战 %1 人</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2276"/>
+        <source>身份局 %1 人</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2279"/>
+        <source>（双内奸）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2281"/>
+        <source>（无内奸）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2284"/>
+        <source>当前方案：%1，%2，种子 %3
+%4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2286"/>
+        <source>座位锁定</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2286"/>
+        <source>座位随机</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2491"/>
+        <source>第 %1 座 · 装备区</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2492"/>
+        <source>第 %1 座 · 判定区</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2529"/>
+        <source>第 %1 座 · X（额外武将牌）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2633"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2639"/>
+        <source>无法保存</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2633"/>
+        <source>无法创建目录：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2639"/>
+        <source>无法写入：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2649"/>
+        <source>保存方案</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2667"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2712"/>
+        <source>配置不可用</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2670"/>
+        <source>已保存并载入：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2675"/>
+        <source>导入方案</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2687"/>
+        <source>导入失败</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2687"/>
+        <source>无法复制到：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2696"/>
+        <source>已导入：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2702"/>
+        <source>无法应用</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2702"/>
+        <source>至少要保留一个座位。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2723"/>
+        <source>新建方案（全随机）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2725"/>
+        <source>身份局 5 人（全随机）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2726"/>
+        <source>身份局 6 人（全随机）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2727"/>
+        <source>身份局 8 人（全随机）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2741"/>
+        <source>%1（%2 座）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2772"/>
+        <source>无法读取：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2781"/>
+        <source>解析失败：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="2867"/>
+        <source>已载入：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AITestHandDialog</name>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="626"/>
+        <source>初始手牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="637"/>
+        <source>全部明置</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="638"/>
+        <source>把表格里所有指定牌的「明置」一起勾上</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="648"/>
+        <source>牌名</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="648"/>
+        <source>花色点数</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="648"/>
+        <source>张数</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="648"/>
+        <source>明置</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="665"/>
+        <source>添加牌...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="666"/>
+        <source>删除选中</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="675"/>
+        <source>初始手牌数</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="676"/>
+        <source>开局每人摸的牌数，也就是起手手牌总数（默认 4 张）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="690"/>
+        <source>新增的手牌默认暗置（只有该座位自己看得到）；勾选「明置」后这些牌对所有人可见，手牌数不变。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="718"/>
+        <source>张数不对</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="719"/>
+        <source>指定牌共 %1 张，超过手牌总数 %2 张。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="776"/>
+        <source>任意</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="790"/>
+        <source>勾选后这张牌开局即明置：所有玩家可见，但仍计入手牌数</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="827"/>
+        <source>选择手牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="889"/>
+        <source>指定牌 %1 张，已超过总数 %2 张</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="891"/>
+        <source>指定牌 %1 张，其余 %2 张随机</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AITestMarkDialog</name>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1289"/>
+        <source>标记与标记牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1293"/>
+        <source>标记（数值）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1295"/>
+        <source>标记</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1295"/>
+        <source>数值</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1297"/>
+        <source>添加标记...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1298"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1328"/>
+        <source>删除选中</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1309"/>
+        <source>标记牌（武将牌上的牌）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1311"/>
+        <source>牌堆名</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1311"/>
+        <source>牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1311"/>
+        <source>张数</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1323"/>
+        <source>不指定牌时从牌堆随机取；双击一行可以指定具体是哪几张牌。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1326"/>
+        <source>添加牌堆...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1327"/>
+        <source>指定牌...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1484"/>
+        <source>随机</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1499"/>
+        <source>、</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1513"/>
+        <source>没有可加的标记</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1513"/>
+        <source>现有技能用过的标记都已在列表里了。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1517"/>
+        <source>选择标记</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1531"/>
+        <source>没有可加的标记牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1531"/>
+        <source>现有技能用过的标记牌都已在列表里了。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1535"/>
+        <source>选择牌堆</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1550"/>
+        <source>先选一行</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1550"/>
+        <source>请先在列表里选中一个牌堆。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="1578"/>
+        <source>选择标记牌</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>AITestPickDialog</name>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="334"/>
+        <source>输入关键字筛选…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="338"/>
+        <location filename="../src/dialog/aitestdialog.cpp" line="434"/>
+        <source>最多只能添加 %1 张，已选 %2 张</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="358"/>
+        <source>添加 →</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="359"/>
+        <source>← 移除</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="360"/>
+        <source>清空</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="419"/>
+        <source>已达上限</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/aitestdialog.cpp" line="420"/>
+        <source>最多只能添加 %1 张额外武将牌，请先移除已有的。</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AboutUsDialog</name>
     <message>
         <location filename="../src/dialog/AboutUs.cpp" line="13"/>
@@ -12,22 +1025,22 @@
 <context>
     <name>BanlistDialog</name>
     <message>
-        <location filename="../src/server/server.cpp" line="369"/>
+        <location filename="../src/server/server.cpp" line="380"/>
         <source>Select generals that are excluded</source>
         <translation>选择排除的人物</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="401"/>
+        <location filename="../src/server/server.cpp" line="412"/>
         <source>Add ...</source>
         <translation>添加 ...</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="402"/>
+        <location filename="../src/server/server.cpp" line="413"/>
         <source>Remove</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="403"/>
+        <location filename="../src/server/server.cpp" line="414"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
@@ -35,17 +1048,17 @@
 <context>
     <name>BroadcastBox</name>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="670"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="824"/>
         <source>Broadcast</source>
         <translation>广播</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="673"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="827"/>
         <source>Please input the message to broadcast</source>
         <translation>请输入要广播的信息</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="680"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="834"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
@@ -73,7 +1086,7 @@
         <translation>&lt;font color=%1&gt;&lt;b&gt;【%2】&lt;/b&gt; %3&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/core/card.cpp" line="783"/>
+        <location filename="../src/core/card.cpp" line="785"/>
         <source>Subcard must not be virtual card!</source>
         <translation>子卡不能是虚拟卡牌 !</translation>
     </message>
@@ -169,12 +1182,12 @@
         <translation>副将</translation>
     </message>
     <message>
-        <location filename="../src/ui/choosegeneralbox.cpp" line="306"/>
+        <location filename="../src/ui/choosegeneralbox.cpp" line="307"/>
         <source>Please select one general</source>
         <translation>请选择一位人物</translation>
     </message>
     <message>
-        <location filename="../src/ui/choosegeneralbox.cpp" line="306"/>
+        <location filename="../src/ui/choosegeneralbox.cpp" line="307"/>
         <source>Please select the same nationality generals</source>
         <translation>请选择一对同国籍人物</translation>
     </message>
@@ -223,201 +1236,201 @@
 <context>
     <name>Client</name>
     <message>
-        <location filename="../src/client/client.cpp" line="799"/>
+        <location filename="../src/client/client.cpp" line="838"/>
         <source>Your role is %1</source>
         <translation>你的身份是 %1</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="801"/>
+        <location filename="../src/client/client.cpp" line="840"/>
         <source>
  wait for the lord player choosing general, please</source>
         <translation>
 请等待主公选择人物</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1064"/>
+        <location filename="../src/client/client.cpp" line="1105"/>
         <source>The argument (%1) of command %2 does not conform the format %3</source>
         <translation>命令 %2 的参数 (%1) 不符合其格式 %3</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1065"/>
+        <location filename="../src/client/client.cpp" line="1106"/>
         <source>Command format warning</source>
         <translation>命令格式警告</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1144"/>
+        <location filename="../src/client/client.cpp" line="1185"/>
         <source>Do you want to invoke skill [%1] ?</source>
         <translation>你想发动技能“%1”吗?</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1104"/>
+        <location filename="../src/client/client.cpp" line="1145"/>
         <source>&lt;br/&gt; &lt;b&gt;Notice&lt;/b&gt;: %1&lt;br/&gt;</source>
         <translation>&lt;br/&gt; &lt;b&gt;操作提示&lt;/b&gt;: %1&lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1443"/>
+        <location filename="../src/client/client.cpp" line="1687"/>
         <source>Draw pile: &lt;b&gt;%1&lt;/b&gt;, discard pile: &lt;b&gt;%2&lt;/b&gt;, swap times: &lt;b&gt;%3&lt;/b&gt;</source>
         <translation>摸牌堆:&lt;b&gt;%1&lt;/b&gt;,弃牌堆:&lt;b&gt;%2&lt;/b&gt;,洗牌次数:&lt;b&gt;%3&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="743"/>
+        <location filename="../src/client/client.cpp" line="782"/>
         <source>&lt;p align = &quot;center&quot;&gt;Game will start in &lt;b&gt;%1&lt;/b&gt; seconds...&lt;/p&gt;</source>
         <translation>&lt;p align = &quot;center&quot;&gt;游戏将在 &lt;b&gt;%1&lt;/b&gt; 秒后开始...&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1148"/>
+        <location filename="../src/client/client.cpp" line="1189"/>
         <source>Do you want to invoke skill [%1] to %2 ?</source>
         <translation>你想对%2发动技能“%1”吗?</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1174"/>
+        <location filename="../src/client/client.cpp" line="1215"/>
         <source>%1 initiated a vote for disadvataged side to claim capitulation. Click &quot;OK&quot; to surrender or &quot;Cancel&quot; to resist.</source>
         <translation>%1 要求所有人表决是否投降。 点【确定】表示你要投降，点【取消】拒绝向其他玩家投降。</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1188"/>
+        <location filename="../src/client/client.cpp" line="1229"/>
         <source>Do you want to use the luck card?</source>
         <translation>你想使用手气卡吗？</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1225"/>
+        <location filename="../src/client/client.cpp" line="1266"/>
         <source>Do you want to use nullification to trick card %1 from %2?</source>
         <translation>是否对 %2 的 %1 使用【无懈可击】？</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1227"/>
+        <location filename="../src/client/client.cpp" line="1268"/>
         <source>%1 used trick card %2 to %3 &lt;br&gt;Do you want to use nullification?</source>
         <translation>%1 对 %3 使用锦囊【%2】 &lt;br&gt;是否使用【无懈可击】？</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1462"/>
+        <location filename="../src/client/client.cpp" line="1706"/>
         <source>Please discard %1 card(s), include equip</source>
         <translation>请弃置 %1 张牌，包括装备区的牌</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1464"/>
+        <location filename="../src/client/client.cpp" line="1708"/>
         <source>Please discard %1 card(s), only hand cards is allowed</source>
         <translation>请弃置 %1 张手牌</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1467"/>
+        <location filename="../src/client/client.cpp" line="1711"/>
         <source>hand</source>
         <translation>手</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1500"/>
+        <location filename="../src/client/client.cpp" line="1744"/>
         <source>Please give %1 cards to exchange</source>
         <translation>请选择用于交换的 %1 张手牌</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1629"/>
+        <location filename="../src/client/client.cpp" line="1873"/>
         <source>Invalid operation</source>
         <translation>无效的操作</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1631"/>
+        <location filename="../src/client/client.cpp" line="1875"/>
         <source>Operation not implemented</source>
         <translation>操作暂未实现</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1633"/>
+        <location filename="../src/client/client.cpp" line="1877"/>
         <source>Username is incorrect</source>
         <translation>用户名错误</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="2152"/>
-        <location filename="../src/client/client.cpp" line="2156"/>
+        <location filename="../src/client/client.cpp" line="2398"/>
+        <location filename="../src/client/client.cpp" line="2402"/>
         <source>&lt;br/&gt; &lt;b&gt;Source&lt;/b&gt;: %1&lt;br/&gt;</source>
         <translation>&lt;br/&gt; &lt;b&gt;技能来源&lt;/b&gt;: %1&lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="2154"/>
+        <location filename="../src/client/client.cpp" line="2400"/>
         <source>Please choose a player</source>
         <translation>请选择一名玩家</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1625"/>
+        <location filename="../src/client/client.cpp" line="1869"/>
         <source>Game is over now</source>
         <translation>游戏已经结束</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1627"/>
+        <location filename="../src/client/client.cpp" line="1871"/>
         <source>Invalid signup string</source>
         <translation>无效的登录字符串</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1635"/>
+        <location filename="../src/client/client.cpp" line="1879"/>
         <source>Unknown warning: %1</source>
         <translation>未知警告: %1</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1891"/>
+        <location filename="../src/client/client.cpp" line="2137"/>
         <source>You are dying, please provide %1 peach(es)(or analeptic) to save yourself</source>
         <translation>你处于濒死状态，请提供 %1 个【桃】（或【酒】）来自救</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1896"/>
+        <location filename="../src/client/client.cpp" line="2142"/>
         <source>%1 is dying, please provide %2 peach(es) to save him</source>
         <translation>%1 处于濒死状态，请提供 %2 个【桃】来挽救该角色</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1177"/>
+        <location filename="../src/client/client.cpp" line="1218"/>
         <source>&lt;br/&gt; &lt;b&gt;Notice&lt;/b&gt;: if all people on your side decides to surrender. You&apos;ll lose this game.</source>
         <translation>&lt;br/&gt;&lt;b&gt;注意&lt;/b&gt;：如果所有同阵营的玩家决定投降，你将输掉这局游戏。</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1467"/>
+        <location filename="../src/client/client.cpp" line="1711"/>
         <source>%1 %2 cards(s) are required at least</source>
         <translation>你需要至少弃置 %1 张%2牌</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1502"/>
+        <location filename="../src/client/client.cpp" line="1746"/>
         <source>Please give at most %1 cards to exchange.&lt;br /&gt;You can give %2 cards at least</source>
         <translation>请选择至多 %1 张牌用于交换。&lt;br /&gt;你至少可以交换 %2 张牌</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="1932"/>
+        <location filename="../src/client/client.cpp" line="2178"/>
         <source>%1 request you to show one hand card</source>
         <translation>%1 要求你展示一张手牌</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="2082"/>
+        <location filename="../src/client/client.cpp" line="2328"/>
         <source>Please play a card for pindian</source>
         <translation>请出一张卡牌用于拼点</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="2085"/>
+        <location filename="../src/client/client.cpp" line="2331"/>
         <source>%1 ask for you to play a card to pindian</source>
         <translation>%1 要求你出一张卡牌用于拼点</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="2111"/>
+        <location filename="../src/client/client.cpp" line="2357"/>
         <source>Please distribute %1 cards %2 as you wish</source>
         <translation>请将 %1 张牌交给任意一名%2角色</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="2111"/>
+        <location filename="../src/client/client.cpp" line="2357"/>
         <source>to another player</source>
         <translation>给其他角色</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="2219"/>
+        <location filename="../src/client/client.cpp" line="2465"/>
         <source>&lt;font color=&apos;red&apos;&gt;System: %1&lt;/font&gt;</source>
         <translation>&lt;font color=&apos;red&apos;&gt;系统: %1&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="2237"/>
+        <location filename="../src/client/client.cpp" line="2483"/>
         <source>&lt;font color=&apos;%1&apos;&gt;[%2] said: %3 &lt;/font&gt;</source>
         <translation>&lt;font color=&apos;%1&apos;&gt;[%2] 说: %3 &lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="389"/>
-        <location filename="../src/client/client.cpp" line="1638"/>
+        <location filename="../src/client/client.cpp" line="397"/>
+        <location filename="../src/client/client.cpp" line="1882"/>
         <source>Warning</source>
         <translation>警告</translation>
     </message>
     <message>
-        <location filename="../src/client/client.cpp" line="389"/>
+        <location filename="../src/client/client.cpp" line="397"/>
         <source>Setup string can not be parsed: %1</source>
         <translation>设置字符串没能成功解析: %1</translation>
     </message>
@@ -797,7 +1810,7 @@
         <translation>主机:</translation>
     </message>
     <message>
-        <location filename="../src/dialog/connectiondialog.cpp" line="305"/>
+        <location filename="../src/dialog/connectiondialog.cpp" line="303"/>
         <source>Please fill the server information before we fill reconnection information for you.</source>
         <translation>请在填写断线重连信息之前手工填写服务器信息。</translation>
     </message>
@@ -834,7 +1847,7 @@
         <location filename="../src/dialog/connectiondialog.cpp" line="134"/>
         <location filename="../src/dialog/connectiondialog.cpp" line="144"/>
         <location filename="../src/dialog/connectiondialog.cpp" line="150"/>
-        <location filename="../src/dialog/connectiondialog.cpp" line="305"/>
+        <location filename="../src/dialog/connectiondialog.cpp" line="303"/>
         <source>Warning</source>
         <translation>警告</translation>
     </message>
@@ -847,67 +1860,67 @@
 <context>
     <name>DamageMakerDialog</name>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3547"/>
+        <location filename="../src/ui/roomscene.cpp" line="3615"/>
         <source>Damage maker</source>
         <translation>伤害制造器</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3556"/>
+        <location filename="../src/ui/roomscene.cpp" line="3624"/>
         <source>Normal</source>
         <translation>普通</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3557"/>
+        <location filename="../src/ui/roomscene.cpp" line="3625"/>
         <source>Thunder</source>
         <translation>雷电</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3558"/>
+        <location filename="../src/ui/roomscene.cpp" line="3626"/>
         <source>Fire</source>
         <translation>火焰</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3559"/>
+        <location filename="../src/ui/roomscene.cpp" line="3627"/>
         <source>Recover HP</source>
         <translation>体力回复</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3560"/>
+        <location filename="../src/ui/roomscene.cpp" line="3628"/>
         <source>Lose HP</source>
         <translation>流失体力</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3561"/>
+        <location filename="../src/ui/roomscene.cpp" line="3629"/>
         <source>Lose Max HP</source>
         <translation>流失体力上限</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3562"/>
+        <location filename="../src/ui/roomscene.cpp" line="3630"/>
         <source>Reset Max HP</source>
         <translation>重置体力上限</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3568"/>
+        <location filename="../src/ui/roomscene.cpp" line="3636"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3576"/>
+        <location filename="../src/ui/roomscene.cpp" line="3644"/>
         <source>Damage source</source>
         <translation>伤害来源</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3577"/>
+        <location filename="../src/ui/roomscene.cpp" line="3645"/>
         <source>Damage target</source>
         <translation>伤害目标</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3578"/>
+        <location filename="../src/ui/roomscene.cpp" line="3646"/>
         <source>Damage nature</source>
         <translation>伤害属性</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3579"/>
+        <location filename="../src/ui/roomscene.cpp" line="3647"/>
         <source>Damage point</source>
         <translation>伤害点数</translation>
     </message>
@@ -915,50 +1928,75 @@
 <context>
     <name>Dashboard</name>
     <message>
-        <location filename="../src/ui/dashboard.cpp" line="182"/>
+        <location filename="../src/ui/dashboard.cpp" line="187"/>
         <source>Trusting ...</source>
         <translation>托管中 ...</translation>
     </message>
     <message>
-        <location filename="../src/ui/dashboard.cpp" line="1092"/>
+        <location filename="../src/ui/dashboard.cpp" line="1111"/>
         <source>Sort handcards</source>
         <translation>整理手牌</translation>
     </message>
     <message>
-        <location filename="../src/ui/dashboard.cpp" line="1094"/>
+        <location filename="../src/ui/dashboard.cpp" line="1113"/>
         <source>Sort by type</source>
         <translation>按类型排序</translation>
     </message>
     <message>
-        <location filename="../src/ui/dashboard.cpp" line="1097"/>
+        <location filename="../src/ui/dashboard.cpp" line="1116"/>
         <source>Sort by suit</source>
         <translation>按花色排序</translation>
     </message>
     <message>
-        <location filename="../src/ui/dashboard.cpp" line="1100"/>
+        <location filename="../src/ui/dashboard.cpp" line="1119"/>
         <source>Sort by number</source>
         <translation>按点数排序</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/dashboard.cpp" line="1184"/>
+        <source>Hand cards visible to viewers</source>
+        <translation>手牌对观战者可见</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/dashboard.cpp" line="1188"/>
+        <source>Role visible to viewers</source>
+        <translation>身份对观战者可见</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/dashboard.cpp" line="1192"/>
+        <source>Allow being spectated</source>
+        <translation>允许被观战</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/dashboard.cpp" line="1196"/>
+        <source>Allow viewers to speak</source>
+        <translation>允许观战者发言</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/dashboard.cpp" line="1201"/>
+        <source>Stop spectating</source>
+        <translation>退出观战</translation>
     </message>
 </context>
 <context>
     <name>DeathNoteDialog</name>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3515"/>
+        <location filename="../src/ui/roomscene.cpp" line="3583"/>
         <source>Death note</source>
         <translation>死亡笔记</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3523"/>
+        <location filename="../src/ui/roomscene.cpp" line="3591"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3527"/>
+        <location filename="../src/ui/roomscene.cpp" line="3595"/>
         <source>Killer</source>
         <translation>凶手</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3528"/>
+        <location filename="../src/ui/roomscene.cpp" line="3596"/>
         <source>Victim</source>
         <translation>遇害者</translation>
     </message>
@@ -1032,132 +2070,137 @@
 <context>
     <name>Engine</name>
     <message>
-        <location filename="../src/core/engine.cpp" line="56"/>
+        <location filename="../src/core/engine.cpp" line="60"/>
         <source>2 players</source>
         <translation>2 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="57"/>
+        <location filename="../src/core/engine.cpp" line="61"/>
         <source>3 players</source>
         <translation>3 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="58"/>
+        <location filename="../src/core/engine.cpp" line="62"/>
         <source>4 players</source>
         <translation>4 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="59"/>
+        <location filename="../src/core/engine.cpp" line="63"/>
         <source>5 players</source>
         <translation>5 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="60"/>
+        <location filename="../src/core/engine.cpp" line="64"/>
         <source>6 players</source>
         <translation>6 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="61"/>
+        <location filename="../src/core/engine.cpp" line="65"/>
         <source>6 players (2 renegades)</source>
         <translation>6 人局 [双内奸]</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="62"/>
+        <location filename="../src/core/engine.cpp" line="66"/>
         <source>7 players</source>
         <translation>7 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="63"/>
+        <location filename="../src/core/engine.cpp" line="67"/>
         <source>8 players</source>
         <translation>8 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="64"/>
+        <location filename="../src/core/engine.cpp" line="68"/>
         <source>8 players (2 renegades)</source>
         <translation>8 人局 [双内奸]</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="65"/>
+        <location filename="../src/core/engine.cpp" line="69"/>
         <source>8 players (0 renegade)</source>
         <translation>8 人局 [无内奸]</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="66"/>
+        <location filename="../src/core/engine.cpp" line="70"/>
         <source>9 players</source>
         <translation>9 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="67"/>
+        <location filename="../src/core/engine.cpp" line="71"/>
         <source>10 players</source>
         <translation>10 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="68"/>
+        <location filename="../src/core/engine.cpp" line="72"/>
         <source>10 players (1 renegade)</source>
         <translation>10 人局 [单内奸]</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="69"/>
+        <location filename="../src/core/engine.cpp" line="73"/>
         <source>10 players (0 renegade)</source>
         <translation>10 人局 [无内奸]</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="70"/>
+        <location filename="../src/core/engine.cpp" line="74"/>
         <source>hegemony 2 players</source>
         <translation>国战 2 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="71"/>
+        <location filename="../src/core/engine.cpp" line="75"/>
         <source>hegemony 3 players</source>
         <translation>国战 3 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="72"/>
+        <location filename="../src/core/engine.cpp" line="76"/>
         <source>hegemony 4 players</source>
         <translation>国战 4 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="73"/>
+        <location filename="../src/core/engine.cpp" line="77"/>
         <source>hegemony 5 players</source>
         <translation>国战 5 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="74"/>
+        <location filename="../src/core/engine.cpp" line="78"/>
         <source>hegemony 6 players</source>
         <translation>国战 6 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="75"/>
+        <location filename="../src/core/engine.cpp" line="79"/>
         <source>hegemony 7 players</source>
         <translation>国战 7 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="76"/>
+        <location filename="../src/core/engine.cpp" line="80"/>
         <source>hegemony 8 players</source>
         <translation>国战 8 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="77"/>
+        <location filename="../src/core/engine.cpp" line="81"/>
         <source>hegemony 9 players</source>
         <translation>国战 9 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="78"/>
+        <location filename="../src/core/engine.cpp" line="82"/>
         <source>hegemony 10 players</source>
         <translation>国战 10 人局</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="80"/>
+        <location filename="../src/core/engine.cpp" line="84"/>
         <source>Peasants vs Landlord</source>
         <translation>斗地主</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="81"/>
+        <location filename="../src/core/engine.cpp" line="85"/>
         <source>contest 2v2</source>
         <translation>欢乐2v2</translation>
     </message>
     <message>
-        <location filename="../src/core/engine.cpp" line="111"/>
+        <location filename="../src/core/engine.cpp" line="87"/>
+        <source>自定义剧场</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/core/engine.cpp" line="117"/>
         <source>Duplicated skill : %1</source>
         <translation>重复技能: %1</translation>
     </message>
@@ -1254,7 +2297,7 @@
     </message>
     <message>
         <location filename="../src/dialog/generaloverview.ui" line="295"/>
-        <location filename="../src/dialog/generaloverview.cpp" line="734"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="738"/>
         <source>Search...</source>
         <translation>搜索...</translation>
     </message>
@@ -1274,49 +2317,49 @@
         <translation>配音</translation>
     </message>
     <message>
-        <location filename="../src/dialog/generaloverview.cpp" line="349"/>
-        <location filename="../src/dialog/generaloverview.cpp" line="362"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="353"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="366"/>
         <source>&lt;font color=#FFFF33&gt;This general is hidden&lt;/font&gt;</source>
         <translation>&lt;font color=#FFFF33&gt;该人物被隐藏， 不会出现在选将列表中&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/generaloverview.cpp" line="379"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="383"/>
         <source>&lt;font color=#FFFF33&gt;This is an Lua extension&lt;/font&gt;</source>
         <translation>&lt;font color=#FFFF33&gt;该包为Lua扩展包&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/generaloverview.cpp" line="469"/>
-        <location filename="../src/dialog/generaloverview.cpp" line="489"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="473"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="493"/>
         <source>Unknown</source>
         <translation>未知</translation>
     </message>
     <message>
-        <location filename="../src/dialog/generaloverview.cpp" line="534"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="538"/>
         <source>Copy lines</source>
         <translation>复制台词</translation>
     </message>
     <message>
-        <location filename="../src/dialog/generaloverview.cpp" line="576"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="580"/>
         <source>Death</source>
         <translation>阵亡</translation>
     </message>
     <message>
-        <location filename="../src/dialog/generaloverview.cpp" line="588"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="592"/>
         <source>TouhouSatsu Design Team</source>
         <translation>东方杀设计组</translation>
     </message>
     <message>
-        <location filename="../src/dialog/generaloverview.cpp" line="596"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="600"/>
         <source>Temporarily None</source>
         <translation>暂无</translation>
     </message>
     <message>
-        <location filename="../src/dialog/generaloverview.cpp" line="730"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="734"/>
         <source>Warning</source>
         <translation>警告</translation>
     </message>
     <message>
-        <location filename="../src/dialog/generaloverview.cpp" line="730"/>
+        <location filename="../src/dialog/generaloverview.cpp" line="734"/>
         <source>No generals are found</source>
         <translation>未找到符合要求的人物</translation>
     </message>
@@ -1494,12 +2537,12 @@
     </message>
     <message>
         <location filename="../src/dialog/mainwindow.ui" line="14"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="102"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="212"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="956"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="960"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="963"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="968"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="107"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="217"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1110"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1114"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1117"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1122"/>
         <source>TouhouSatsu</source>
         <translation>东方杀</translation>
     </message>
@@ -1630,13 +2673,13 @@
     </message>
     <message>
         <location filename="../src/dialog/mainwindow.ui" line="286"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="899"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1053"/>
         <source>About fmod</source>
         <translation>关于 fmod</translation>
     </message>
     <message>
         <location filename="../src/dialog/mainwindow.ui" line="291"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="921"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1075"/>
         <source>About Lua</source>
         <translation>关于 Lua</translation>
     </message>
@@ -1653,7 +2696,7 @@
     </message>
     <message>
         <location filename="../src/dialog/mainwindow.ui" line="306"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="941"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1095"/>
         <source>About GPLv3</source>
         <translation>关于 GPLv3</translation>
     </message>
@@ -1689,7 +2732,7 @@
     </message>
     <message>
         <location filename="../src/dialog/mainwindow.ui" line="243"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="655"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="809"/>
         <source>Role assign table</source>
         <translation>身份分配表</translation>
     </message>
@@ -1699,340 +2742,366 @@
         <translation>关于</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="212"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="217"/>
         <source>Are you sure to exit?</source>
         <translation>确定要退出?</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="228"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="252"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="283"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="700"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="729"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="233"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="257"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="288"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="854"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="883"/>
         <source>Warning</source>
         <translation>警告</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="228"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="729"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="233"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="883"/>
         <source>Can not start server!</source>
         <translation>不能启动服务器!</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="252"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="257"/>
         <source>Client MOD name is not same as the server!</source>
         <translation>客户端的 MOD 名称与服务器的不同!</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="265"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="270"/>
         <source>Server version is %1, client version is %2 &lt;br/&gt;</source>
         <translation>服务器的版本是 %1，客户端的版本是 %2 &lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="267"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="272"/>
         <source>Your client version is older than the server&apos;s, please update it &lt;br/&gt;</source>
         <translation>你的客户端的版本低于服务器的版本，请更新 &lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="269"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="274"/>
         <source>The server version is older than your client version, please ask the server to update&lt;br/&gt;</source>
         <translation>服务器的版本低于你的客户端版本，请要求服务器去更新 &lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="272"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="277"/>
         <source>Enable auto update from the config dialog, and restart the game to check update.</source>
         <translation>在配置对话框中启用自动更新，然后重启游戏来检查更新。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="275"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="280"/>
         <source>An error occurred when parsing update info. Please restart the game and retry auto updating.</source>
         <translation>在解析自动更新信息时发生错误，请重启游戏并重试自动更新。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="277"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="282"/>
         <source>Please restart the game and try auto updating.</source>
         <translation>请重启游戏尝试自动更新。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="279"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="963"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="284"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1117"/>
         <source>Please wait a minute for downloading update info.</source>
         <translation>请稍等，正在检查更新。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="281"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="286"/>
         <source>It seems like your version is the latest version. Either the server is using a test version, or auto updater is not up-to-date.</source>
         <translation>看起来您的版本是最新版本。有可能服务器使用的是测试版，也有可能自动更新本身不是最新版。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="301"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="742"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="774"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="382"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="896"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="928"/>
         <source>Pure text replay file (*.txt);; Image replay file (*.png)</source>
         <translation>纯文本重放文件 (*.txt);; 图像重放文件 (*.png)</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="318"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="474"/>
         <source>Network error</source>
         <translation>网络错误</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="474"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="628"/>
         <source>Disciples dressed in blue, my heart worries for you. You are the cause, of this song without pause</source>
         <translation>青青子衿 悠悠我心 但为君故 沉吟至今</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="478"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="632"/>
         <source>&quot;A Short Song&quot; by Cao Cao</source>
         <translation>曹操《短歌行》</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="487"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="641"/>
         <source>This is the open source clone of the popular &lt;b&gt;Sanguosha&lt;/b&gt; game,totally written in C++ Qt GUI framework &lt;br /&gt;</source>
         <translation>这是游卡&lt;b&gt;三国杀&lt;/b&gt;的开源克隆，使用 C++ Qt GUI 框架 &lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="502"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="656"/>
         <source>Compilation time: %1 %2 &lt;br/&gt;</source>
         <translation>编译时间: %1 %2 &lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="508"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="662"/>
         <source>Forum: &lt;a href=&apos;%1&apos; style = &quot;color:#0072c1; &quot;&gt;%1&lt;/a&gt; &lt;br/&gt;</source>
         <translation>论坛: &lt;a href=&apos;%1&apos; style = &quot;color:#0072c1; &quot;&gt;%1&lt;/a&gt; &lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="510"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="664"/>
         <source>About QSanguosha</source>
         <translation>关于 QSanguosha</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="515"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="659"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="713"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="903"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="925"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="945"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="669"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="813"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="867"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1057"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1079"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1099"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="638"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="792"/>
         <source> (no renegade)</source>
         <translation> (无内奸)</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="642"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="796"/>
         <source> (single renegade)</source>
         <translation> (单内奸)</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="774"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="928"/>
         <source>Load replay record</source>
         <translation>载入录像记录</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="780"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="934"/>
         <source>Record Analysis</source>
         <translation>录像数据分析</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="792"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="946"/>
         <source>ScreenName</source>
         <translation>玩家</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="792"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="946"/>
         <source>General</source>
         <translation>人物</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="792"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="946"/>
         <source>Role</source>
         <translation>身份</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="792"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="946"/>
         <source>Living</source>
         <translation>存活</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="792"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="946"/>
         <source>WinOrLose</source>
         <translation>胜负</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="792"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="946"/>
         <source>TurnCount</source>
         <translation>回合</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="792"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="946"/>
         <source>Recover</source>
         <translation>回血</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="792"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="946"/>
         <source>Damage</source>
         <translation>伤害</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="792"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="946"/>
         <source>Damaged</source>
         <translation>受伤</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="793"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="947"/>
         <source>Kill</source>
         <translation>击杀</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="896"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="918"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1050"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1072"/>
         <source>Current version %1 &lt;br/&gt;</source>
         <translation>当前版本 %1 &lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="956"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1110"/>
         <source>Please enable auto update, restart the game and retry.</source>
         <translation>请启用自动更新，然后重启游戏并重新尝试。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="960"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1114"/>
         <source>Please restart the game and retry.</source>
         <translation>请重启游戏重新尝试。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="968"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1122"/>
         <source>An error occurred when parsing update info. Please restart the game and retry.</source>
         <translation>在解析自动更新信息时发生错误，请重启游戏并重试。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="934"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1088"/>
         <source>The GNU General Public License is the most widely used free software license, which guarantees end users the freedoms to use, study, share, and modify the software.</source>
         <translation>GNU 通用公共许可协议（简称GNU GPL或GPL），是一个广泛被使用的自由软件许可证条款，它确保了广大用户自由地使用、学习、共享或修改软件。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="820"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="974"/>
         <source>Alive</source>
         <translation>存活</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="820"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="974"/>
         <source>Dead</source>
         <translation>阵亡</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="825"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="979"/>
         <source>Win</source>
         <translation>胜</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="825"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="979"/>
         <source>Lose</source>
         <translation>负</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="853"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1007"/>
         <source>Packages:</source>
         <translation>人物包：</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="856"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1010"/>
         <source>GameMode:</source>
         <translation>游戏模式：</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="889"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1043"/>
         <source>FMOD is a proprietary audio library made by Firelight Technologies</source>
         <translation>FMOD 是由 Firelight Technologies 出品的专有音频库</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="893"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="916"/>
-        <location filename="../src/dialog/mainwindow.cpp" line="939"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1047"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1070"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1093"/>
         <source>Official site: &lt;a href=&apos;%1&apos; style = &quot;color:#0072c1; &quot;&gt;%1&lt;/a&gt; &lt;br/&gt;</source>
         <translation>官方网站: &lt;a href=&apos;%1&apos; style = &quot;color:#0072c1; &quot;&gt;%1&lt;/a&gt; &lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="912"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1066"/>
         <source>Lua is a powerful, fast, lightweight, embeddable scripting language.</source>
         <translation>Lua 是一种强大的，快速的，轻量级，可嵌入的脚本语言.</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="700"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="854"/>
         <source>Server is not started yet!</source>
         <translation>服务器尚未启动!</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="741"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="895"/>
         <source>Please select a replay file</source>
         <translation>请选择一个重放文件</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="498"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="652"/>
         <source>Current version: %1 %2 (%3)&lt;br/&gt;</source>
         <translation>当前版本: %1 %2 (%3)&lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="859"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1013"/>
         <source>ServerOptions:</source>
         <translation>服务器选项：</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="866"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="1020"/>
         <source>Chat Information:</source>
         <translation>聊天信息：</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="583"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="737"/>
         <source>Show main window</source>
         <translation>显示主窗口</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="505"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="659"/>
         <source>Source code: &lt;a href=&apos;%1&apos; style = &quot;color:#0072c1; &quot;&gt;%1&lt;/a&gt; &lt;br/&gt;</source>
         <translation>源代码: &lt;a href=&apos;%1&apos; style = &quot;color:#0072c1; &quot;&gt;%1&lt;/a&gt; &lt;br/&gt;</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="607"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="761"/>
         <source>Count</source>
         <translation>人数</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="607"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="761"/>
         <source>Lord</source>
         <translation>主公</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="607"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="761"/>
         <source>Loyalist</source>
         <translation>忠臣</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="607"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="761"/>
         <source>Rebel</source>
         <translation>反贼</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="607"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="761"/>
         <source>Renegade</source>
         <translation>内奸</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="634"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="788"/>
         <source> (double renegade)</source>
         <translation> (双内奸)</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="597"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="751"/>
         <source>Game is minimized</source>
         <translation>游戏已经最小化到系统托盘</translation>
     </message>
     <message>
-        <location filename="../src/dialog/mainwindow.cpp" line="301"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="382"/>
         <source>Select a reply file</source>
         <translation>请选择重放文件</translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/mainwindow.cpp" line="418"/>
+        <source>This replay was recorded by build %1. Converting it for this client...</source>
+        <translation>这份录像录制于 %1 版本，正在转换为当前客户端的格式……</translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/mainwindow.cpp" line="416"/>
+        <source>an unknown</source>
+        <translation>未知</translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/mainwindow.cpp" line="419"/>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/mainwindow.cpp" line="420"/>
+        <location filename="../src/dialog/mainwindow.cpp" line="447"/>
+        <source>Watch replay</source>
+        <translation>战局重放</translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/mainwindow.cpp" line="448"/>
+        <source>This replay comes from build %1 and could not be converted, so it will be played as it is.</source>
+        <translation>这份录像来自 %1 版本，无法转换，将按原样播放。</translation>
     </message>
 </context>
 <context>
@@ -2075,12 +3144,12 @@
 <context>
     <name>Player</name>
     <message>
-        <location filename="../src/core/player.cpp" line="1618"/>
+        <location filename="../src/core/player.cpp" line="1612"/>
         <source>Invalidated</source>
         <translation>无效</translation>
     </message>
     <message>
-        <location filename="../src/core/player.cpp" line="1623"/>
+        <location filename="../src/core/player.cpp" line="1617"/>
         <source>&lt;font color=%1&gt;No skills&lt;/font&gt;</source>
         <translation>&lt;font color=%1&gt;无技能&lt;/font&gt;</translation>
     </message>
@@ -2256,73 +3325,79 @@
 <context>
     <name>Room</name>
     <message>
-        <location filename="../src/server/room.cpp" line="2830"/>
+        <location filename="../src/server/room.cpp" line="2931"/>
         <source>disconnected</source>
         <translation>断开</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="3122"/>
+        <location filename="../src/server/room.cpp" line="3223"/>
         <source>Computer %1</source>
         <translation>电脑 %1</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="2853"/>
+        <location filename="../src/server/room.cpp" line="2954"/>
         <source>&lt;font color=#000000&gt;Player &lt;b&gt;%1&lt;/b&gt; left the game&lt;/font&gt;</source>
         <translation>&lt;font color=#000000&gt;玩家 %1 离开了游戏&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="3099"/>
+        <location filename="../src/server/room.cpp" line="3200"/>
         <source>This server is limited to add robot. YOU CAN ONLY ADD ROBOT USING &quot;Fill Robots&quot;.</source>
         <translation>这个服务器启用了限制添加电脑。&lt;b&gt;只允许使用“补全所有电脑”来添加电脑&lt;/b&gt;。</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="3126"/>
+        <location filename="../src/server/room.cpp" line="3227"/>
         <source>Hello, I&apos;m a robot</source>
         <translation>大家好，我是一个机器人</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="3136"/>
+        <location filename="../src/server/room.cpp" line="3237"/>
         <source>This server is limited to add robot. Please ensure that the number of players is more than 4 and there is more than a half human players.</source>
         <translation>这个服务器启用了限制添加电脑。请确定本模式人数大于4并且存在一半以上的真人玩家。</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="3186"/>
+        <location filename="../src/server/room.cpp" line="3287"/>
         <source>&lt;font color=#EEB422&gt;Player &lt;b&gt;%1&lt;/b&gt; joined the game&lt;/font&gt;</source>
         <translation>&lt;font color=#EEB422&gt;玩家 &lt;b&gt;%1&lt;/b&gt; 加入了游戏&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="3869"/>
+        <location filename="../src/server/room.cpp" line="3905"/>
+        <source>You are muted while spectating a player who does not allow viewer speech.</source>
+        <translation>你正在观战一名不允许观战者发言的玩家，暂时无法发言。</translation>
+    </message>
+    <message>
+        <location filename="../src/server/room.cpp" line="4030"/>
         <source>Unable to parse player</source>
         <translation>不可分析的玩家</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="3871"/>
+        <location filename="../src/server/room.cpp" line="4032"/>
         <source>Server is not waiting for reply from %1</source>
         <translation>服务器无法获取 %1 的响应</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="3873"/>
+        <location filename="../src/server/room.cpp" line="4034"/>
         <source>Reply command should be %1 instead of %2</source>
         <translation>应答指令应为 %1 而不是 %2</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="3875"/>
+        <location filename="../src/server/room.cpp" line="4036"/>
         <source>Reply serial should be %1 instead of %2</source>
         <translation>玩家序号应为 %1 而不是 %2</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="5637"/>
+        <location filename="../src/server/room.cpp" line="6186"/>
         <source>Card cannot be parsed:
  %1</source>
         <translation>卡牌字符串无法解析:
  %1</translation>
     </message>
     <message>
-        <location filename="../src/server/room.cpp" line="7153"/>
+        <location filename="../src/server/room.cpp" line="7706"/>
         <source>&lt;font color=#EEB422&gt;The network delay of player &lt;b&gt;%1&lt;/b&gt; is %2 milliseconds.&lt;/font&gt;</source>
         <translation>&lt;font color=#EEB422&gt;玩家 &lt;b&gt;%1&lt;/b&gt; 的网络延迟为 %2 毫秒&lt;/font&gt;</translation>
     </message>
     <message>
+        <location filename="../src/server/room.cpp" line="5484"/>
         <source>You cannot use free spectate while your character may still be revived.</source>
         <translation>你的角色仍有可能复活，无法使用自由观战功能。</translation>
     </message>
@@ -2330,39 +3405,39 @@
 <context>
     <name>RoomScene</name>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="285"/>
+        <location filename="../src/ui/roomscene.cpp" line="289"/>
         <source>Please enter text to chat ... </source>
         <translation>聊天请在此输入 ...</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="2513"/>
-        <location filename="../src/ui/roomscene.cpp" line="2521"/>
-        <location filename="../src/ui/roomscene.cpp" line="3618"/>
-        <location filename="../src/ui/roomscene.cpp" line="3629"/>
-        <location filename="../src/ui/roomscene.cpp" line="3640"/>
-        <location filename="../src/ui/roomscene.cpp" line="3655"/>
-        <location filename="../src/ui/roomscene.cpp" line="3670"/>
-        <location filename="../src/ui/roomscene.cpp" line="4602"/>
+        <location filename="../src/ui/roomscene.cpp" line="2581"/>
+        <location filename="../src/ui/roomscene.cpp" line="2589"/>
+        <location filename="../src/ui/roomscene.cpp" line="3686"/>
+        <location filename="../src/ui/roomscene.cpp" line="3697"/>
+        <location filename="../src/ui/roomscene.cpp" line="3708"/>
+        <location filename="../src/ui/roomscene.cpp" line="3723"/>
+        <location filename="../src/ui/roomscene.cpp" line="3738"/>
+        <location filename="../src/ui/roomscene.cpp" line="4733"/>
         <source>Warning</source>
         <translation>警告</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3461"/>
+        <location filename="../src/ui/roomscene.cpp" line="3529"/>
         <source>Pure text replay file (*.txt);; Image replay file (*.png)</source>
         <translation>纯文本重放文件 (*.txt);; 图像重放文件 (*.png)</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="357"/>
+        <location filename="../src/ui/roomscene.cpp" line="361"/>
         <source>Add a robot</source>
         <translation>添加一个电脑</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="363"/>
+        <location filename="../src/ui/roomscene.cpp" line="367"/>
         <source>Fill robots</source>
         <translation>补全电脑</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="2513"/>
+        <location filename="../src/ui/roomscene.cpp" line="2581"/>
         <source>The OK button should be disabled when client is not active!</source>
         <translation>确定按钮在客户端非活动状态下是不能被禁用的!</translation>
     </message>
@@ -2372,369 +3447,407 @@
         <translation>修改人物 ...</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="306"/>
+        <location filename="../src/ui/roomscene.cpp" line="310"/>
         <source>TouhouSatsu</source>
         <translation>东方杀</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="386"/>
+        <location filename="../src/ui/roomscene.cpp" line="390"/>
         <source>Paused ...</source>
         <translation>已暂停 ...</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="402"/>
-        <location filename="../src/ui/roomscene.cpp" line="4985"/>
+        <location filename="../src/ui/roomscene.cpp" line="406"/>
+        <location filename="../src/ui/roomscene.cpp" line="5119"/>
         <source>pindian</source>
         <translation>拼点</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1717"/>
+        <location filename="../src/ui/roomscene.cpp" line="1733"/>
         <source>Miscellaneous</source>
         <translation>工具菜单</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1719"/>
+        <location filename="../src/ui/roomscene.cpp" line="1735"/>
         <source>Private Piles</source>
         <translation>移出游戏牌堆</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1747"/>
-        <location filename="../src/ui/roomscene.cpp" line="4075"/>
+        <location filename="../src/ui/roomscene.cpp" line="1765"/>
+        <location filename="../src/ui/roomscene.cpp" line="4158"/>
         <source>Known cards</source>
         <translation>查看已知牌</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1758"/>
+        <location filename="../src/ui/roomscene.cpp" line="1776"/>
         <source>View in new dialog</source>
         <translation>在新窗口查看</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1772"/>
+        <location filename="../src/ui/roomscene.cpp" line="1790"/>
         <source>View distance</source>
         <translation>查看距离</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1774"/>
+        <location filename="../src/ui/roomscene.cpp" line="1792"/>
         <source>View Discard pile</source>
         <translation>查看弃牌堆</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1829"/>
+        <location filename="../src/ui/roomscene.cpp" line="1847"/>
         <source>Please choose a suit</source>
         <translation>请选择一种花色</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1875"/>
+        <location filename="../src/ui/roomscene.cpp" line="1893"/>
         <source>Please choose a kingdom</source>
         <translation>请选择一个势力</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1905"/>
+        <location filename="../src/ui/roomscene.cpp" line="1923"/>
         <source>The order who first choose general</source>
         <translation>选择人物的顺序</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1907"/>
+        <location filename="../src/ui/roomscene.cpp" line="1925"/>
         <source>The order who first in turn</source>
         <translation>先手顺序</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1909"/>
+        <location filename="../src/ui/roomscene.cpp" line="1927"/>
         <source>Please select the order</source>
         <translation>请选择对应的阵营</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1910"/>
+        <location filename="../src/ui/roomscene.cpp" line="1928"/>
         <source>Warm</source>
         <translation>暖色</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1912"/>
+        <location filename="../src/ui/roomscene.cpp" line="1930"/>
         <source>Cool</source>
         <translation>冷色</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1936"/>
+        <location filename="../src/ui/roomscene.cpp" line="1954"/>
         <source>Select role in 3v3 mode</source>
         <translation>在 3v3 模式中选择身份</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1938"/>
+        <location filename="../src/ui/roomscene.cpp" line="1956"/>
         <source>Please select a role</source>
         <translation>请选择一个身份</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1945"/>
+        <location filename="../src/ui/roomscene.cpp" line="1963"/>
         <source>Warm leader</source>
         <translation>暖色主帅</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1946"/>
+        <location filename="../src/ui/roomscene.cpp" line="1964"/>
         <source>Warm guard</source>
         <translation>暖色前锋</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1947"/>
+        <location filename="../src/ui/roomscene.cpp" line="1965"/>
         <source>Cool leader</source>
         <translation>冷色主帅</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1948"/>
+        <location filename="../src/ui/roomscene.cpp" line="1966"/>
         <source>Cool guard</source>
         <translation>冷色前锋</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1950"/>
+        <location filename="../src/ui/roomscene.cpp" line="1968"/>
         <source>Leader of Team 1</source>
         <translation>第一队主帅</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1951"/>
+        <location filename="../src/ui/roomscene.cpp" line="1969"/>
         <source>Guard of Team 1</source>
         <translation>第一队前锋</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1952"/>
+        <location filename="../src/ui/roomscene.cpp" line="1970"/>
         <source>Leader of Team 2</source>
         <translation>第二队主帅</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1953"/>
+        <location filename="../src/ui/roomscene.cpp" line="1971"/>
         <source>Guard of Team 2</source>
         <translation>第二队前锋</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1966"/>
+        <location filename="../src/ui/roomscene.cpp" line="1984"/>
         <source>Abstain</source>
         <translation>弃权</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1981"/>
+        <location filename="../src/ui/roomscene.cpp" line="1999"/>
         <source>Please select the direction</source>
         <translation>请选择方向</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1985"/>
+        <location filename="../src/ui/roomscene.cpp" line="2003"/>
         <source>CW</source>
         <translation>顺时针</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="1988"/>
+        <location filename="../src/ui/roomscene.cpp" line="2006"/>
         <source>CCW</source>
         <translation>逆时针</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="2022"/>
+        <location filename="../src/ui/roomscene.cpp" line="2040"/>
         <source>Discarded pile</source>
         <translation>弃牌堆</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="2521"/>
+        <location filename="../src/ui/roomscene.cpp" line="2589"/>
         <source>The OK button should be disabled when client is in executing dialog</source>
         <translation>确定按钮在客户端在执行对话框状态下是不能被禁用的</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3301"/>
-        <location filename="../src/ui/roomscene.cpp" line="3325"/>
+        <location filename="../src/ui/roomscene.cpp" line="3368"/>
+        <location filename="../src/ui/roomscene.cpp" line="3392"/>
         <source>&lt;font color=&apos;%1&apos;&gt;---------- Game Finish ----------&lt;/font&gt;</source>
         <translation>&lt;font color=&apos;%1&apos;&gt;---------- 游戏结束 ----------&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3308"/>
+        <location filename="../src/ui/roomscene.cpp" line="3375"/>
         <source>Standoff</source>
         <translation>平局</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3342"/>
+        <location filename="../src/ui/roomscene.cpp" line="3409"/>
         <source>Victory</source>
         <translation>胜利</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3342"/>
+        <location filename="../src/ui/roomscene.cpp" line="3409"/>
         <source>Failure</source>
         <translation>败北</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3344"/>
+        <location filename="../src/ui/roomscene.cpp" line="3411"/>
         <source>Winner(s)</source>
         <translation>胜利者</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3345"/>
+        <location filename="../src/ui/roomscene.cpp" line="3412"/>
         <source>Loser(s)</source>
         <translation>失败者</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="375"/>
-        <location filename="../src/ui/roomscene.cpp" line="3399"/>
+        <location filename="../src/ui/roomscene.cpp" line="5512"/>
+        <location filename="../src/ui/roomscene.cpp" line="5521"/>
+        <location filename="../src/ui/roomscene.cpp" line="5546"/>
+        <source>Spectate</source>
+        <translation>观战</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/roomscene.cpp" line="5513"/>
+        <source>%1 does not allow viewers to speak. If you keep watching, you will not be able to speak until that player dies, the game ends, or the ban is lifted. Continue?</source>
+        <translation>%1 不允许观战者发言。若继续观看，你将被禁言，直到该玩家死亡、本局结束或对方解除禁言。是否继续？</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/roomscene.cpp" line="5522"/>
+        <source>Spectating cancelled. You are not watching %1.</source>
+        <translation>已取消观看，你没有在观看 %1。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/roomscene.cpp" line="5531"/>
+        <source>You are muted because %1 does not allow viewers to speak.</source>
+        <translation>%1 不允许观战者发言，你已被禁言。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/roomscene.cpp" line="5532"/>
+        <source>%1 lifted the mute on viewers.</source>
+        <translation>%1 已解除对观战者的禁言。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/roomscene.cpp" line="5542"/>
+        <source>%1 does not allow being spectated.</source>
+        <translation>%1 不允许被观战。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/roomscene.cpp" line="5543"/>
+        <source>%1 no longer allows you to watch, so you are back to your own view.</source>
+        <translation>%1 已不再允许观战，你已回到自己的视角。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/roomscene.cpp" line="379"/>
+        <location filename="../src/ui/roomscene.cpp" line="3467"/>
         <source>Return to main menu</source>
         <translation>返回主菜单</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3395"/>
+        <location filename="../src/ui/roomscene.cpp" line="3463"/>
         <source>Save record</source>
         <translation>保存记录</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3461"/>
+        <location filename="../src/ui/roomscene.cpp" line="3529"/>
         <source>Save replay record</source>
         <translation>保存重放记录</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3596"/>
+        <location filename="../src/ui/roomscene.cpp" line="3664"/>
         <source>None</source>
         <translation>无</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3618"/>
-        <location filename="../src/ui/roomscene.cpp" line="3629"/>
-        <location filename="../src/ui/roomscene.cpp" line="3640"/>
-        <location filename="../src/ui/roomscene.cpp" line="3670"/>
+        <location filename="../src/ui/roomscene.cpp" line="3686"/>
+        <location filename="../src/ui/roomscene.cpp" line="3697"/>
+        <location filename="../src/ui/roomscene.cpp" line="3708"/>
+        <location filename="../src/ui/roomscene.cpp" line="3738"/>
         <source>This function is only allowed at your play phase!</source>
         <translation>此功能只能在自己的出牌阶段使用!</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3655"/>
+        <location filename="../src/ui/roomscene.cpp" line="3723"/>
         <source>No victims now!</source>
         <translation>暂时没有阵亡者!</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3660"/>
+        <location filename="../src/ui/roomscene.cpp" line="3728"/>
         <source>Reviving wand</source>
         <translation>复活魔杖</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3660"/>
+        <location filename="../src/ui/roomscene.cpp" line="3728"/>
         <source>Please select a player to revive</source>
         <translation>请选择要复活的角色</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3700"/>
+        <location filename="../src/ui/roomscene.cpp" line="3768"/>
         <source>General</source>
         <translation>人物</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3700"/>
+        <location filename="../src/ui/roomscene.cpp" line="3768"/>
         <source>Name</source>
         <translation>名称</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3700"/>
-        <location filename="../src/ui/roomscene.cpp" line="3723"/>
+        <location filename="../src/ui/roomscene.cpp" line="3768"/>
+        <location filename="../src/ui/roomscene.cpp" line="3791"/>
         <source>Alive</source>
         <translation>存活</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3701"/>
+        <location filename="../src/ui/roomscene.cpp" line="3769"/>
         <source>Role</source>
         <translation>身份</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3703"/>
+        <location filename="../src/ui/roomscene.cpp" line="3771"/>
         <source>TurnCount</source>
         <translation>回合</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3704"/>
+        <location filename="../src/ui/roomscene.cpp" line="3772"/>
         <source>Recover</source>
         <translation>回血</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3704"/>
+        <location filename="../src/ui/roomscene.cpp" line="3772"/>
         <source>Damage</source>
         <translation>伤害</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3704"/>
+        <location filename="../src/ui/roomscene.cpp" line="3772"/>
         <source>Damaged</source>
         <translation>受伤</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3704"/>
+        <location filename="../src/ui/roomscene.cpp" line="3772"/>
         <source>Kill</source>
         <translation>击杀</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3705"/>
+        <location filename="../src/ui/roomscene.cpp" line="3773"/>
         <source>Handcards</source>
         <translation>手牌</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3789"/>
+        <location filename="../src/ui/roomscene.cpp" line="3857"/>
         <source>Spade</source>
         <translation>黑桃</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3790"/>
+        <location filename="../src/ui/roomscene.cpp" line="3858"/>
         <source>Heart</source>
         <translation>红桃</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3791"/>
+        <location filename="../src/ui/roomscene.cpp" line="3859"/>
         <source>Club</source>
         <translation>草花</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3792"/>
+        <location filename="../src/ui/roomscene.cpp" line="3860"/>
         <source>Diamond</source>
         <translation>方片</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3923"/>
+        <location filename="../src/ui/roomscene.cpp" line="4006"/>
         <source>Select skill</source>
         <translation>选择技能</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="4005"/>
+        <location filename="../src/ui/roomscene.cpp" line="4088"/>
         <source>This room does not allow chatting!</source>
         <translation>本房间禁止聊天！</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="4016"/>
+        <location filename="../src/ui/roomscene.cpp" line="4099"/>
         <source>&lt;font color=&apos;%1&apos;&gt;[%2] said: %3 &lt;/font&gt;</source>
         <translation>&lt;font color=&apos;%1&apos;&gt;[%2] 说: %3 &lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="4202"/>
+        <location filename="../src/ui/roomscene.cpp" line="4285"/>
         <source>&lt;font color=&apos;%1&apos;&gt;---------- Game Start ----------&lt;/font&gt;</source>
         <translation>&lt;font color=&apos;%1&apos;&gt;---------- 游戏开始 ----------&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="4588"/>
+        <location filename="../src/ui/roomscene.cpp" line="4719"/>
         <source>Server information</source>
         <translation>服务器信息</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="4602"/>
+        <location filename="../src/ui/roomscene.cpp" line="4733"/>
         <source>You can only initiate a surrender poll at your play phase!</source>
         <translation>只有在你的出牌阶段才能请求投降!</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="4606"/>
+        <location filename="../src/ui/roomscene.cpp" line="4737"/>
         <source>Surrender</source>
         <translation>投降</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="4606"/>
+        <location filename="../src/ui/roomscene.cpp" line="4737"/>
         <source>Are you sure to surrender ?</source>
         <translation>您真的要投降吗 ?</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="4898"/>
+        <location filename="../src/ui/roomscene.cpp" line="5032"/>
         <source>Complete</source>
         <translation>完成</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3391"/>
+        <location filename="../src/ui/roomscene.cpp" line="3459"/>
         <source>Restart Game</source>
         <translation>重新开始</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3725"/>
+        <location filename="../src/ui/roomscene.cpp" line="3793"/>
         <source>Dead</source>
         <translation>阵亡</translation>
     </message>
     <message>
+        <location filename="../src/ui/roomscene.cpp" line="3987"/>
         <source>shown handcard %1</source>
         <translation>%1明置</translation>
     </message>
@@ -2742,12 +3855,12 @@
 <context>
     <name>ScriptExecutor</name>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3476"/>
+        <location filename="../src/ui/roomscene.cpp" line="3544"/>
         <source>Script execution</source>
         <translation>脚本执行</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3478"/>
+        <location filename="../src/ui/roomscene.cpp" line="3546"/>
         <source>Please input the script that should be executed at server side:
  P = you, R = your room</source>
         <oldsource>Please input the script that should be executed at server side:</oldsource>
@@ -2755,7 +3868,7 @@
 P = 你自己, R = 你所在的房间</translation>
     </message>
     <message>
-        <location filename="../src/ui/roomscene.cpp" line="3487"/>
+        <location filename="../src/ui/roomscene.cpp" line="3555"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
@@ -2763,17 +3876,17 @@ P = 你自己, R = 你所在的房间</translation>
 <context>
     <name>Select3v3GeneralDialog</name>
     <message>
-        <location filename="../src/server/server.cpp" line="760"/>
+        <location filename="../src/server/server.cpp" line="790"/>
         <source>Select generals in extend 3v3 mode</source>
         <translation>选择在扩展 3v3 模式中启用的人物</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="766"/>
+        <location filename="../src/server/server.cpp" line="796"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="823"/>
+        <location filename="../src/server/server.cpp" line="853"/>
         <source>Check/Uncheck all</source>
         <translation>全部勾选或取消勾选</translation>
     </message>
@@ -2781,44 +3894,44 @@ P = 你自己, R = 你所在的房间</translation>
 <context>
     <name>Server</name>
     <message>
-        <location filename="../src/server/server.cpp" line="1180"/>
+        <location filename="../src/server/server.cpp" line="1220"/>
         <source>Forbid the connection of address %1</source>
         <translation>禁止了地址 %1 的连接</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="1086"/>
+        <location filename="../src/server/server.cpp" line="1126"/>
         <source>%1 connected</source>
         <translation>%1 已连接</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="1098"/>
+        <location filename="../src/server/server.cpp" line="1138"/>
         <source>Invalid signup string: %1</source>
         <translation>无效的登录字符串: %1</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="1163"/>
+        <location filename="../src/server/server.cpp" line="1203"/>
         <source>invalid operation: more than 2 parts</source>
         <translation>无效的操作：多于 2 部分</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="1144"/>
+        <location filename="../src/server/server.cpp" line="1184"/>
         <source>unimplemented operation: %1</source>
         <translation>未实现的操作： %1</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="1151"/>
-        <location filename="../src/server/server.cpp" line="1159"/>
+        <location filename="../src/server/server.cpp" line="1191"/>
+        <location filename="../src/server/server.cpp" line="1199"/>
         <source>invalid operation: %1</source>
         <translation>无效操作：%1</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="1129"/>
-        <location filename="../src/server/server.cpp" line="1138"/>
+        <location filename="../src/server/server.cpp" line="1169"/>
+        <location filename="../src/server/server.cpp" line="1178"/>
         <source>reconnect username incorrect: %1</source>
         <translation>重连用户名不正确：%1</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="1201"/>
+        <location filename="../src/server/server.cpp" line="1241"/>
         <source>reconnect username not found: %1</source>
         <translation>重连用户名未找到：%1</translation>
     </message>
@@ -2826,428 +3939,443 @@ P = 你自己, R = 你所在的房间</translation>
 <context>
     <name>ServerDialog</name>
     <message>
-        <location filename="../src/server/server.cpp" line="38"/>
+        <location filename="../src/server/server.cpp" line="41"/>
         <source>Start server</source>
         <translation>启动服务器</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="42"/>
+        <location filename="../src/server/server.cpp" line="45"/>
         <source>Game Package Selection</source>
         <translation>游戏包选择</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="63"/>
-        <location filename="../src/server/server.cpp" line="285"/>
-        <location filename="../src/server/server.cpp" line="290"/>
+        <location filename="../src/server/server.cpp" line="66"/>
+        <location filename="../src/server/server.cpp" line="296"/>
+        <location filename="../src/server/server.cpp" line="301"/>
         <source> seconds</source>
         <translation> 秒</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="64"/>
+        <location filename="../src/server/server.cpp" line="67"/>
         <source>No limit</source>
         <translation>没有限制</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="69"/>
+        <location filename="../src/server/server.cpp" line="72"/>
         <source>Banlist ...</source>
         <translation>禁表 ...</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="91"/>
+        <location filename="../src/server/server.cpp" line="94"/>
         <source>&lt;font color=#FFFF33&gt;The setting takes effect after reboot&lt;/font&gt;</source>
         <translation>&lt;font color=#FFFF33&gt;此项设置保存后重启游戏方能生效&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="164"/>
+        <location filename="../src/server/server.cpp" line="169"/>
         <source>Assign Latest General</source>
         <translation>新将优先进入选将框</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="168"/>
+        <location filename="../src/server/server.cpp" line="173"/>
         <source>&lt;font color=#FFFF33&gt;This option enables the cheat menu&lt;/font&gt;</source>
         <translation>&lt;font color=#FFFF33&gt;本选项启用作弊菜单&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="190"/>
+        <location filename="../src/server/server.cpp" line="195"/>
         <source>&lt;font color=#FFFF33&gt;-1 means no limitations&lt;/font&gt;</source>
         <translation>&lt;font color=#FFFF33&gt;-1表示无次数限制（虎牢关模式不生效）&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="205"/>
+        <location filename="../src/server/server.cpp" line="210"/>
         <source>Upperlimit for gods</source>
         <translation>备选神将上限</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="235"/>
+        <location filename="../src/server/server.cpp" line="240"/>
+        <source>Record omniscient information</source>
+        <translation>记录全场信息</translation>
+    </message>
+    <message>
+        <location filename="../src/server/server.cpp" line="241"/>
+        <source>&lt;font color=#FFFF33&gt;Replays will contain every player&apos;s hand cards and roles. Use them for local review only and do not share them.&lt;/font&gt;</source>
+        <translation>&lt;font color=#FFFF33&gt;录像将包含所有玩家的手牌与身份，仅建议用于本地复盘，请勿外传。&lt;/font&gt;</translation>
+    </message>
+    <message>
+        <location filename="../src/server/server.cpp" line="245"/>
         <source>Prevent maxhp being less than 3 for awaken skills</source>
         <translation>3体力上限触发觉醒技时不扣减上限</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="262"/>
+        <location filename="../src/server/server.cpp" line="273"/>
         <source>Upperlimit for landlord</source>
         <translation>地主选将上限</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="263"/>
+        <location filename="../src/server/server.cpp" line="274"/>
         <source>Upperlimit for peasant</source>
         <translation>农民选将上限</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="292"/>
+        <location filename="../src/server/server.cpp" line="303"/>
         <source>Minimize the dialog when server runs</source>
         <translation>服务器运行时最小化到托盘</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="295"/>
+        <location filename="../src/server/server.cpp" line="306"/>
         <source>Surrender at the time of Death</source>
         <translation>单机游戏阵亡后可立即认输</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="332"/>
+        <location filename="../src/server/server.cpp" line="343"/>
         <source>Limit AI</source>
         <translation>限制添加机器人</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="346"/>
+        <location filename="../src/server/server.cpp" line="357"/>
         <source>Game start count down</source>
         <translation>游戏开始前倒计时</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="347"/>
+        <location filename="../src/server/server.cpp" line="358"/>
         <source>Nullification count down</source>
         <translation>无懈可击时间</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="479"/>
+        <location filename="../src/server/server.cpp" line="490"/>
         <source>1v1 options</source>
         <translation>1v1 选项</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="486"/>
+        <location filename="../src/server/server.cpp" line="497"/>
         <source>Classical</source>
         <translation>经典</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="498"/>
+        <location filename="../src/server/server.cpp" line="509"/>
         <source>Rule option</source>
         <translation>规则设置</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="507"/>
+        <location filename="../src/server/server.cpp" line="518"/>
         <source>3v3 options</source>
         <translation>3v3 选项</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="44"/>
+        <location filename="../src/server/server.cpp" line="47"/>
         <source>Miscellaneous</source>
         <translation>其他选项</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="89"/>
+        <location filename="../src/server/server.cpp" line="92"/>
         <source>Disable Lua</source>
         <translation>禁用Lua扩展（重启后生效）</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="99"/>
+        <location filename="../src/server/server.cpp" line="102"/>
         <source>General package</source>
         <translation>人物包</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="100"/>
+        <location filename="../src/server/server.cpp" line="103"/>
         <source>Card package</source>
         <translation>卡牌包</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="161"/>
+        <location filename="../src/server/server.cpp" line="166"/>
         <source>Arrange the seats randomly</source>
         <translation>随机安排座位</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="167"/>
+        <location filename="../src/server/server.cpp" line="172"/>
         <source>Enable cheat</source>
         <translation>启用作弊</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="179"/>
+        <location filename="../src/server/server.cpp" line="184"/>
         <source>Assign only your own role</source>
         <translation>仅分配自己的身份</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="195"/>
+        <location filename="../src/server/server.cpp" line="200"/>
         <source>Without Lordskill</source>
         <translation>主公无主公技</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="198"/>
+        <location filename="../src/server/server.cpp" line="203"/>
         <source>Enable SP Convert</source>
         <translation>同技能SP替换</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="189"/>
+        <location filename="../src/server/server.cpp" line="194"/>
         <source>Pile-swapping limitation</source>
         <translation>最大洗牌次数</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="211"/>
+        <location filename="../src/server/server.cpp" line="216"/>
         <source>Upperlimit for lord</source>
         <translation>主公选择上限（主公选将）</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="261"/>
+        <location filename="../src/server/server.cpp" line="272"/>
         <source>Upperlimit for non-lord</source>
         <translation>非主公选择上限（主公选将）</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="317"/>
+        <location filename="../src/server/server.cpp" line="328"/>
         <source>Alter AI Delay After Death</source>
         <translation>场上只剩电脑时更改电脑延时</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="328"/>
+        <location filename="../src/server/server.cpp" line="339"/>
         <source>Prohibit Blind Attack</source>
         <translation>禁止ai采取盲狙行为</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="329"/>
+        <location filename="../src/server/server.cpp" line="340"/>
         <source>&lt;font color=#FFFF33&gt;ai will not blindly attack,if this is checked&lt;/font&gt;</source>
         <translation>&lt;font color=#FFFF33&gt;勾选后，ai将不会进行盲狙&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="333"/>
+        <location filename="../src/server/server.cpp" line="344"/>
         <source>&lt;font color=#FFFF33&gt;Prohibit add AI when the player num is less than 4 and there is no more than a half of them are human&lt;/font&gt;</source>
         <translation>&lt;font color=#FFFF33&gt;在游戏模式人数小于4或者真人玩家不多于一半的时候防止添加机器人&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="339"/>
+        <location filename="../src/server/server.cpp" line="350"/>
         <source>AI delay After Death</source>
         <translation>更改后的电脑延时</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="513"/>
+        <location filename="../src/server/server.cpp" line="524"/>
         <source>Extension mode</source>
         <translation>全扩3v3</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="514"/>
+        <location filename="../src/server/server.cpp" line="525"/>
         <source>General selection ...</source>
         <translation>人物选择 ...</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="519"/>
+        <location filename="../src/server/server.cpp" line="530"/>
         <source>Exclude disasters</source>
         <translation>移除天灾卡牌</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="523"/>
-        <location filename="../src/server/server.cpp" line="552"/>
+        <location filename="../src/server/server.cpp" line="534"/>
+        <location filename="../src/server/server.cpp" line="563"/>
         <source>Normal</source>
         <translation>普通</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="524"/>
-        <location filename="../src/server/server.cpp" line="553"/>
+        <location filename="../src/server/server.cpp" line="535"/>
+        <location filename="../src/server/server.cpp" line="564"/>
         <source>Random</source>
         <translation>随机</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="525"/>
-        <location filename="../src/server/server.cpp" line="554"/>
+        <location filename="../src/server/server.cpp" line="536"/>
+        <location filename="../src/server/server.cpp" line="565"/>
         <source>All roles</source>
         <translation>全身份</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="537"/>
-        <location filename="../src/server/server.cpp" line="564"/>
+        <location filename="../src/server/server.cpp" line="548"/>
+        <location filename="../src/server/server.cpp" line="575"/>
         <source>Role choose</source>
         <translation>身份选择</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="547"/>
+        <location filename="../src/server/server.cpp" line="558"/>
         <source>XMode options</source>
         <translation>血战到底模式选项</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="41"/>
+        <location filename="../src/server/server.cpp" line="44"/>
         <source>Basic</source>
         <translation>基本</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="175"/>
+        <location filename="../src/server/server.cpp" line="180"/>
         <source>Assign role and seat freely</source>
         <translation>自由分配身份和座位</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="232"/>
+        <location filename="../src/server/server.cpp" line="237"/>
         <source>Disable chat</source>
         <translation>禁止聊天</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="258"/>
+        <location filename="../src/server/server.cpp" line="269"/>
         <source>Upperlimit for general</source>
         <translation>选将上限</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="241"/>
+        <location filename="../src/server/server.cpp" line="251"/>
         <source>Public IP or domain</source>
         <translation>公网 IP 或域名</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="266"/>
+        <location filename="../src/server/server.cpp" line="277"/>
         <source>Address</source>
         <translation>地址</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="243"/>
+        <location filename="../src/server/server.cpp" line="253"/>
         <source>Detect my WAN IP</source>
         <translation>探测我的广域网IP</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="303"/>
+        <location filename="../src/server/server.cpp" line="314"/>
         <source>Artificial intelligence</source>
         <translation>人工智能</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="315"/>
-        <location filename="../src/server/server.cpp" line="324"/>
+        <location filename="../src/server/server.cpp" line="326"/>
+        <location filename="../src/server/server.cpp" line="335"/>
         <source> millisecond</source>
         <translation> 毫秒</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="337"/>
+        <location filename="../src/server/server.cpp" line="348"/>
         <source>AI delay</source>
         <translation>电脑延迟</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="43"/>
+        <location filename="../src/server/server.cpp" line="46"/>
         <source>Advanced</source>
         <translation>高级</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="643"/>
+        <location filename="../src/server/server.cpp" line="654"/>
         <source>Game mode</source>
         <translation>游戏模式</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="171"/>
+        <location filename="../src/server/server.cpp" line="176"/>
         <source>Choose generals and cards freely</source>
         <translation>自由选择人物与卡牌</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="229"/>
+        <location filename="../src/server/server.cpp" line="234"/>
         <source>Forbid same IP with multiple connection</source>
         <translation>禁止同一个IP建立多个连接</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="74"/>
+        <location filename="../src/server/server.cpp" line="77"/>
         <source>Server name</source>
         <translation>服务器名</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="206"/>
+        <location filename="../src/server/server.cpp" line="211"/>
         <source>&lt;font color=#FFFF33&gt;-1 means that all gods may appear in your general chosen dialog!&lt;/font&gt;</source>
         <translation>&lt;font color=#FFFF33&gt;-1表示所有神将都有可能出现在选框中&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="212"/>
+        <location filename="../src/server/server.cpp" line="217"/>
         <source>&lt;font color=#FFFF33&gt;-1 means that all lords are available&lt;/font&gt;</source>
         <translation>&lt;font color=#FFFF33&gt;-1表示所有默认主公均会出现在选将列表中&lt;/font&gt;</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="268"/>
+        <location filename="../src/server/server.cpp" line="279"/>
         <source>Port</source>
         <translation>端口</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="298"/>
+        <location filename="../src/server/server.cpp" line="309"/>
         <source>Upperlimit for use time of luck card</source>
         <translation>手气卡使用次数上限</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="308"/>
+        <location filename="../src/server/server.cpp" line="319"/>
         <source>Enable AI</source>
         <translation>启用 AI</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="570"/>
+        <location filename="../src/server/server.cpp" line="581"/>
         <source>Hegemony options</source>
         <translation>国战模式选项</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="575"/>
+        <location filename="../src/server/server.cpp" line="586"/>
         <source>Not Used</source>
         <translation>不使用奖励</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="576"/>
-        <location filename="../src/server/server.cpp" line="585"/>
-        <location filename="../src/server/server.cpp" line="592"/>
+        <location filename="../src/server/server.cpp" line="587"/>
+        <location filename="../src/server/server.cpp" line="596"/>
+        <location filename="../src/server/server.cpp" line="603"/>
         <source>Instant</source>
         <translation>立刻结算奖励</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="577"/>
-        <location filename="../src/server/server.cpp" line="586"/>
-        <location filename="../src/server/server.cpp" line="593"/>
+        <location filename="../src/server/server.cpp" line="588"/>
+        <location filename="../src/server/server.cpp" line="597"/>
+        <location filename="../src/server/server.cpp" line="604"/>
         <source>Postponed</source>
         <translation>延迟结算奖励</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="599"/>
+        <location filename="../src/server/server.cpp" line="610"/>
         <source>As Usual</source>
         <translation>通常</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="600"/>
+        <location filename="../src/server/server.cpp" line="611"/>
         <source>Always draw 3</source>
         <translation>始终摸3张</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="606"/>
+        <location filename="../src/server/server.cpp" line="617"/>
         <source>First Show Reward</source>
         <translation>首亮奖励</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="607"/>
+        <location filename="../src/server/server.cpp" line="618"/>
         <source>Companion Reward</source>
         <translation>珠联璧合奖励</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="608"/>
+        <location filename="../src/server/server.cpp" line="619"/>
         <source>Half HP Draw Reward</source>
         <translation>半血奖励</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="609"/>
+        <location filename="../src/server/server.cpp" line="620"/>
         <source>Careerist Kill Reward</source>
         <translation>野心家击杀他人奖励</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="617"/>
+        <location filename="../src/server/server.cpp" line="628"/>
         <source>Role options</source>
         <translation>身份局选项</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="634"/>
+        <location filename="../src/server/server.cpp" line="645"/>
         <source>Renegade Win with at Most Numbers of Royalists</source>
         <translation>内奸胜利需要存活忠臣数不大于</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="635"/>
+        <location filename="../src/server/server.cpp" line="646"/>
         <source>Renegade Win with at Most Numbers of Rebels</source>
         <translation>内奸胜利需要存活反贼数不大于</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="728"/>
+        <location filename="../src/server/server.cpp" line="712"/>
+        <source>设定...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/server/server.cpp" line="758"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="729"/>
+        <location filename="../src/server/server.cpp" line="759"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="../src/server/server.cpp" line="79"/>
+        <location filename="../src/server/server.cpp" line="82"/>
         <source>Operation timeout</source>
         <translation>操作时间</translation>
     </message>
@@ -3388,7 +4516,7 @@ P = 你自己, R = 你所在的房间</translation>
 <context>
     <name>ServerPlayer</name>
     <message>
-        <location filename="../src/server/serverplayer.cpp" line="376"/>
+        <location filename="../src/server/serverplayer.cpp" line="368"/>
         <source>Anonymous</source>
         <translation>匿名</translation>
     </message>
@@ -3419,7 +4547,7 @@ P = 你自己, R = 你所在的房间</translation>
 <context>
     <name>Skill</name>
     <message>
-        <location filename="../src/core/skill.cpp" line="57"/>
+        <location filename="../src/core/skill.cpp" line="92"/>
         <source>this skill cannot preshow</source>
         <translation>此技能不可预亮</translation>
     </message>
@@ -3563,12 +4691,12 @@ P = 你自己, R = 你所在的房间</translation>
 <context>
     <name>UdpDetectorDialog</name>
     <message>
-        <location filename="../src/dialog/connectiondialog.cpp" line="340"/>
+        <location filename="../src/dialog/connectiondialog.cpp" line="338"/>
         <source>Detect available server&apos;s addresses at LAN</source>
         <translation>在局域网内探测可用的服务器地址</translation>
     </message>
     <message>
-        <location filename="../src/dialog/connectiondialog.cpp" line="341"/>
+        <location filename="../src/dialog/connectiondialog.cpp" line="339"/>
         <source>Refresh</source>
         <translation>刷新</translation>
     </message>

@@ -2808,6 +2808,19 @@ YucanCard::YucanCard()
     m_skillName = "yucan";
 }
 
+// 展示的牌可能分属多名角色，其「使用中」状态须由技能自己搬到桌面：
+// 引擎的 Card::onUse 以 from=nullptr 反推持有者，收尾的 Card::use 却固定用使用者作起点，
+// 跨角色子卡会留下「映射已改、牌未离手」的幽灵牌。
+static void yucanMoveShownToTable(Room *room, const QList<int> &cards, ServerPlayer *user, const QString &skill_name)
+{
+    CardMoveReason reason(CardMoveReason::S_REASON_USE, user->objectName(), QString(), skill_name, QString());
+    foreach (int id, cards) {
+        ServerPlayer *owner = room->getCardOwner(id);
+        if (owner != nullptr)
+            room->moveCardTo(Sanguosha->getCard(id), owner, nullptr, Player::PlaceTable, reason, true);
+    }
+}
+
 QList<int> YucanCard::do_yucan(Room *room, ServerPlayer *eat) const
 {
     room->setPlayerFlag(eat, getSkillName());
@@ -2929,6 +2942,8 @@ const Card *YucanCard::validate(CardUseStruct &card_use) const
 
     QList<int> cards = do_yucan(room, xihua_general);
     if (cards.length() == 3) {
+        yucanMoveShownToTable(room, cards, xihua_general, getSkillName());
+
         Card *use_card = Sanguosha->cloneCard(to_use);
         use_card->setSkillName(getSkillName());
         use_card->setShowSkill(getSkillName());
@@ -2952,6 +2967,8 @@ const Card *YucanCard::validateInResponse(ServerPlayer *user) const
 
     QList<int> cards = do_yucan(room, user);
     if (cards.length() == 3) {
+        yucanMoveShownToTable(room, cards, user, getSkillName());
+
         Card *use_card = Sanguosha->cloneCard(user_string);
         use_card->setSkillName(getSkillName());
         use_card->setShowSkill(getSkillName());
@@ -2969,7 +2986,7 @@ YucanSelectCard::YucanSelectCard()
 
 bool YucanSelectCard::targetsFeasible(const QList<const Player *> &targets, const Player * /*Self*/) const
 {
-    if (targets.toSet().size() > 3 || targets.toSet().size() == 0)
+    if (targets.length() != 3)
         return false;
     QHash<const Player *, int> map;
 
@@ -3039,9 +3056,18 @@ public:
         return checkedPatterns;
     }
 
+    static bool enoughHandcards(const Player *player)
+    {
+        int total = 0;
+        foreach (const Player *p, player->getAliveSiblings())
+            total += p->getHandcardNum();
+
+        return total >= 3;
+    }
+
     bool isEnabledAtPlay(const Player *player) const override
     {
-        return !player->hasFlag(objectName());
+        return !player->hasFlag(objectName()) && enoughHandcards(player);
     }
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const override
@@ -3049,7 +3075,7 @@ public:
         if (pattern == "@@" + objectName() + "-card1!")
             return true;
 
-        if (player->hasFlag(objectName()))
+        if (player->hasFlag(objectName()) || !enoughHandcards(player))
             return false;
 
         return !responsePatterns().isEmpty();
@@ -3061,16 +3087,29 @@ public:
         if (pattern == "@@" + objectName() + "-card1!")
             return new YucanSelectCard;
 
-        QString name = Self->tag.value(objectName()).toString();
-        if (!name.isEmpty()) {
-            Card *card = Sanguosha->cloneCard(name);
-            card->setSkillName(objectName());
-            card->setShowSkill(objectName());
-            card->setCanRecast(false);
-            return card;
-        }
+        // 牌名必须落在当前时机允许的范围内：主动使用时由对话框选定，
+        // 响应时只能取当前 pattern 匹配得到的牌名，不能沿用上次选定的牌名。
+        QStringList checkedPatterns = responsePatterns();
+        QString tagged = Self->tag.value(objectName()).toString();
+        QString name;
 
-        return nullptr;
+        if (checkedPatterns.isEmpty())
+            name = tagged;
+        else if (checkedPatterns.contains(tagged))
+            name = tagged;
+        else if (checkedPatterns.length() == 1)
+            name = checkedPatterns.first();
+        else
+            return nullptr;
+
+        if (name.isEmpty())
+            return nullptr;
+
+        YucanCard *card = new YucanCard;
+        card->setUserString(name);
+        card->setSkillName(objectName());
+        card->setShowSkill(objectName());
+        return card;
     }
 };
 

@@ -670,6 +670,7 @@ public:
             CardResponseStruct resp = data.value<CardResponseStruct>();
             if (resp.m_isUse && resp.m_from != nullptr)
                 Shitu::recordShitu(resp.m_from, Shitu::HasUsedCard);
+            break;
         }
         case CardsMoveOneTime: {
             CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();

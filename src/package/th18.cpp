@@ -2040,12 +2040,19 @@ public:
         : TriggerSkill("#" + base)
         , b(base)
     {
-        events = {PreCardUsed, CardResponded};
+        events = {TurnStart, PreCardUsed, CardResponded};
         global = true;
     }
 
-    void record(TriggerEvent triggerEvent, Room * /*room*/, QVariant &data) const override
+    void record(TriggerEvent triggerEvent, Room *room, QVariant &data) const override
     {
+        if (triggerEvent == TurnStart) {
+            //文本限定「当前回合未使用过」，每个回合开始时清空记录（同 th99 ShituRecord 范式）
+            foreach (ServerPlayer *p, room->getAllPlayers())
+                p->tag[b] = 0;
+            return;
+        }
+
         const Card *c = nullptr;
         ServerPlayer *p = nullptr;
 
