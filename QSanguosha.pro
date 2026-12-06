@@ -21,6 +21,14 @@ lessThan(QT_MINOR_VERSION, 6) {
 CONFIG += c++11
 CONFIG += lua
 
+# MSVC: read the source as UTF-8 and emit narrow literals as UTF-8.
+# Without it a source without a BOM is read with the system code page (GBK on
+# Chinese Windows), so non-ASCII comments get misparsed and literals are
+# re-encoded instead of reaching Qt as UTF-8.
+win32:contains(QMAKE_CXX, cl) {
+    QMAKE_CXXFLAGS += /utf-8
+}
+
 VERSION = 0.10.11
 VERSIONNUMBER = 20250705
 
