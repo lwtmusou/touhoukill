@@ -3428,9 +3428,10 @@ void Room::chooseGenerals()
     Config.setValue("Banlist/Roles", ban_list);
 }
 
-void Room::assignGeneralsForPairs(const QList<ServerPlayer *> &to_assign)
+void Room::assignGeneralsForPairs(const QList<ServerPlayer *> &to_assign, const QSet<QString> &reserved,
+                                  const QMap<ServerPlayer *, QStringList> &fixed)
 {
-    QSet<QString> existed;
+    QSet<QString> existed = reserved;
     foreach (ServerPlayer *player, m_players) {
         if (player->getGeneral() != nullptr)
             existed << player->getGeneralName();
@@ -3457,7 +3458,15 @@ void Room::assignGeneralsForPairs(const QList<ServerPlayer *> &to_assign)
     foreach (ServerPlayer *player, to_assign) {
         player->clearSelected();
         int taken = 0;
-        if (assign_latest_general && !latest.isEmpty()) {
+        // Slots preset by the custom test scene stay in the candidate list: _setPlayerGeneral
+        // only accepts a name the seat was offered, and the box shows them already picked
+        foreach (const QString &name, fixed.value(player)) {
+            if (name.isEmpty() || player->getSelected().contains(name))
+                continue;
+            player->addToSelected(name);
+            ++taken;
+        }
+        if (assign_latest_general && !latest.isEmpty() && taken < per_seat) {
             QString choice = player->findReasonable(latest, true);
             if (choice.isEmpty())
                 choice = latest.first();
@@ -3485,30 +3494,118 @@ void Room::assignGeneralsForPairs(const QList<ServerPlayer *> &to_assign)
 
 void Room::chooseGeneralsPair()
 {
-    QList<ServerPlayer *> to_assign = m_players;
+    chooseGeneralsPairFor(m_players, QMap<ServerPlayer *, QStringList>());
+}
 
-    assignGeneralsForPairs(to_assign);
+void Room::chooseGeneralsPairFor(const QList<ServerPlayer *> &to_assign, const QMap<ServerPlayer *, QStringList> &fixed)
+{
+    QList<ServerPlayer *> choosers;
+    // Slots that are already taken, per seat that still has something to pick
+    QMap<ServerPlayer *, QStringList> preset_slots;
+    QSet<QString> reserved;
 
-    // A banned pair should not show up together in one candidate list
-    foreach (ServerPlayer *player, m_players)
-        _filterBannedPairs(player, 2);
+    foreach (ServerPlayer *player, to_assign) {
+        QStringList fixed_slots = fixed.value(player);
+        while (fixed_slots.length() < 2)
+            fixed_slots << QString();
+        QString head = fixed_slots.at(0);
+        QString deputy = fixed_slots.at(1);
+        // The same general cannot fill both slots; keep the head and let the seat pick again
+        if (!head.isEmpty() && head == deputy)
+            deputy.clear();
 
-    // Three-part request: candidates, single_result, can_convert. The client turns this into
-    // the pair-picking box, unrestricted by kingdom outside hegemony. The lord picks from the
-    // same pool as everyone else: a lord general is not required for a two-general pair.
-    foreach (ServerPlayer *player, m_players) {
+        if (!head.isEmpty() && !deputy.isEmpty()) {
+            // Both slots preset (custom test scene): nothing to ask
+            setPlayerProperty(player, "general", head);
+            setPlayerProperty(player, "general2", deputy);
+            continue;
+        }
+
+        if (!head.isEmpty())
+            reserved << head;
+        if (!deputy.isEmpty())
+            reserved << deputy;
+        preset_slots.insert(player, QStringList() << head << deputy);
+        choosers << player;
+    }
+
+    if (choosers.isEmpty())
+        return;
+
+    assignGeneralsForPairs(choosers, reserved, preset_slots);
+
+    // A banned pair should not show up together in one candidate list. A preset slot is the
+    // scene's explicit choice, so those lists stay as they are.
+    foreach (ServerPlayer *player, choosers) {
+        if (preset_slots.value(player).at(0).isEmpty() && preset_slots.value(player).at(1).isEmpty())
+            _filterBannedPairs(player, 2);
+    }
+
+    // Four-part request: candidates, single_result, can_convert, preselected. The preselected
+    // part holds the slots the scene already fixed; the box shows them as picked and keeps
+    // them out of the grid, so the seat only picks what is still missing.
+    foreach (ServerPlayer *player, choosers) {
         JsonArray options;
         options << JsonUtils::toJsonArray(player->getSelected());
         options << false;
         options << false;
+        QStringList preselected;
+        foreach (const QString &name, preset_slots.value(player)) {
+            if (!name.isEmpty())
+                preselected << name;
+        }
+        if (!preselected.isEmpty())
+            options << JsonUtils::toJsonArray(preselected);
         player->m_commandArgs = options;
     }
 
-    doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
-    foreach (ServerPlayer *player, to_assign) {
+    doBroadcastRequest(choosers, S_COMMAND_CHOOSE_GENERAL);
+    foreach (ServerPlayer *player, choosers) {
         QStringList generals;
         if (player->m_isClientResponseReady && JsonUtils::isString(player->getClientReply()))
             generals = player->getClientReply().toString().split("+");
+
+        const QStringList fixed_slots = preset_slots.value(player);
+        const bool has_preset = !fixed_slots.at(0).isEmpty() || !fixed_slots.at(1).isEmpty();
+
+        if (has_preset) {
+            // Only one slot is missing: take the pick that is not the preset and put it there.
+            // The box may return the two names in either order, so the preset decides the order.
+            QString picked;
+            foreach (const QString &name, generals) {
+                if (name.isEmpty() || name == fixed_slots.at(0) || name == fixed_slots.at(1))
+                    continue;
+                picked = name;
+                break;
+            }
+            if (picked.isEmpty()) {
+                foreach (const QString &name, player->getSelected()) {
+                    if (name != fixed_slots.at(0) && name != fixed_slots.at(1)) {
+                        picked = name;
+                        break;
+                    }
+                }
+            }
+            if (picked.isEmpty())
+                picked = QString("sujiangf");
+
+            generals = fixed_slots.at(0).isEmpty() ? (QStringList() << picked << fixed_slots.at(1))
+                                                   : (QStringList() << fixed_slots.at(0) << picked);
+
+            if (!_setPlayerGeneralPair(player, generals)) {
+                // The preset stays; the other slot gets the fairy, which is not a candidate
+                if (fixed_slots.at(0).isEmpty()) {
+                    _setPlayerGeneral(player, fixed_slots.at(1), false);
+                    player->setGeneralName("sujiang");
+                    notifyProperty(player, player, "general");
+                } else {
+                    _setPlayerGeneral(player, fixed_slots.at(0), true);
+                    player->setGeneral2Name("sujiangf");
+                    notifyProperty(player, player, "general2");
+                }
+            }
+            continue;
+        }
 
         // A banned pair is repaired here: swap the second general for another candidate,
         // and fall back to the fairy when the pool has nothing else to offer.

@@ -287,7 +287,8 @@ static bool sortByKingdom(const QString &gen1, const QString &gen2)
         return false;
 }
 
-void ChooseGeneralBox::chooseGeneral(const QStringList &_generals, bool view_only, bool single_result, const QString &reason, const Player * /*unused*/, const bool /*unused*/, bool unrestricted)
+void ChooseGeneralBox::chooseGeneral(const QStringList &_generals, bool view_only, bool single_result, const QString &reason, const Player * /*unused*/, const bool /*unused*/, bool unrestricted,
+                                     const QStringList &preselected)
 {
     //repaint background
     QStringList generals = _generals;
@@ -304,10 +305,25 @@ void ChooseGeneralBox::chooseGeneral(const QStringList &_generals, bool view_onl
             generals.removeOne(general);
     }
 
+    // Slots the scene already fixed (custom test mode): they sit in the picked row from the
+    // start and are taken out of the grid, so the pool the player still chooses from is one
+    // card shorter and cannot contain them again.
+    QStringList fixed_generals;
+    if (!single_result && !view_only) {
+        foreach (const QString &name, preselected) {
+            if (name.isEmpty() || !generals.contains(name))
+                continue;
+            generals.removeOne(name);
+            fixed_generals << name;
+        }
+    }
+
     general_number = generals.length();
     if (!view_only) {
         if (single_result)
             title = tr("Please select one general");
+        else if (!fixed_generals.isEmpty())
+            title = tr("Please select one more general");
         else if (unrestricted)
             title = tr("Please select two generals");
         else
@@ -409,6 +425,19 @@ void ChooseGeneralBox::chooseGeneral(const QStringList &_generals, bool view_onl
         card_item->goBack(true);
     }
 
+    // Fixed slots start in the picked row. They are not movable and get no click handler,
+    // so the player can only fill the slots that are still empty.
+    int fixed_z = items.length() + 1;
+    foreach (const QString &name, fixed_generals) {
+        GeneralCardItem *item = new GeneralCardItem(name);
+        item->setProperty("source", name);
+        item->setFlag(QGraphicsItem::ItemIsFocusable);
+        item->setFlag(QGraphicsItem::ItemIsMovable, false);
+        item->setZValue(fixed_z--);
+        item->setParentItem(this);
+        selected << item;
+    }
+
     if (single_result) {
         confirm->hide();
     } else {
@@ -417,6 +446,10 @@ void ChooseGeneralBox::chooseGeneral(const QStringList &_generals, bool view_onl
     }
     if (!view_only && !single_result)
         _initializeItems();
+
+    // Put the fixed slots where the picked cards go, and freeze the rest when the pair is complete
+    if (!fixed_generals.isEmpty())
+        adjustItems();
 
     if (view_only || ServerInfo.OperationTimeout != 0) {
         if (progress_bar == nullptr) {

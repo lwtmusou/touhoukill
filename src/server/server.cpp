@@ -1022,7 +1022,13 @@ QGroupBox *ServerDialog::createGameModeBox()
             h->setSpacing(8);
             QPushButton *setup_button = new QPushButton(tr("Setup..."), row);
             setup_button->setFixedHeight(22);
-            connect(setup_button, &QPushButton::clicked, this, [this]() { AITestDialog::getInstance(this)->exec(); });
+            connect(setup_button, &QPushButton::clicked, this, [this]() {
+                AITestDialog *dialog = AITestDialog::getInstance(this);
+                // The table splits the general column only while double generals are on, and
+                // the check box is the state that will be written to Config on OK
+                dialog->setDoubleGeneral(second_general_checkbox->isChecked());
+                dialog->exec();
+            });
             h->addWidget(button, 0, Qt::AlignVCenter);
             h->addWidget(setup_button, 0, Qt::AlignVCenter);
             h->addStretch();

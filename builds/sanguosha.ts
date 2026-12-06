@@ -49,6 +49,11 @@
         <translation>第 %1 座副将不存在：%2</translation>
     </message>
     <message>
+        <location filename="../TouhouSatsu-dev/src/server/aitest.cpp" line="190"/>
+        <source>Seat %1: the two preset generals are the same: %2</source>
+        <translation>第 %1 席：预设的两名武将相同：%2</translation>
+    </message>
+    <message>
         <location filename="../TouhouSatsu-dev/src/server/aitest.cpp" line="238"/>
         <source>Seat %1: at most 3 X (extra general cards), currently %2</source>
         <translation>第 %1 座 X（额外武将牌）最多 3 张（当前 %2）</translation>
@@ -461,6 +466,21 @@
         <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="1688"/>
         <source>General</source>
         <translation>武将</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="1688"/>
+        <source>General 1</source>
+        <translation>武将1</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="1688"/>
+        <source>General 2</source>
+        <translation>武将2</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="1688"/>
+        <source>Second general, used only in double-general mode. Leave one of the two random and the seat picks it at the start.</source>
+        <translation>副将，仅在双将模式下使用。两项留一项为「随机」，开局时由玩家在选将框补选。</translation>
     </message>
     <message>
         <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="1689"/>
@@ -1449,6 +1469,11 @@
         <location filename="../TouhouSatsu-dev/src/ui/choosegeneralbox.cpp" line="307"/>
         <source>Please select two generals</source>
         <translation>请选择两名武将</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/ui/choosegeneralbox.cpp" line="307"/>
+        <source>Please select one more general</source>
+        <translation>请再选择一名武将</translation>
     </message>
 </context>
 <context>

@@ -73,6 +73,8 @@ public:
     bool isSeatAI(int index) const;
         // This seat has a preset general
     QString seatGeneral(int index) const;
+        // The second preset general (double-general mode); empty when that slot is still random
+    QString seatGeneral2(int index) const;
 
         // Place humans/bots on the configured seats by controller (called in prepareForStart, before choosing generals).
         // Does nothing when seat locking is off; the caller leaves seats random.

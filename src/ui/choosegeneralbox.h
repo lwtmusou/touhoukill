@@ -76,7 +76,7 @@ public:
 
 public slots:
     void chooseGeneral(const QStringList &generals, bool m_viewOnly = false, bool single_result = false, const QString &reason = QString(), const Player *player = nullptr,
-                       bool can_convert = false, bool unrestricted = false);
+                       bool can_convert = false, bool unrestricted = false, const QStringList &preselected = QStringList());
     void reply();
     void adjustItems();
 

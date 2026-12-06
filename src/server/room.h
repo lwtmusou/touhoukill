@@ -2,6 +2,7 @@
 #define _ROOM_H
 
 #include <QAtomicPointer>
+#include <QMap>
 #include <QMutex>
 #include <QSet>
 #include <QStack>
@@ -639,11 +640,16 @@ private:
     void prepareForStart();
     void assignGeneralsForPlayers(const QList<ServerPlayer *> &to_assign);
     // Same distribution, but for pairs: it splits the real pool of this game instead of
-    // the total number of generals in the engine, so no seat is left without candidates
-    void assignGeneralsForPairs(const QList<ServerPlayer *> &to_assign);
+    // the total number of generals in the engine, so no seat is left without candidates.
+    // reserved: names no other seat may draw; fixed: per seat, the slots already taken
+    void assignGeneralsForPairs(const QList<ServerPlayer *> &to_assign, const QSet<QString> &reserved,
+                                const QMap<ServerPlayer *, QStringList> &fixed);
     void chooseGenerals();
     // Identity mode with two generals: every player picks the pair in one dialog
     void chooseGeneralsPair();
+    // Pair selection for a subset of seats (custom test mode). fixed[player] holds two slots
+    // [head, deputy]; a filled slot is preset, an empty one is still picked in the box
+    void chooseGeneralsPairFor(const QList<ServerPlayer *> &to_assign, const QMap<ServerPlayer *, QStringList> &fixed);
     // Identity mode only: a banned pair must not appear together in the candidate list
     bool isSecondGeneralPairBanned(const QString &first, const QString &second) const;
     void _filterBannedPairs(ServerPlayer *player, int min_count) const;

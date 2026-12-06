@@ -36,6 +36,10 @@ public:
     explicit AITestDialog(QWidget *parent = nullptr);
     static AITestDialog *getInstance(QWidget *parent = nullptr);
 
+        // The server settings page owns the switch; the table splits the general column in two
+        // only while double generals are on
+    void setDoubleGeneral(bool on);
+
         // Directory holding presets and custom scenes
     static QString sceneDir();
 
@@ -66,6 +70,7 @@ private:
     {
         QComboBox *controller = nullptr;
         QComboBox *general = nullptr;
+        QComboBox *general2 = nullptr;
         QSpinBox *hp = nullptr;
         QSpinBox *maxHp = nullptr;
         QSpinBox *minHp = nullptr;
@@ -98,6 +103,9 @@ private:
     bool writeScene(const QString &path);
     void refreshSeatButton(int index);
     void updateXColumn();
+    // Show "General 1 / General 2" and the second column only in double-general mode
+    void updateGeneralColumns();
+    void pickGeneral(int row, QComboBox *box);
     void refreshModeUi();
         // Renegade count combo: rebuilt from the player count (6 may have two, 8 / 10 may also have none)
     void refreshRenegadeCombo(bool reset = false);
@@ -147,6 +155,7 @@ private:
 
     QVector<SeatRow> rows;
     bool loading = false;
+    bool double_general = false;
 };
 
 #endif // AITESTDIALOG_H

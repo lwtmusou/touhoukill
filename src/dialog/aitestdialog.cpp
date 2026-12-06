@@ -48,6 +48,9 @@
 
 // ---------------------------------------------------------------- shared data
 
+// Width shared by the general columns: one merged column, or two halves of it
+static const int general_column_total = 192;
+
 // A card that actually exists in the draw pile (identified by name + suit + rank)
 struct DeckEntry
 {
@@ -1647,6 +1650,13 @@ AITestDialog::AITestDialog(QWidget *parent)
     reloadPresets();
 }
 
+void AITestDialog::setDoubleGeneral(bool on)
+{
+    double_general = on;
+    if (table != nullptr)
+        updateGeneralColumns();
+}
+
 static QSpinBox *makeStatSpin(int value, const QString &special, QWidget *parent)
 {
     QSpinBox *spin = new QSpinBox(parent);
@@ -1687,8 +1697,9 @@ void AITestDialog::buildUi()
 
     // seat table
     table = new QTableWidget(this);
-    table->setColumnCount(11);
+    table->setColumnCount(12);
     table->setHorizontalHeaderLabels(QStringList() << tr("Seat") << tr("Control") << tr("General")
+                                                   << tr("General 2")
                                                    << tr("HP / max / min") << tr("Draw / recover turn")
                                                    << tr("Hand") << tr("Equip") << tr("Judge") << tr("Chained")
                                                    << tr("Marks") << tr("X"));
@@ -1705,16 +1716,20 @@ void AITestDialog::buildUi()
     table->setColumnWidth(0, 44);
     header->setSectionResizeMode(1, QHeaderView::Fixed);
     table->setColumnWidth(1, 74);
-    header->setSectionResizeMode(2, QHeaderView::Stretch);
+    header->setSectionResizeMode(2, QHeaderView::Fixed);
+    // The general columns share one fixed total: merged it is the whole width, split it is two
+    // halves, so the rest of the table never moves when double generals are switched on
+    table->setColumnWidth(2, general_column_total);
     header->setSectionResizeMode(3, QHeaderView::Fixed);
-    table->setColumnWidth(3, 236);
-    header->setSectionResizeMode(4, QHeaderView::Fixed);
-    table->setColumnWidth(4, 158);
-    for (int i = 5; i < 11; ++i) {
+    table->setColumnWidth(3, general_column_total / 2);
+    header->setSectionResizeMode(4, QHeaderView::Stretch);
+    header->setSectionResizeMode(5, QHeaderView::Fixed);
+    table->setColumnWidth(5, 158);
+    for (int i = 6; i < 12; ++i) {
         header->setSectionResizeMode(i, QHeaderView::Fixed);
         table->setColumnWidth(i, 72);
     }
-    table->setColumnWidth(8, 60); // Chained only holds a tick box
+    table->setColumnWidth(9, 60); // Chained only holds a tick box
 
     // mode and player count
     mode_combo = new QComboBox(this);
@@ -1946,6 +1961,19 @@ void AITestDialog::renumberSeats()
     }
 }
 
+// General combo: Random / Chosen... / the remembered preset
+static QComboBox *makeGeneralCombo(QWidget *parent, const QString &current)
+{
+    QComboBox *box = new QComboBox(parent);
+    box->addItem(AITestDialog::tr("Random"), QString());
+    box->addItem(AITestDialog::tr("Chosen..."), QStringLiteral("__pick__"));
+    if (!current.isEmpty()) {
+        box->addItem(Sanguosha->translate(current), current);
+        box->setCurrentIndex(2);
+    }
+    return box;
+}
+
 void AITestDialog::appendSeatRow(const QJsonObject &seat)
 {
     const int r = table->rowCount();
@@ -1965,15 +1993,13 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     table->setCellWidget(r, 1, row.controller);
 
     // general: random / chosen
-    row.general = new QComboBox(table);
-    row.general->addItem(tr("Random"), QString());
-    row.general->addItem(tr("Chosen..."), QStringLiteral("__pick__"));
-    const QString general = seat.value(QStringLiteral("general")).toString();
-    if (!general.isEmpty()) {
-        row.general->addItem(Sanguosha->translate(general), general);
-        row.general->setCurrentIndex(2);
-    }
+    row.general = makeGeneralCombo(table, seat.value(QStringLiteral("general")).toString());
     table->setCellWidget(r, 2, row.general);
+
+    // second general: only shown in double-general mode
+    row.general2 = makeGeneralCombo(table, seat.value(QStringLiteral("general2")).toString());
+    row.general2->setToolTip(tr("Second general, used only in double-general mode. Leave one of the two random and the seat picks it at the start."));
+    table->setCellWidget(r, 3, row.general2);
 
     // the three HP fields
     QWidget *hp_box = new QWidget(table);
@@ -1987,7 +2013,7 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     hp_layout->addWidget(row.hp);
     hp_layout->addWidget(row.maxHp);
     hp_layout->addWidget(row.minHp);
-    table->setCellWidget(r, 3, hp_box);
+    table->setCellWidget(r, 4, hp_box);
 
     // draw count
     QWidget *draw_box = new QWidget(table);
@@ -2004,7 +2030,7 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     row.resume->setFixedWidth(88);
     draw_layout->addWidget(row.draw);
     draw_layout->addWidget(row.resume);
-    table->setCellWidget(r, 4, draw_box);
+    table->setCellWidget(r, 5, draw_box);
 
     // chained: a tick box only, the opening state of the chain mark
     QWidget *chain_cell = centeredCheck(seat.value(QStringLiteral("chained")).toBool(false),
@@ -2061,12 +2087,12 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
         row.pileValues.insert(it.key(), spec);
     }
 
-    table->setCellWidget(r, 5, row.hand);
-    table->setCellWidget(r, 6, row.equips);
-    table->setCellWidget(r, 7, row.judge);
-    table->setCellWidget(r, 8, chain_cell);
-    table->setCellWidget(r, 9, row.marks);
-    table->setCellWidget(r, 10, row.extra);
+    table->setCellWidget(r, 6, row.hand);
+    table->setCellWidget(r, 7, row.equips);
+    table->setCellWidget(r, 8, row.judge);
+    table->setCellWidget(r, 9, chain_cell);
+    table->setCellWidget(r, 10, row.marks);
+    table->setCellWidget(r, 11, row.extra);
 
     rows.append(row);
 
@@ -2078,8 +2104,16 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     connect(row.general, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [this, r](int index) { onGeneralChanged(r, index); });
     row.general->view()->viewport()->installEventFilter(this);
+    connect(row.general2, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [this, r](int) {
+                if (!loading && r >= 0 && r < rows.size())
+                    pickGeneral(r, rows.at(r).general2);
+            });
+    row.general2->view()->viewport()->installEventFilter(this);
 
     refreshSeatButton(r);
+    // A row added while the dialog is already open has to follow the current mode as well
+    updateGeneralColumns();
 }
 
 QStringList AITestDialog::stringListOf(const QJsonValue &value)
@@ -2095,9 +2129,13 @@ bool AITestDialog::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::ContextMenu) {
         for (int i = 0; i < rows.size(); ++i) {
+            // Both general columns share the same list behaviour
             QComboBox *combo = rows.at(i).general;
-            if (combo->view()->viewport() != watched)
-                continue;
+            if (combo->view()->viewport() != watched) {
+                combo = rows.at(i).general2;
+                if (combo == nullptr || combo->view()->viewport() != watched)
+                    continue;
+            }
 
             QContextMenuEvent *context = static_cast<QContextMenuEvent *>(event);
             const QModelIndex index = combo->view()->indexAt(context->pos());
@@ -2154,7 +2192,8 @@ void AITestDialog::updateXColumn()
     bool any = false;
     for (int i = 0; i < rows.size(); ++i) {
         SeatRow &row = rows[i];
-        const bool need = generalNeedsX(row.general->currentData().toString());
+        const bool need = generalNeedsX(row.general->currentData().toString())
+                          || generalNeedsX(row.general2->currentData().toString());
         row.extra->setEnabled(need);
         // Seats that do not need X: leave it empty and unclickable, so no placeholder text appears
         row.extra->setText(need ? (row.extraGenerals.isEmpty() ? tr("None") : tr("%1 cards").arg(row.extraGenerals.size()))
@@ -2162,7 +2201,29 @@ void AITestDialog::updateXColumn()
         if (need)
             any = true;
     }
-    table->setColumnHidden(10, !any);
+    table->setColumnHidden(11, !any);
+}
+
+void AITestDialog::updateGeneralColumns()
+{
+    if (table == nullptr)
+        return;
+
+    // The second column exists only with double generals, and hegemony keeps its native flow
+    const bool split = double_general && !isHegemony();
+    table->setColumnHidden(3, !split);
+    table->setHorizontalHeaderItem(2, new QTableWidgetItem(split ? tr("General 1") : tr("General")));
+    if (split)
+        table->setHorizontalHeaderItem(3, new QTableWidgetItem(tr("General 2")));
+    // One merged column or two halves of the same width: the table keeps its size either way
+    table->setColumnWidth(2, split ? general_column_total / 2 : general_column_total);
+    table->setColumnWidth(3, general_column_total / 2);
+
+    for (int i = 0; i < rows.size(); ++i) {
+        SeatRow &row = rows[i];
+        row.general->setEnabled(!isHegemony());
+        row.general2->setEnabled(split);
+    }
 }
 
 QString AITestDialog::modeType() const
@@ -2225,12 +2286,12 @@ void AITestDialog::refreshModeUi()
     const bool hegemony = (type == QLatin1String("hegemony"));
     for (int i = 0; i < rows.size(); ++i) {
         QComboBox *general = rows.at(i).general;
-        general->setEnabled(!hegemony);
         if (hegemony && general->currentIndex() != 0) {
             QSignalBlocker blocker(general);
             general->setCurrentIndex(0);
         }
     }
+    updateGeneralColumns();
 
     refreshRenegadeCombo(true);
     updateXColumn();
@@ -2280,6 +2341,9 @@ void AITestDialog::refreshSummary()
         QString text = tr("Seat %1 %2").arg(i + 1).arg(who);
         if (!general.isEmpty() && general != QLatin1String("__pick__"))
             text += tr(" / %1").arg(Sanguosha->translate(general));
+        const QString general2 = row.general2->currentData().toString();
+        if (double_general && !general2.isEmpty() && general2 != QLatin1String("__pick__"))
+            text += tr(" / %1").arg(Sanguosha->translate(general2));
         brief << text;
     }
 
@@ -2424,23 +2488,31 @@ void AITestDialog::onGeneralChanged(int row, int combo_index)
     if (loading || row < 0 || row >= rows.size())
         return;
 
-    SeatRow &seat = rows[row];
-    if (seat.general->currentData().toString() == QLatin1String("__pick__")) {
+    pickGeneral(row, rows.at(row).general);
+}
+
+// "Chosen..." opens the free picker for either general column
+void AITestDialog::pickGeneral(int row, QComboBox *box)
+{
+    if (box == nullptr || row < 0 || row >= rows.size())
+        return;
+
+    if (box->currentData().toString() == QLatin1String("__pick__")) {
         QString chosen;
         FreeChooseDialog dialog(this);
         connect(&dialog, &FreeChooseDialog::general_chosen, this, [&chosen](const QString &name) { chosen = name; });
 
         if (dialog.exec() == QDialog::Accepted && !chosen.isEmpty()) {
-            QSignalBlocker blocker(seat.general);
-            int found = seat.general->findData(chosen);
+            QSignalBlocker blocker(box);
+            int found = box->findData(chosen);
             if (found < 0) {
-                seat.general->addItem(Sanguosha->translate(chosen), chosen);
-                found = seat.general->count() - 1;
+                box->addItem(Sanguosha->translate(chosen), chosen);
+                found = box->count() - 1;
             }
-            seat.general->setCurrentIndex(found);
+            box->setCurrentIndex(found);
         } else {
-            QSignalBlocker blocker(seat.general);
-            seat.general->setCurrentIndex(0);
+            QSignalBlocker blocker(box);
+            box->setCurrentIndex(0);
         }
     }
 
@@ -2563,6 +2635,13 @@ QJsonObject AITestDialog::collectSeat(int index) const
     const QString general = row.general->currentData().toString();
     if (!general.isEmpty() && general != QLatin1String("__pick__"))
         seat.insert(QStringLiteral("general"), general);
+
+    // Kept even when the column is hidden, so turning double generals off and on again does
+    // not lose the second slot; the engine ignores it while the mode is off. The same name in
+    // both slots is not a pair, so it is dropped instead of being written out as an invalid scene
+    const QString general2 = row.general2->currentData().toString();
+    if (!general2.isEmpty() && general2 != QLatin1String("__pick__") && general2 != general)
+        seat.insert(QStringLiteral("general2"), general2);
 
     if (row.hp->value() >= 0)
         seat.insert(QStringLiteral("hp"), row.hp->value());

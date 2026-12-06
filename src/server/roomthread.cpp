@@ -399,24 +399,37 @@ void RoomThread::run()
         } else {
             // Config row -> player: with unlocked seats map by the Control column, so "random" does not land on the wrong seat
             const QList<ServerPlayer *> players = test->playersForSeats(room);
-            QList<ServerPlayer *> pending;
-            for (int i = 0; i < players.size(); ++i) {
-                if (test->isSeatRandom(i))
-                    pending << players.at(i);
-            }
 
-            if (pending.size() == players.size()) {
-                // All "random": go through the mode's native general choosing
-                if (mode == "03_1v2")
-                    room->choose1v2Generals();
-                else if (mode == "04_2v2")
-                    room->choose2v2Generals();
-                else
-                    room->chooseGenerals();
+            if (Config.Enable2ndGeneral) {
+                // Two generals: a seat with both slots preset gets them straight away, a seat with
+                // one preset still picks the other in the same box, and a fully random seat picks both
+                QMap<ServerPlayer *, QStringList> presets;
+                for (int i = 0; i < players.size() && i < test->seatCount(); ++i) {
+                    QStringList pair_slots;
+                    pair_slots << test->seatGeneral(i) << test->seatGeneral2(i);
+                    presets.insert(players.at(i), pair_slots);
+                }
+                room->chooseGeneralsPairFor(players, presets);
             } else {
-                test->applyGenerals(room); // pin the preset generals first
-                if (!pending.isEmpty())
-                    room->chooseGeneralsFor(pending); // the remaining seats choose as usual
+                QList<ServerPlayer *> pending;
+                for (int i = 0; i < players.size(); ++i) {
+                    if (test->isSeatRandom(i))
+                        pending << players.at(i);
+                }
+
+                if (pending.size() == players.size()) {
+                    // All "random": go through the mode's native general choosing
+                    if (mode == "03_1v2")
+                        room->choose1v2Generals();
+                    else if (mode == "04_2v2")
+                        room->choose2v2Generals();
+                    else
+                        room->chooseGenerals();
+                } else {
+                    test->applyGenerals(room); // pin the preset generals first
+                    if (!pending.isEmpty())
+                        room->chooseGeneralsFor(pending); // the remaining seats choose as usual
+                }
             }
         }
         room->startGame();

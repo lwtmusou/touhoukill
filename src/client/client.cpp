@@ -2010,21 +2010,25 @@ void Client::askForGeneral(const QVariant &arg)
 {
     JsonArray args = arg.value<JsonArray>();
     QStringList generals;
+    QStringList preselected;
     bool single_result = false;
     bool can_convert = false;
     bool pair = false;
 
     // A pair request is a three-part array whose first part is the candidate list; a plain
-    // request is just the candidate list itself.
+    // request is just the candidate list itself. A fourth part, when present, names the
+    // slots the scene already fixed (custom test mode).
     if (args.length() >= 3 && JsonUtils::tryParse(args[0], generals)) {
         single_result = args[1].toBool();
         can_convert = args[2].toBool();
+        if (args.length() >= 4)
+            JsonUtils::tryParse(args[3], preselected);
         pair = ServerInfo.Enable2ndGeneral && !Self->hasFlag("Pingyi_Choose");
     } else if (!JsonUtils::tryParse(arg, generals)) {
         return;
     }
 
-    emit generals_got(generals, single_result, can_convert, pair);
+    emit generals_got(generals, single_result, can_convert, pair, preselected);
     setStatus(pair ? AskForGeneralTaken : ExecDialog);
 }
 

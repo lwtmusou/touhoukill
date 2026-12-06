@@ -188,6 +188,8 @@ bool AITest::load(const QString &path, QString *error)
         seat.general2 = o.value("general2").toString();
         if (!seat.general2.isEmpty() && Sanguosha->getGeneral(seat.general2) == nullptr)
             problems << QCoreApplication::translate("AITest", "Seat %1: deputy general does not exist: %2").arg(i + 1).arg(seat.general2);
+        if (!seat.general.isEmpty() && seat.general == seat.general2)
+            problems << QCoreApplication::translate("AITest", "Seat %1: the two preset generals are the same: %2").arg(i + 1).arg(seat.general);
 
         seat.hp = o.value("hp").toInt(-1);
         seat.maxHp = o.value("maxHp").toInt(-1);
@@ -608,6 +610,13 @@ QString AITest::seatGeneral(int index) const
     return seats.at(index).general;
 }
 
+QString AITest::seatGeneral2(int index) const
+{
+    if (index < 0 || index >= seats.size())
+        return QString();
+    return seats.at(index).general2;
+}
+
 void AITest::applyGenerals(Room *room) const
 {
     if (!loaded)
@@ -621,7 +630,7 @@ void AITest::applyGenerals(Room *room) const
             continue;
 
         room->setPlayerProperty(players.at(i), "general", seat.general);
-        if (!seat.general2.isEmpty())
+        if (Config.Enable2ndGeneral && !seat.general2.isEmpty())
             room->setPlayerProperty(players.at(i), "general2", seat.general2);
     }
 }
@@ -751,13 +760,27 @@ void AITest::applyScene(Room *room) const
         return false;
     };
 
+    // Hegemony derives max HP from the factions, not from the two-general scheme
+    const bool hegemony = isHegemonyGameMode(room->getMode());
+
     for (int i = 0; i < players.size() && i < seats.size(); ++i) {
         const Seat &seat = seats.at(i);
         ServerPlayer *player = players.at(i);
 
-        // HP: max first, then current, then min (the min maps to dyingFactor)
-        if (seat.maxHp > 0)
-            room->setPlayerProperty(player, "maxhp", seat.maxHp);
+        // HP: the pair scheme from the server settings decides the max HP by default, so a seat
+        // starts from the same value the normal game would give it; a number in the scene
+        // overrides it. Hegemony has its own formula, so it keeps the value the game start set
+        // unless the scene names a number.
+        int max_hp = seat.maxHp;
+        if (max_hp <= 0 && !hegemony)
+            max_hp = player->getGeneralMaxHp();
+        if (max_hp > 0 && max_hp != player->getMaxHp()) {
+            room->setPlayerProperty(player, "maxhp", max_hp);
+            // A changed max HP takes the current HP with it, but only while the scene does not
+            // spell the current HP out itself
+            if (seat.hp < 0)
+                room->setPlayerProperty(player, "hp", max_hp);
+        }
         if (seat.hp >= 0)
             room->setPlayerProperty(player, "hp", seat.hp);
         if (seat.minHp > 0)

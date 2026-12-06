@@ -1823,7 +1823,8 @@ void RoomScene::contextMenuEvent(QGraphicsSceneContextMenuEvent *event)
     }
 }
 
-void RoomScene::chooseGeneral(const QStringList &generals, const bool single_result, const bool can_convert, const bool pair)
+void RoomScene::chooseGeneral(const QStringList &generals, const bool single_result, const bool can_convert, const bool pair,
+                              const QStringList &preselected)
 {
     //Audio::stopBGM();
     QApplication::alert(main_window);
@@ -1833,7 +1834,7 @@ void RoomScene::chooseGeneral(const QStringList &generals, const bool single_res
     if (pair && !generals.isEmpty()) {
         // Outside hegemony the pair is not bound by kingdoms, so the box must not freeze foreign ones
         m_chooseGeneralBox->chooseGeneral(generals, false, single_result, QString(), nullptr, can_convert,
-                                          !isHegemonyGameMode(ServerInfo.GameMode));
+                                          !isHegemonyGameMode(ServerInfo.GameMode), preselected);
     } else {
         QDialog *dialog = nullptr;
         if (generals.isEmpty())
