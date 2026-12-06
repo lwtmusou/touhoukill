@@ -394,6 +394,7 @@ void Photo::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
     // to real games.
     const bool replay = ClientInstance != nullptr && ClientInstance->getReplayer() != nullptr;
     if (m_player != nullptr && m_player->isAlive() && m_player != Self
+        && (Self == nullptr || !Self->hasSkill("fanhun"))
         && (replay || (Self != nullptr && !Self->isAlive()))) {
         if (RoomSceneInstance != nullptr)
             RoomSceneInstance->switchPerspective(m_player->objectName());

@@ -1367,7 +1367,7 @@ void Dashboard::enableCards()
     expandSpecialCard();
 
     foreach (CardItem *card_item, m_handCards) {
-        if (card_item->getCard() == nullptr)
+        if (card_item->getId() < 0)
             continue;
         card_item->setEnabled(card_item->getCard()->isAvailable(Self));
     }
@@ -1840,13 +1840,12 @@ void Dashboard::updatePending()
     foreach (CardItem *item, m_handCards) {
         // A hand we are not allowed to see is filled with card backs, which have
         // no card object behind them (see syncContainerFromPlayer).
-        const Card *card = item->getCard();
-        if (card == nullptr)
+        if (item->getId() < 0)
             continue;
 
         if (item->getFootnote() == Sanguosha->translate("shown_card"))
             item->hideFootnote();
-        if (m_player != nullptr && m_player->isShownHandcard(card->getEffectiveId())) {
+        if (m_player != nullptr && m_player->isShownHandcard(item->getCard()->getEffectiveId())) {
             item->setFootnote(Sanguosha->translate("shown_card"));
             item->showFootnote();
         }
@@ -1862,7 +1861,7 @@ void Dashboard::updatePending()
     if (!view_as_skill->inherits("OneCardViewAsSkill"))
         pended = cards;
     foreach (CardItem *item, m_handCards) {
-        if (item->getCard() == nullptr)
+        if (item->getId() < 0)
             continue;
 
         if (!item->isSelected() || pendings.isEmpty())

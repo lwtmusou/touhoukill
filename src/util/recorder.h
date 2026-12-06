@@ -73,7 +73,7 @@ private:
     QList<Pair> pairs;
     // The omniscient patch is recorded right before game over; it has to be
     // replayed first, or the whole recording stays single-perspective.
-    QList<QString> patches;
+    QStringList patches;
 
 signals:
     void command_parsed(const QString &cmd);

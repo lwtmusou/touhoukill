@@ -1578,7 +1578,8 @@ void RoomScene::keyReleaseEvent(QKeyEvent *event)
     // It also has to work while dead but not watching anyone yet, so the very
     // first bracket press can enter free spectate.
     const bool canCycleSpectate = ClientInstance->isPerspectiveActive()
-                                  || (Self != nullptr && !Self->isAlive() && !ClientInstance->isGameOver());
+                                  || (Self != nullptr && !Self->isAlive() && !ClientInstance->isGameOver()
+                                      && !Self->hasSkill("fanhun"));
     if (canCycleSpectate) {
         if (event->key() == Qt::Key_BracketLeft || event->key() == Qt::Key_BracketRight) {
             cycleSpectate(event->key() == Qt::Key_BracketRight ? 1 : -1);
