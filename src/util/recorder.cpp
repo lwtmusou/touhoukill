@@ -119,6 +119,13 @@ Replayer::Replayer(QObject *parent, const QString &filename)
         QString cmd = space + 1;
         int elapsed = atoi(line);
 
+        Packet packet;
+        if (packet.parse(cmd.toLatin1().constData())
+            && packet.getCommandType() == QSanProtocol::S_COMMAND_OMNISCIENT_PATCH) {
+            patches << cmd;
+            continue;
+        }
+
         Pair pair;
         pair.elapsed = elapsed;
         pair.cmd = cmd;
@@ -187,9 +194,19 @@ void Replayer::toggle()
         play_sem.release(); // to play
 }
 
+void Replayer::stop()
+{
+    requestInterruption();
+    // Wake run() up when it is paused on the semaphore.
+    play_sem.release();
+}
+
 void Replayer::run()
 {
     int last = 0;
+
+    foreach (const QString &patch, patches)
+        emit command_parsed(patch);
 
     QList<CommandType> nondelays;
     nondelays << S_COMMAND_ADD_PLAYER << S_COMMAND_REMOVE_PLAYER << S_COMMAND_SPEAK << S_COMMAND_HEARTBEAT;
@@ -208,12 +225,23 @@ void Replayer::run()
         if (delayed) {
             delay /= getSpeed();
 
-            msleep(delay);
+            // Sleep in slices, so that stop() ends a long delay at once instead
+            // of after the whole wait.
+            int slept = 0;
+            while (slept < delay && !isInterruptionRequested()) {
+                int slice = qMin(50, delay - slept);
+                msleep(slice);
+                slept += slice;
+            }
+
             emit elapsed(pair.elapsed / 1000.0);
 
             if (!playing)
                 play_sem.acquire();
         }
+
+        if (isInterruptionRequested())
+            break;
 
         emit command_parsed(pair.cmd);
     }

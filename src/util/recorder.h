@@ -39,7 +39,6 @@ class Replayer : public QThread
 
 public:
     explicit Replayer(QObject *parent, const QString &filename);
-
     int getDuration() const;
     qreal getSpeed();
 
@@ -52,6 +51,9 @@ public slots:
     void toggle();
     void speedUp();
     void slowDown();
+    // Ends run() wherever it is, paused included. wait() for the thread afterwards:
+    // a QThread must not be destroyed while it is still running.
+    void stop();
 
 protected:
     void run() override;
@@ -69,6 +71,9 @@ private:
         QString cmd;
     };
     QList<Pair> pairs;
+    // The omniscient patch is recorded right before game over; it has to be
+    // replayed first, or the whole recording stays single-perspective.
+    QList<QString> patches;
 
 signals:
     void command_parsed(const QString &cmd);
