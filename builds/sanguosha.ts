@@ -3103,6 +3103,31 @@
         <source>This replay comes from build %1 and could not be converted, so it will be played as it is.</source>
         <translation>这份录像来自 %1 版本，无法转换，将按原样播放。</translation>
     </message>
+    <message>
+        <location filename="../src/dialog/mainwindow.cpp" line="470"/>
+        <source> (converted)</source>
+        <translation>（已转换）</translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/mainwindow.cpp" line="476"/>
+        <source>This replay was converted for this build. Save a copy of the converted record?</source>
+        <translation>这份录像已转换为当前版本的格式，是否另存一份？</translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/mainwindow.cpp" line="482"/>
+        <source>Save converted replay</source>
+        <translation>保存转换后的录像</translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/mainwindow.cpp" line="484"/>
+        <source>Text replay file (*.txt)</source>
+        <translation>文本录像 (*.txt)</translation>
+    </message>
+    <message>
+        <location filename="../src/dialog/mainwindow.cpp" line="487"/>
+        <source>Could not save the converted record to %1.</source>
+        <translation>无法把转换后的录像保存到 %1。</translation>
+    </message>
 </context>
 <context>
     <name>NativeClientSocket</name>

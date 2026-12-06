@@ -26,6 +26,7 @@
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QGraphicsItem>
 #include <QGraphicsPixmapItem>
@@ -468,6 +469,32 @@ void MainWindow::openReplay(const QString &filename)
             QMessageBox::warning(this, tr("Watch replay"),
                                  tr("This replay comes from build %1 and could not be converted, "
                                     "so it will be played as it is.").arg(label));
+        } else if (path != filename) {
+            // 转换后的副本是这个构建唯一能播的形式，值得让用户留一份。
+            // 默认落在原录像旁边，文件名加后缀。
+            const QFileInfo source(filename);
+            const QString suffix = source.suffix();
+            QString suggestedName = source.completeBaseName() + tr(" (converted)");
+            if (!suffix.isEmpty())
+                suggestedName += "." + suffix;
+
+            const QString suggested = source.dir().filePath(suggestedName);
+            if (QMessageBox::question(this, tr("Watch replay"),
+                                      tr("This replay was converted for this build. "
+                                         "Save a copy of the converted record?"),
+                                      QMessageBox::Save | QMessageBox::Discard,
+                                      QMessageBox::Save) == QMessageBox::Save) {
+                const QString target = QFileDialog::getSaveFileName(
+                    this, tr("Save converted replay"), suggested,
+                    tr("Text replay file (*.txt)"));
+                if (!target.isEmpty() && target != path) {
+                    // getSaveFileName 已经问过覆盖，这里先删掉旧的再复制。
+                    QFile::remove(target);
+                    if (!QFile::copy(path, target))
+                        QMessageBox::warning(this, tr("Watch replay"),
+                                             tr("Could not save the converted record to %1.").arg(target));
+                }
+            }
         }
 
         startReplay(path.isEmpty() ? filename : path, converted && path != filename);
