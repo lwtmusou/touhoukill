@@ -961,6 +961,46 @@
         <source>Loaded: %1</source>
         <translation>已载入：%1</translation>
     </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="1690"/>
+        <source>Chained</source>
+        <translation>横置</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2005"/>
+        <source>Chained when the game starts</source>
+        <translation>游戏开始时横置</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="1674"/>
+        <source>Delete preset</source>
+        <translation>删档</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="1675"/>
+        <source>Delete the selected preset file; the built-in entries cannot be deleted</source>
+        <translation>删除当前选中的预设文件；内置方案不可删除</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2734"/>
+        <source>Delete "%1"? This cannot be undone.</source>
+        <translation>确定删除「%1」？此操作无法撤销。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2742"/>
+        <source>Cannot delete</source>
+        <translation>无法删除</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2742"/>
+        <source>Cannot delete: %1</source>
+        <translation>无法删除：%1</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2748"/>
+        <source>Deleted: %1</source>
+        <translation>已删除：%1</translation>
+    </message>
 </context>
 <context>
     <name>AITestHandDialog</name>

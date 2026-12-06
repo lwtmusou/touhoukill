@@ -52,6 +52,8 @@ public:
         QMap<QString, int> marks;
         QStringList flags;
         QStringList x; // hidden general cards of anyun-type generals
+                // Chained when the scene starts; stays until something resets it
+        bool chained = false;
     };
 
     static AITest *instance();

@@ -1671,6 +1671,8 @@ void AITestDialog::buildUi()
     QPushButton *refresh_button = new QPushButton(tr("Refresh"), this);
     QPushButton *save_button = new QPushButton(tr("Save as..."), this);
     QPushButton *import_button = new QPushButton(tr("Import..."), this);
+    delete_preset_button = new QPushButton(tr("Delete preset"), this);
+    delete_preset_button->setToolTip(tr("Delete the selected preset file; the built-in entries cannot be deleted"));
 
     preset_info = new QLabel(this);
 
@@ -1680,14 +1682,16 @@ void AITestDialog::buildUi()
     preset_row->addWidget(refresh_button);
     preset_row->addWidget(save_button);
     preset_row->addWidget(import_button);
+    preset_row->addWidget(delete_preset_button);
     preset_row->addWidget(preset_info, 1);
 
     // seat table
     table = new QTableWidget(this);
-    table->setColumnCount(10);
+    table->setColumnCount(11);
     table->setHorizontalHeaderLabels(QStringList() << tr("Seat") << tr("Control") << tr("General")
                                                    << tr("HP / max / min") << tr("Draw / recover turn")
-                                                   << tr("Hand") << tr("Equip") << tr("Judge") << tr("Marks") << tr("X"));
+                                                   << tr("Hand") << tr("Equip") << tr("Judge") << tr("Chained")
+                                                   << tr("Marks") << tr("X"));
     table->verticalHeader()->setVisible(false);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -1706,10 +1710,11 @@ void AITestDialog::buildUi()
     table->setColumnWidth(3, 236);
     header->setSectionResizeMode(4, QHeaderView::Fixed);
     table->setColumnWidth(4, 158);
-    for (int i = 5; i < 10; ++i) {
+    for (int i = 5; i < 11; ++i) {
         header->setSectionResizeMode(i, QHeaderView::Fixed);
         table->setColumnWidth(i, 72);
     }
+    table->setColumnWidth(8, 60); // Chained only holds a tick box
 
     // mode and player count
     mode_combo = new QComboBox(this);
@@ -1849,6 +1854,9 @@ void AITestDialog::buildUi()
     connect(refresh_button, &QPushButton::clicked, this, &AITestDialog::reloadPresets);
     connect(save_button, &QPushButton::clicked, this, &AITestDialog::saveAs);
     connect(import_button, &QPushButton::clicked, this, &AITestDialog::importScene);
+    connect(delete_preset_button, &QPushButton::clicked, this, &AITestDialog::deletePreset);
+    connect(preset_combo, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [this](int) { updatePresetButtons(); });
     connect(mode_combo, SIGNAL(currentIndexChanged(int)), this, SLOT(onModeChanged(int)));
     connect(count_combo, SIGNAL(currentIndexChanged(int)), this, SLOT(setSeatCount(int)));
     connect(add_button, &QPushButton::clicked, this, &AITestDialog::addSeat);
@@ -1998,6 +2006,11 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     draw_layout->addWidget(row.resume);
     table->setCellWidget(r, 4, draw_box);
 
+    // chained: a tick box only, the opening state of the chain mark
+    QWidget *chain_cell = centeredCheck(seat.value(QStringLiteral("chained")).toBool(false),
+                                        tr("Chained when the game starts"), table);
+    row.chained = checkInside(chain_cell);
+
     // cards and marks buttons
     row.hand = new QPushButton(table);
     row.hand->setToolTip(tr("Initial hand: opening draw (total hand) + specified cards, the rest random; 4 by default"));
@@ -2051,8 +2064,9 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     table->setCellWidget(r, 5, row.hand);
     table->setCellWidget(r, 6, row.equips);
     table->setCellWidget(r, 7, row.judge);
-    table->setCellWidget(r, 8, row.marks);
-    table->setCellWidget(r, 9, row.extra);
+    table->setCellWidget(r, 8, chain_cell);
+    table->setCellWidget(r, 9, row.marks);
+    table->setCellWidget(r, 10, row.extra);
 
     rows.append(row);
 
@@ -2148,7 +2162,7 @@ void AITestDialog::updateXColumn()
         if (need)
             any = true;
     }
-    table->setColumnHidden(9, !any);
+    table->setColumnHidden(10, !any);
 }
 
 QString AITestDialog::modeType() const
@@ -2369,7 +2383,7 @@ void AITestDialog::removeSeat()
     refreshModeUi();
 }
 
-// Swap the selected seat with its neighbour: controller, general, HP, hand, equip, judge, marks and X all move along
+// Swap the selected seat with its neighbour: controller, general, HP, hand, equip, judge, chained, marks and X all move along
 void AITestDialog::moveSeat(int delta)
 {
     const int row = table->currentRow();
@@ -2576,6 +2590,8 @@ QJsonObject AITestDialog::collectSeat(int index) const
         seat.insert(QStringLiteral("equips"), row.equipSpec);
     if (!row.judgeSpec.isEmpty())
         seat.insert(QStringLiteral("judge"), row.judgeSpec);
+    if (row.chained->isChecked())
+        seat.insert(QStringLiteral("chained"), true);
     if (generalNeedsX(general) && !row.extraGenerals.isEmpty())
         seat.insert(QStringLiteral("x"), QJsonArray::fromStringList(row.extraGenerals));
 
@@ -2700,6 +2716,38 @@ void AITestDialog::importScene()
     preset_info->setText(tr("Imported: %1").arg(QFileInfo(target).fileName()));
 }
 
+void AITestDialog::updatePresetButtons()
+{
+    const QString data = preset_combo->currentData().toString();
+    // "New scene" holds no data, the built-in entries start with "preset:"; neither is a file on disk
+    delete_preset_button->setEnabled(!data.isEmpty() && !data.startsWith(QLatin1String("preset:")));
+}
+
+void AITestDialog::deletePreset()
+{
+    const QString data = preset_combo->currentData().toString();
+    if (data.isEmpty() || data.startsWith(QLatin1String("preset:")))
+        return;
+
+    const QString file = QFileInfo(data).fileName();
+    QMessageBox question(QMessageBox::Question, tr("Delete preset"),
+                         tr("Delete \"%1\"? This cannot be undone.").arg(file), QMessageBox::NoButton, this);
+    QPushButton *confirm = question.addButton(tr("Delete"), QMessageBox::DestructiveRole);
+    question.addButton(tr("Cancel"), QMessageBox::RejectRole);
+    question.exec();
+    if (question.clickedButton() != confirm)
+        return;
+
+    if (!QFile::remove(data)) {
+        QMessageBox::warning(this, tr("Cannot delete"), tr("Cannot delete: %1").arg(file));
+        return;
+    }
+
+    // Reloading the list also rebuilds the scene, same as "Refresh"; the hint then says what was removed
+    reloadPresets();
+    preset_info->setText(tr("Deleted: %1").arg(file));
+}
+
 void AITestDialog::apply()
 {
     if (rows.isEmpty()) {
@@ -2747,6 +2795,7 @@ void AITestDialog::reloadPresets()
 
     preset_combo->setCurrentIndex(0);
     blocker.unblock();
+    updatePresetButtons();
 
     // Back to a fresh "all random" scene by default; old presets are picked from the combo box by the user
     newScene();

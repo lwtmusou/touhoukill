@@ -57,6 +57,7 @@ private slots:
     void onGeneralChanged(int row, int comboIndex);
     void saveAs();
     void importScene();
+    void deletePreset();
     void apply();
     void refreshSummary();
 
@@ -73,6 +74,7 @@ private:
         QPushButton *hand = nullptr;
         QPushButton *equips = nullptr;
         QPushButton *judge = nullptr;
+        QCheckBox *chained = nullptr;
         QPushButton *marks = nullptr;
         QPushButton *extra = nullptr;
 
@@ -117,6 +119,9 @@ private:
     void editMarks(int index);
     void editExtras(int index);
 
+        // Only a real preset file can be deleted; the built-in entries are not files
+    void updatePresetButtons();
+
     QComboBox *preset_combo;
     QComboBox *mode_combo;
     QComboBox *count_combo;
@@ -126,6 +131,7 @@ private:
     QCheckBox *seed_lock;
     QCheckBox *lock_check;
     QLabel *summary_label;
+    QPushButton *delete_preset_button = nullptr;
     QVBoxLayout *main_layout = nullptr;
 
     QGroupBox *role_box;

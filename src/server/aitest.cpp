@@ -192,6 +192,7 @@ bool AITest::load(const QString &path, QString *error)
         seat.hp = o.value("hp").toInt(-1);
         seat.maxHp = o.value("maxHp").toInt(-1);
         seat.minHp = o.value("minHp").toInt(-1);
+        seat.chained = o.value("chained").toBool(false);
 
         QJsonObject draw = o.value("draw").toObject();
         if (!draw.isEmpty()) {
@@ -887,6 +888,10 @@ void AITest::applyScene(Room *room) const
             player->addToShownHandCards(shown_ids.at(i));
         if (!broken_ids.at(i).isEmpty())
             player->addBrokenEquips(broken_ids.at(i));
+
+        // Chained from the start: go through setPlayerProperty so the property is broadcast and the client draws the chain icon
+        if (seat.chained)
+            room->setPlayerProperty(player, "chained", true);
 
         // Draw switch: without a config no tag is written, which means normal drawing
         if (!seat.drawEnabled)
