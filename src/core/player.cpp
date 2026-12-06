@@ -1174,7 +1174,9 @@ int Player::getMaxCards(const QString &except) const
     int rule = 0;
     int total = 0;
     int extra = 0;
-    if (Config.MaxHpScheme == 3 && (general2 != nullptr)) {
+    // Hegemony is fixed to the sum-minus-3 scheme, so the average-scheme compensation
+    // below must not apply there either
+    if (!isHegemonyGameMode(getGameMode()) && Config.MaxHpScheme == 3 && (general2 != nullptr)) {
         total = general->getMaxHp() + general2->getMaxHp();
         if (total % 2 != 0 && getMark("AwakenLostMaxHp") == 0)
             rule = 1;

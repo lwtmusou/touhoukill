@@ -76,7 +76,7 @@ public:
 
 public slots:
     void chooseGeneral(const QStringList &generals, bool m_viewOnly = false, bool single_result = false, const QString &reason = QString(), const Player *player = nullptr,
-                       bool can_convert = false);
+                       bool can_convert = false, bool unrestricted = false);
     void reply();
     void adjustItems();
 
@@ -84,6 +84,7 @@ private:
     int general_number;
     bool single_result;
     bool m_viewOnly;
+    bool unrestricted;
     QList<GeneralCardItem *> items, selected;
     static const int top_dark_bar = 27;
     static const int top_blank_width = 42;

@@ -245,6 +245,11 @@ void Engine::addBanPackage(const QString &package_name)
     ban_package.insert(package_name);
 }
 
+void Engine::clearBanPackages()
+{
+    ban_package.clear();
+}
+
 QStringList Engine::getBanPackages() const
 {
     if (qApp->arguments().contains("-server"))

@@ -1289,6 +1289,11 @@
         <translation>删除</translation>
     </message>
     <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="413"/>
+        <source>Clear</source>
+        <translation>清空</translation>
+    </message>
+    <message>
         <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="414"/>
         <source>OK</source>
         <translation>确定</translation>
@@ -1439,6 +1444,11 @@
         <location filename="../TouhouSatsu-dev/src/ui/choosegeneralbox.cpp" line="307"/>
         <source>Please select the same nationality generals</source>
         <translation>请选择一对同国籍人物</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/ui/choosegeneralbox.cpp" line="307"/>
+        <source>Please select two generals</source>
+        <translation>请选择两名武将</translation>
     </message>
 </context>
 <context>
@@ -4211,6 +4221,137 @@ P = 你自己, R = 你所在的房间</translation>
     </message>
 </context>
 <context>
+    <name>SecondGeneralDialog</name>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="325"/>
+        <source>Second general settings</source>
+        <translation>双将设定</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="327"/>
+        <source>Max HP scheme</source>
+        <translation>体力上限方案</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="329"/>
+        <source>Sum - X</source>
+        <translation>和减X</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="330"/>
+        <source>Minimum</source>
+        <translation>较小值</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="331"/>
+        <source>Maximum</source>
+        <translation>较大值</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="332"/>
+        <source>Average</source>
+        <translation>平均值</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="340"/>
+        <source>How the max HP of a two-general player is derived from the pair.</source>
+        <translation>双将角色的体力上限如何由两名武将合成。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="347"/>
+        <source>Add both max HP, then subtract X. Example: 4 and 3 give 7 - X.</source>
+        <translation>两将上限相加，再减去 X。例：4 和 3 得 7 - X。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="348"/>
+        <source>Use the lower max HP of the two. Example: 4 and 3 give 3.</source>
+        <translation>取两将中较小的上限。例：4 和 3 得 3。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="349"/>
+        <source>Use the higher max HP of the two. Example: 4 and 3 give 4.</source>
+        <translation>取两将中较大的上限。例：4 和 3 得 4。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="350"/>
+        <source>Use the average of the two max HP, rounded down. Example: 4 and 3 give 3.</source>
+        <translation>两将上限之和取平均并向下取整。例：4 和 3 得 3。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="353"/>
+        <source>Amount to subtract</source>
+        <translation>减去的数值</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="354"/>
+        <source>The X above, from -5 to 12. 0 adds both values directly, a negative value adds even more.</source>
+        <translation>即上面的 X，可填 -5 到 12。填 0 表示直接相加，负数表示相加后再加。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="360"/>
+        <source>Awaken does not lower max HP</source>
+        <translation>觉醒不扣上限</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="361"/>
+        <source>With max HP 3 or less, an awaken skill no longer lowers it.</source>
+        <translation>双将角色的体力上限不超过 3 时，觉醒技不再扣减上限。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="343"/>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="344"/>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="348"/>
+        <source>Banned pairs...</source>
+        <translation>双将组禁用…</translation>
+    </message>
+</context>
+<context>
+    <name>SecondGeneralPairDialog</name>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="402"/>
+        <source>Banned general pairs</source>
+        <translation>双将组禁用</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="407"/>
+        <source>Add ...</source>
+        <translation>添加…</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="408"/>
+        <source>Remove</source>
+        <translation>移除</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="408"/>
+        <source>Clear</source>
+        <translation>清空</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="411"/>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="412"/>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="456"/>
+        <source>Please select two generals.</source>
+        <translation>请选择两名武将。</translation>
+    </message>
+</context>
+<context>
     <name>ServerDialog</name>
     <message>
         <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="41"/>
@@ -4283,6 +4424,26 @@ P = 你自己, R = 你所在的房间</translation>
         <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="103"/>
         <source>Card package</source>
         <translation>卡牌包</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="116"/>
+        <source>Select all</source>
+        <translation>全选</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="117"/>
+        <source>Check every package in this group</source>
+        <translation>勾选本组内所有可用的包</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="118"/>
+        <source>Invert selection</source>
+        <translation>反选</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="119"/>
+        <source>Flip every package in this group</source>
+        <translation>反转本组内所有可用包的勾选状态</translation>
     </message>
     <message>
         <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="166"/>
@@ -4652,6 +4813,56 @@ P = 你自己, R = 你所在的房间</translation>
         <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="759"/>
         <source>Cancel</source>
         <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="240"/>
+        <source>Enable second general</source>
+        <translation>双将模式</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="241"/>
+        <source>Every player picks two generals; their skills are combined. Hegemony always uses two generals and cannot be switched off.</source>
+        <translation>每名玩家选择两张武将牌，技能合并计算。国战固定双将，无法关闭。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="245"/>
+        <source>Max HP scheme</source>
+        <translation>体力上限方案</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="247"/>
+        <source>Sum - X</source>
+        <translation>和减X</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="248"/>
+        <source>Minimum</source>
+        <translation>较小值</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="249"/>
+        <source>Maximum</source>
+        <translation>较大值</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="250"/>
+        <source>Average</source>
+        <translation>平均值</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="253"/>
+        <source>Subtraction for scheme 0</source>
+        <translation>方案 0 的减数</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="254"/>
+        <source>Second general settings...</source>
+        <translation>双将设定…</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1022"/>
+        <source>The general pool is not large enough for two generals: %1 generals available, %2 required.</source>
+        <translation>人物包人数不足以支持双将：当前 %1 名武将，需要 %2 名。</translation>
     </message>
 </context>
 <context>

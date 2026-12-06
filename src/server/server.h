@@ -4,6 +4,7 @@
 class Room;
 class QGroupBox;
 class QLabel;
+class QPushButton;
 class QRadioButton;
 
 #include "clientstruct.h"
@@ -60,9 +61,62 @@ private slots:
     void addGeneral(const QString &name);
     void doAddButton();
     void doRemoveButton();
+    void doClearButton();
     void save();
     void saveAll();
     void switchTo(int item);
+};
+
+class SecondGeneralDialog : public QDialog
+{
+    Q_OBJECT
+
+public:
+    explicit SecondGeneralDialog(QWidget *parent, int scheme, int subtraction, bool prevent, const QStringList &pairs, bool pairs_editable);
+
+    int maxHpScheme() const { return m_scheme; }
+    int scheme0Subtraction() const { return m_subtraction; }
+    bool preventAwakenBelow3() const { return m_prevent; }
+    QStringList bannedPairs() const { return m_pairs; }
+
+private:
+    QComboBox *scheme_ComboBox;
+    QLabel *subtraction_label;
+    QSpinBox *subtraction_spinbox;
+    QCheckBox *prevent_awaken_below3_checkbox;
+
+    int m_scheme;
+    int m_subtraction;
+    bool m_prevent;
+    QStringList m_pairs;
+
+private slots:
+    void updateVisibility();
+    void save();
+    void editPairs();
+};
+
+class SecondGeneralPairDialog : public QDialog
+{
+    Q_OBJECT
+
+public:
+    explicit SecondGeneralPairDialog(QWidget *parent, const QStringList &pairs);
+
+    QStringList pairs() const { return m_pairs; }
+
+private:
+    QListWidget *list;
+    QStringList m_pairs;
+
+    void refresh();
+
+private slots:
+    void addPair();
+    void removePair();
+    void clearPairs();
+    void onPairChosen(const QString &first, const QString &second);
+    void onSingleChosen(const QString &name);
 };
 
 class ServerDialog : public QDialog
@@ -79,6 +133,9 @@ private:
     QWidget *createAdvancedTab();
     QWidget *createMiscTab();
     QLayout *createButtonLayout();
+
+    int selectedGeneralCount() const;
+    bool checkSecondGeneralPool();
 
     QGroupBox *createGameModeBox();
     QGroupBox *create1v1Box();
@@ -113,6 +170,12 @@ private:
     QCheckBox *forbid_same_ip_checkbox;
     QCheckBox *disable_chat_checkbox;
     QCheckBox *record_omniscient_checkbox;
+    QCheckBox *second_general_checkbox;
+    QPushButton *second_general_button;
+    int second_general_max_hp_scheme;
+    int second_general_scheme0_subtraction;
+    bool second_general_prevent_awaken_below3;
+    QStringList second_general_banned_pairs;
     QCheckBox *scene_checkbox; //changjing
     QCheckBox *same_checkbox;
     QCheckBox *basara_checkbox;
@@ -121,11 +184,6 @@ private:
     QSpinBox *hegemony_maxchoice_spinbox;
     QLabel *hegemony_maxshown_label;
     QSpinBox *hegemony_maxshown_spinbox;
-    QLabel *max_hp_label;
-    QComboBox *max_hp_scheme_ComboBox;
-    QLabel *scheme0_subtraction_label;
-    QSpinBox *scheme0_subtraction_spinbox;
-    QCheckBox *prevent_awaken_below3_checkbox;
     QLineEdit *address_edit;
     QLineEdit *port_edit;
     QSpinBox *game_start_spinbox;
@@ -173,6 +231,8 @@ private slots:
 
     void checkCurrentBtnIsHegemonyMode(bool v);
     void checkCurrentBtnIsRoleMode(bool v);
+    void editSecondGeneralSettings();
+    void updateSecondGeneralLimits();
 };
 
 class ServerPlayer;

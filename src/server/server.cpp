@@ -23,6 +23,9 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QResizeEvent>
+#include <QStyle>
+#include <QStyleOptionGroupBox>
 #include <QVBoxLayout>
 
 using namespace QSanProtocol;
@@ -87,6 +90,79 @@ QWidget *ServerDialog::createBasicTab()
     return widget;
 }
 
+// Group box that keeps its tools on the title bar, to the right of the caption.
+// Living outside the layout means they never eat into the room reserved for the
+// check boxes, and the caption row would be empty space anyway.
+class TitleToolsGroupBox : public QGroupBox
+{
+public:
+    explicit TitleToolsGroupBox(const QString &title, QWidget *parent = nullptr)
+        : QGroupBox(title, parent)
+    {
+    }
+
+    void addTitleTools(QWidget *tools)
+    {
+        title_tools = tools;
+        tools->setParent(this);
+        tools->raise();
+        tools->show();
+        repositionTitleTools();
+    }
+
+protected:
+    void resizeEvent(QResizeEvent *event)
+    {
+        QGroupBox::resizeEvent(event);
+        repositionTitleTools();
+    }
+
+private:
+    void repositionTitleTools()
+    {
+        if (title_tools == nullptr)
+            return;
+
+        QStyleOptionGroupBox option;
+        initStyleOption(&option);
+        const QRect caption = style()->subControlRect(QStyle::CC_GroupBox, &option, QStyle::SC_GroupBoxLabel, this);
+        const QSize hint = title_tools->sizeHint();
+        const int top = qMax(0, caption.center().y() - hint.height() / 2);
+        title_tools->setGeometry(width() - hint.width() - 8, top, hint.width(), hint.height());
+    }
+
+    QWidget *title_tools = nullptr;
+};
+
+static QWidget *createPackageTools(QGroupBox *box)
+{
+    QWidget *tools = new QWidget;
+    QHBoxLayout *tools_layout = new QHBoxLayout(tools);
+    tools_layout->setContentsMargins(0, 0, 0, 0);
+    tools_layout->setSpacing(4);
+
+    QPushButton *select_all = new QPushButton(ServerDialog::tr("Select all"));
+    select_all->setToolTip(ServerDialog::tr("Check every package in this group"));
+    QPushButton *invert = new QPushButton(ServerDialog::tr("Invert selection"));
+    invert->setToolTip(ServerDialog::tr("Flip every package in this group"));
+
+    tools_layout->addWidget(select_all);
+    tools_layout->addWidget(invert);
+
+    QObject::connect(select_all, &QPushButton::clicked, box, [box]() {
+        foreach (QCheckBox *cb, box->findChildren<QCheckBox *>())
+            if (cb->isEnabled())
+                cb->setChecked(true);
+    });
+    QObject::connect(invert, &QPushButton::clicked, box, [box]() {
+        foreach (QCheckBox *cb, box->findChildren<QCheckBox *>())
+            if (cb->isEnabled())
+                cb->setChecked(!cb->isChecked());
+    });
+
+    return tools;
+}
+
 QWidget *ServerDialog::createPackageTab()
 {
     disable_lua_checkbox = new QCheckBox(tr("Disable Lua"));
@@ -99,13 +175,16 @@ QWidget *ServerDialog::createPackageTab()
     QStringList extensions = Sanguosha->getExtensions();
     QSet<QString> ban_packages = Config.BanPackages.toSet();
 
-    QGroupBox *box1 = new QGroupBox(tr("General package"));
-    QGroupBox *box2 = new QGroupBox(tr("Card package"));
+    TitleToolsGroupBox *box1 = new TitleToolsGroupBox(tr("General package"));
+    TitleToolsGroupBox *box2 = new TitleToolsGroupBox(tr("Card package"));
 
     QGridLayout *layout1 = new QGridLayout;
     QGridLayout *layout2 = new QGridLayout;
     box1->setLayout(layout1);
     box2->setLayout(layout2);
+
+    box1->addTitleTools(createPackageTools(box1));
+    box2->addTitleTools(createPackageTools(box2));
 
     int i = 0;
     int j = 0;
@@ -237,14 +316,21 @@ QWidget *ServerDialog::createAdvancedTab()
     disable_chat_checkbox = new QCheckBox(tr("Disable chat"));
     disable_chat_checkbox->setChecked(Config.DisableChat);
 
+    second_general_checkbox = new QCheckBox(tr("Enable second general"));
+    second_general_checkbox->setToolTip(tr("Every player picks two generals; their skills are combined. "
+                                           "Hegemony always uses two generals and cannot be switched off."));
+    second_general_checkbox->setChecked(Config.Enable2ndGeneral);
+
+    second_general_button = new QPushButton(tr("Second general settings..."));
+    second_general_max_hp_scheme = Config.MaxHpScheme;
+    second_general_scheme0_subtraction = Config.Scheme0Subtraction;
+    second_general_prevent_awaken_below3 = Config.PreventAwakenBelow3;
+    second_general_banned_pairs = Config.value("Banlist/SecondGeneralPairs").toStringList();
+
     record_omniscient_checkbox = new QCheckBox(tr("Record omniscient information"));
     record_omniscient_checkbox->setToolTip(tr("<font color=#FFFF33>Replays will contain every player's hand cards and roles. "
                                               "Use them for local review only and do not share them.</font>"));
     record_omniscient_checkbox->setChecked(Config.value("RecordOmniscient", true).toBool());
-
-    prevent_awaken_below3_checkbox = new QCheckBox(tr("Prevent maxhp being less than 3 for awaken skills"));
-    prevent_awaken_below3_checkbox->setChecked(Config.PreventAwakenBelow3);
-    prevent_awaken_below3_checkbox->setEnabled(false);
 
     address_edit = new QLineEdit;
     address_edit->setText(Config.Address);
@@ -260,8 +346,23 @@ QWidget *ServerDialog::createAdvancedTab()
     layout->addWidget(forbid_same_ip_checkbox);
     layout->addWidget(disable_chat_checkbox);
     layout->addWidget(record_omniscient_checkbox);
+    // The check boxes in a row split its width evenly, so this row is two cells:
+    // the second one holds "Enable second general" and its button, keeping the
+    // check box on the same vertical line as "Assign Latest General" above.
+    QWidget *second_general_group = new QWidget;
+    QHBoxLayout *second_general_layout = new QHBoxLayout(second_general_group);
+    second_general_layout->setContentsMargins(0, 0, 0, 0);
+    second_general_layout->setSpacing(6);
+    second_general_layout->addWidget(second_general_checkbox);
+    second_general_layout->addWidget(second_general_button);
+    second_general_layout->addStretch();
+
+    QHBoxLayout *toggle_row = new QHBoxLayout;
+    toggle_row->addWidget(enable_cheat_checkbox, 1);
+    toggle_row->addWidget(second_general_group, 1);
+
     layout->addLayout(HLay(random_seat_checkbox, assign_latest_general_checkbox));
-    layout->addWidget(enable_cheat_checkbox);
+    layout->addLayout(toggle_row);
     layout->addWidget(free_choose_checkbox);
     layout->addLayout(HLay(free_assign_checkbox, free_assign_self_checkbox));
     layout->addLayout(HLay(pile_swapping_label, pile_swapping_spinbox));
@@ -272,8 +373,6 @@ QWidget *ServerDialog::createAdvancedTab()
     layout->addLayout(HLay(new QLabel(tr("Upperlimit for non-lord")), nonlord_maxchoice_spinbox));
     layout->addLayout(HLay(new QLabel(tr("Upperlimit for landlord")), landlord_maxchoice_spinbox));
     layout->addLayout(HLay(new QLabel(tr("Upperlimit for peasant")), peasant_maxchoice_spinbox));
-
-    layout->addWidget(prevent_awaken_below3_checkbox);
     layout->addLayout(HLay(new QLabel(tr("Address")), address_edit));
     layout->addWidget(detect_button);
     layout->addLayout(HLay(new QLabel(tr("Port")), port_edit));
@@ -282,10 +381,214 @@ QWidget *ServerDialog::createAdvancedTab()
     QWidget *widget = new QWidget;
     widget->setLayout(layout);
 
-    if (!Config.Enable2ndGeneral)
-        prevent_awaken_below3_checkbox->setVisible(false);
+    // Hegemony always fields two generals, so the switch is locked on there. Its max HP
+    // rule is fixed at sum minus 3, so the settings dialog is locked too.
+    if (isHegemonyGameMode(Config.GameMode)) {
+        second_general_checkbox->setChecked(true);
+        second_general_checkbox->setEnabled(false);
+        second_general_button->setEnabled(false);
+    }
+    connect(second_general_button, SIGNAL(clicked()), this, SLOT(editSecondGeneralSettings()));
+    connect(second_general_checkbox, SIGNAL(toggled(bool)), this, SLOT(updateSecondGeneralLimits()));
+    updateSecondGeneralLimits();
 
     return widget;
+}
+
+void ServerDialog::editSecondGeneralSettings()
+{
+    const QString mode = mode_group->checkedButton()->objectName();
+    SecondGeneralDialog dialog(this, second_general_max_hp_scheme, second_general_scheme0_subtraction,
+                               second_general_prevent_awaken_below3, second_general_banned_pairs, !isHegemonyGameMode(mode));
+    if (dialog.exec() == QDialog::Accepted) {
+        second_general_max_hp_scheme = dialog.maxHpScheme();
+        second_general_scheme0_subtraction = dialog.scheme0Subtraction();
+        second_general_prevent_awaken_below3 = dialog.preventAwakenBelow3();
+        second_general_banned_pairs = dialog.bannedPairs();
+    }
+}
+
+SecondGeneralDialog::SecondGeneralDialog(QWidget *parent, int scheme, int subtraction, bool prevent, const QStringList &pairs, bool pairs_editable)
+    : QDialog(parent)
+    , m_scheme(scheme)
+    , m_subtraction(subtraction)
+    , m_prevent(prevent)
+    , m_pairs(pairs)
+{
+    setWindowTitle(tr("Second general settings"));
+
+    QLabel *scheme_label = new QLabel(tr("Max HP scheme"));
+    scheme_label->setToolTip(tr("How the max HP of a two-general player is derived from the pair."));
+
+    scheme_ComboBox = new QComboBox;
+    scheme_ComboBox->addItem(tr("Sum - X"));
+    scheme_ComboBox->addItem(tr("Minimum"));
+    scheme_ComboBox->addItem(tr("Maximum"));
+    scheme_ComboBox->addItem(tr("Average"));
+    scheme_ComboBox->setItemData(0, tr("Add both max HP, then subtract X. Example: 4 and 3 give 7 - X."), Qt::ToolTipRole);
+    scheme_ComboBox->setItemData(1, tr("Use the lower max HP of the two. Example: 4 and 3 give 3."), Qt::ToolTipRole);
+    scheme_ComboBox->setItemData(2, tr("Use the higher max HP of the two. Example: 4 and 3 give 4."), Qt::ToolTipRole);
+    scheme_ComboBox->setItemData(3, tr("Use the average of the two max HP, rounded down. Example: 4 and 3 give 3."), Qt::ToolTipRole);
+    scheme_ComboBox->setCurrentIndex(qBound(0, m_scheme, 3));
+
+    subtraction_label = new QLabel(tr("Amount to subtract"));
+    subtraction_label->setToolTip(tr("The X above, from -5 to 12. 0 adds both values directly, a negative value adds even more."));
+    subtraction_spinbox = new QSpinBox;
+    subtraction_spinbox->setRange(-5, 12);
+    subtraction_spinbox->setValue(m_subtraction);
+    subtraction_spinbox->setToolTip(subtraction_label->toolTip());
+
+    prevent_awaken_below3_checkbox = new QCheckBox(tr("Awaken does not lower max HP"));
+    prevent_awaken_below3_checkbox->setToolTip(tr("With max HP 3 or less, an awaken skill no longer lowers it."));
+    prevent_awaken_below3_checkbox->setChecked(m_prevent);
+
+    QPushButton *pairs_button = new QPushButton(tr("Banned pairs..."));
+    // Hegemony has its own faction rule, so the pair ban only applies outside it
+    pairs_button->setEnabled(pairs_editable);
+    QPushButton *ok = new QPushButton(tr("OK"));
+    QPushButton *cancel = new QPushButton(tr("Cancel"));
+    connect(pairs_button, SIGNAL(clicked()), this, SLOT(editPairs()));
+    connect(ok, SIGNAL(clicked()), this, SLOT(accept()));
+    connect(cancel, SIGNAL(clicked()), this, SLOT(reject()));
+    connect(scheme_ComboBox, SIGNAL(currentIndexChanged(int)), this, SLOT(updateVisibility()));
+
+    QVBoxLayout *layout = new QVBoxLayout;
+    layout->addLayout(HLay(scheme_label, scheme_ComboBox));
+    layout->addLayout(HLay(subtraction_label, subtraction_spinbox));
+    layout->addWidget(prevent_awaken_below3_checkbox);
+    layout->addWidget(pairs_button);
+    layout->addStretch();
+
+    QHBoxLayout *buttons = new QHBoxLayout;
+    buttons->addStretch();
+    buttons->addWidget(ok);
+    buttons->addWidget(cancel);
+    layout->addLayout(buttons);
+    setLayout(layout);
+    setMinimumWidth(380);
+
+    connect(this, SIGNAL(accepted()), this, SLOT(save()));
+    updateVisibility();
+}
+
+void SecondGeneralDialog::updateVisibility()
+{
+    // Scheme 0 is the only one with a parameter
+    const int scheme = scheme_ComboBox->currentIndex();
+    const bool scheme0 = (scheme == 0);
+    subtraction_label->setVisible(scheme0);
+    subtraction_spinbox->setVisible(scheme0);
+    // The popup shows a tooltip per item; this one covers the closed combo box
+    scheme_ComboBox->setToolTip(scheme_ComboBox->itemData(scheme, Qt::ToolTipRole).toString());
+}
+
+void SecondGeneralDialog::save()
+{
+    m_scheme = scheme_ComboBox->currentIndex();
+    m_subtraction = subtraction_spinbox->value();
+    m_prevent = prevent_awaken_below3_checkbox->isChecked();
+}
+
+void SecondGeneralDialog::editPairs()
+{
+    SecondGeneralPairDialog dialog(this, m_pairs);
+    if (dialog.exec() == QDialog::Accepted)
+        m_pairs = dialog.pairs();
+}
+
+SecondGeneralPairDialog::SecondGeneralPairDialog(QWidget *parent, const QStringList &pairs)
+    : QDialog(parent)
+    , m_pairs(pairs)
+{
+    setWindowTitle(tr("Banned general pairs"));
+
+    list = new QListWidget;
+    list->setSelectionMode(QAbstractItemView::SingleSelection);
+
+    QPushButton *add = new QPushButton(tr("Add ..."));
+    QPushButton *remove = new QPushButton(tr("Remove"));
+    QPushButton *clear = new QPushButton(tr("Clear"));
+    QPushButton *ok = new QPushButton(tr("OK"));
+    QPushButton *cancel = new QPushButton(tr("Cancel"));
+
+    connect(add, SIGNAL(clicked()), this, SLOT(addPair()));
+    connect(remove, SIGNAL(clicked()), this, SLOT(removePair()));
+    connect(clear, SIGNAL(clicked()), this, SLOT(clearPairs()));
+    connect(ok, SIGNAL(clicked()), this, SLOT(accept()));
+    connect(cancel, SIGNAL(clicked()), this, SLOT(reject()));
+
+    QHBoxLayout *buttons = new QHBoxLayout;
+    buttons->addWidget(add);
+    buttons->addWidget(remove);
+    buttons->addWidget(clear);
+    buttons->addStretch();
+    buttons->addWidget(ok);
+    buttons->addWidget(cancel);
+
+    QVBoxLayout *layout = new QVBoxLayout;
+    layout->addWidget(list);
+    layout->addLayout(buttons);
+    setLayout(layout);
+    setMinimumSize(420, 380);
+
+    refresh();
+}
+
+void SecondGeneralPairDialog::refresh()
+{
+    list->clear();
+    foreach (const QString &pair, m_pairs) {
+        QStringList names = pair.split("+");
+        if (names.length() != 2)
+            continue;
+        QString text = QString("%1 + %2").arg(Sanguosha->translate(names.first())).arg(Sanguosha->translate(names.last()));
+        QListWidgetItem *item = new QListWidgetItem(text, list);
+        item->setData(Qt::UserRole, pair);
+    }
+}
+
+void SecondGeneralPairDialog::addPair()
+{
+    FreeChooseDialog *chooser = new FreeChooseDialog(this, true);
+    connect(chooser, SIGNAL(pair_chosen(QString,QString)), this, SLOT(onPairChosen(QString,QString)));
+    connect(chooser, SIGNAL(general_chosen(QString)), this, SLOT(onSingleChosen(QString)));
+    chooser->exec();
+}
+
+void SecondGeneralPairDialog::onSingleChosen(const QString &)
+{
+    QMessageBox::information(this, tr("Banned general pairs"), tr("Please select two generals."));
+}
+
+void SecondGeneralPairDialog::onPairChosen(const QString &first, const QString &second)
+{
+    if (first.isEmpty() || second.isEmpty() || first == second)
+        return;
+
+    // Sort the names so a pair has a single canonical form
+    QString a = first, b = second;
+    if (a > b)
+        qSwap(a, b);
+    const QString key = a + "+" + b;
+    if (!m_pairs.contains(key)) {
+        m_pairs << key;
+        refresh();
+    }
+}
+
+void SecondGeneralPairDialog::removePair()
+{
+    QListWidgetItem *item = list->currentItem();
+    if (item == nullptr)
+        return;
+    m_pairs.removeOne(item->data(Qt::UserRole).toString());
+    delete item;
+}
+
+void SecondGeneralPairDialog::clearPairs()
+{
+    m_pairs.clear();
+    refresh();
 }
 
 QWidget *ServerDialog::createMiscTab()
@@ -411,18 +714,21 @@ BanlistDialog::BanlistDialog(QWidget *parent, bool view)
 
     QPushButton *add = new QPushButton(tr("Add ..."));
     QPushButton *remove = new QPushButton(tr("Remove"));
+    QPushButton *clear = new QPushButton(tr("Clear"));
     QPushButton *ok = new QPushButton(tr("OK"));
 
     connect(ok, SIGNAL(clicked()), this, SLOT(accept()));
     connect(this, SIGNAL(accepted()), this, SLOT(saveAll()));
     connect(remove, SIGNAL(clicked()), this, SLOT(doRemoveButton()));
     connect(add, SIGNAL(clicked()), this, SLOT(doAddButton()));
+    connect(clear, SIGNAL(clicked()), this, SLOT(doClearButton()));
 
     QHBoxLayout *hlayout = new QHBoxLayout;
     hlayout->addStretch();
     if (!view) {
         hlayout->addWidget(add);
         hlayout->addWidget(remove);
+        hlayout->addWidget(clear);
         list = lists.first();
     }
 
@@ -458,6 +764,11 @@ void BanlistDialog::doRemoveButton()
     int row = list->currentRow();
     if (row != -1)
         delete list->takeItem(row);
+}
+
+void BanlistDialog::doClearButton()
+{
+    list->clear();
 }
 
 void BanlistDialog::save()
@@ -781,7 +1092,70 @@ void ServerDialog::onDetectButtonClicked()
 
 void ServerDialog::onOkButtonClicked()
 {
+    // Two generals need a pool large enough for every seat to see a full choice list
+    if (second_general_checkbox->isChecked() && !checkSecondGeneralPool())
+        return;
+
     accept();
+}
+
+int ServerDialog::selectedGeneralCount() const
+{
+    // Packages without a checkbox (standard, mixed packs) count as enabled
+    QSet<QString> disabled;
+    if (extension_group != nullptr) {
+        foreach (QAbstractButton *button, extension_group->buttons()) {
+            if (!button->isChecked())
+                disabled << button->objectName();
+        }
+    }
+
+    const QStringList banned = Config.value("Banlist/Roles").toStringList();
+
+    int total = 0;
+    foreach (const General *general, Sanguosha->findChildren<const General *>()) {
+        if (general->isTotallyHidden())
+            continue;
+        if (disabled.contains(general->getPackage()))
+            continue;
+        if (banned.contains(general->objectName()))
+            continue;
+        total++;
+    }
+    return total;
+}
+
+bool ServerDialog::checkSecondGeneralPool()
+{
+    const QString mode = mode_group->checkedButton()->objectName();
+    const int players = Sanguosha->getPlayerCount(mode);
+    if (players <= 0)
+        return true; // free-form mode, nothing to compare against
+
+    int max_choice = maxchoice_spinbox->value();
+    if (mode == "03_1v2")
+        max_choice = qMax(qMax(landlord_maxchoice_spinbox->value(), peasant_maxchoice_spinbox->value()), 2);
+    max_choice = qMax(max_choice, 2);
+
+    const int needed = players * max_choice;
+    const int available = selectedGeneralCount();
+    if (available >= needed)
+        return true;
+
+    QMessageBox::warning(this, tr("Warning"),
+                         tr("The general pool is not large enough for two generals: %1 generals available, %2 required.")
+                             .arg(available)
+                             .arg(needed));
+    return false;
+}
+
+void ServerDialog::updateSecondGeneralLimits()
+{
+    // A pair needs at least two candidates per seat
+    const bool second = second_general_checkbox->isChecked();
+    maxchoice_spinbox->setMinimum(second ? 2 : 3);
+    if (second && maxchoice_spinbox->value() < 2)
+        maxchoice_spinbox->setValue(2);
 }
 
 Select3v3GeneralDialog::Select3v3GeneralDialog(QDialog *parent)
@@ -861,8 +1235,21 @@ void Select3v3GeneralDialog::fillListWidget(QListWidget *list, const Package *pa
 void ServerDialog::checkCurrentBtnIsHegemonyMode(bool v)
 {
     QRadioButton *button = qobject_cast<QRadioButton *>(sender());
-    if (button != nullptr && v)
-        hegemonyBox->setEnabled(isHegemonyGameMode(button->objectName()));
+    if (button != nullptr && v) {
+        const bool hegemony = isHegemonyGameMode(button->objectName());
+        hegemonyBox->setEnabled(hegemony);
+
+        // Two generals are mandatory in hegemony and optional everywhere else
+        if (second_general_checkbox != nullptr) {
+            second_general_checkbox->setEnabled(!hegemony);
+            if (hegemony)
+                second_general_checkbox->setChecked(true);
+        }
+
+        // The hegemony max HP rule is fixed, so its settings cannot be edited
+        if (second_general_button != nullptr)
+            second_general_button->setEnabled(!hegemony);
+    }
 }
 
 void ServerDialog::checkCurrentBtnIsRoleMode(bool v)
@@ -931,12 +1318,12 @@ bool ServerDialog::config()
     Config.ForbidSIMC = forbid_same_ip_checkbox->isChecked();
     Config.DisableChat = disable_chat_checkbox->isChecked();
     Config.setValue("RecordOmniscient", record_omniscient_checkbox->isChecked());
-    if (Config.MaxHpScheme == 0) {
-        Config.PreventAwakenBelow3 = false;
-    } else {
+    Config.MaxHpScheme = second_general_max_hp_scheme;
+    if (Config.MaxHpScheme == 0)
+        Config.Scheme0Subtraction = second_general_scheme0_subtraction;
+    else
         Config.Scheme0Subtraction = 3;
-        Config.PreventAwakenBelow3 = prevent_awaken_below3_checkbox->isChecked();
-    }
+    Config.PreventAwakenBelow3 = second_general_prevent_awaken_below3;
     Config.Address = address_edit->text();
     Config.CountDownSeconds = game_start_spinbox->value();
 
@@ -958,7 +1345,7 @@ bool ServerDialog::config()
     QString objname = mode_group->checkedButton()->objectName();
 
     Config.GameMode = objname;
-    Config.Enable2ndGeneral = isHegemonyGameMode(Config.GameMode);
+    Config.Enable2ndGeneral = isHegemonyGameMode(Config.GameMode) || second_general_checkbox->isChecked();
 
     if (isHegemonyGameMode(Config.GameMode)) {
         Config.HegemonyFirstShowReward = hegemony_first_show->itemData(hegemony_first_show->currentIndex()).toString();
@@ -996,6 +1383,7 @@ bool ServerDialog::config()
     Config.setValue("MaxHpScheme", Config.MaxHpScheme);
     Config.setValue("Scheme0Subtraction", Config.Scheme0Subtraction);
     Config.setValue("PreventAwakenBelow3", Config.PreventAwakenBelow3);
+    Config.setValue("Banlist/SecondGeneralPairs", second_general_banned_pairs);
     Config.setValue("CountDownSeconds", game_start_spinbox->value());
     Config.setValue("NullificationCountDown", nullification_spinbox->value());
     Config.setValue("EnableMinimizeDialog", Config.EnableMinimizeDialog);
@@ -1040,6 +1428,10 @@ bool ServerDialog::config()
     }
 
     QSet<QString> ban_packages;
+    // The in-process host reads its banned packages from the engine copy, which only ever
+    // grows: a package unchecked in a previous game would stay banned until the program
+    // restarts. Rebuild it from the current dialog instead.
+    Sanguosha->clearBanPackages();
     QList<QAbstractButton *> checkboxes = extension_group->buttons();
     foreach (QAbstractButton *checkbox, checkboxes) {
         if (!checkbox->isChecked()) {

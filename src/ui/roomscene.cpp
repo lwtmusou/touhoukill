@@ -1823,15 +1823,17 @@ void RoomScene::contextMenuEvent(QGraphicsSceneContextMenuEvent *event)
     }
 }
 
-void RoomScene::chooseGeneral(const QStringList &generals, const bool single_result, const bool can_convert)
+void RoomScene::chooseGeneral(const QStringList &generals, const bool single_result, const bool can_convert, const bool pair)
 {
     //Audio::stopBGM();
     QApplication::alert(main_window);
     if (!main_window->isActiveWindow())
         Sanguosha->playSystemAudioEffect("prelude");
 
-    if (isHegemonyGameMode(ServerInfo.GameMode) && ServerInfo.Enable2ndGeneral && !Self->hasFlag("Pingyi_Choose") && !generals.isEmpty()) {
-        m_chooseGeneralBox->chooseGeneral(generals, false, single_result, QString(), nullptr, can_convert);
+    if (pair && !generals.isEmpty()) {
+        // Outside hegemony the pair is not bound by kingdoms, so the box must not freeze foreign ones
+        m_chooseGeneralBox->chooseGeneral(generals, false, single_result, QString(), nullptr, can_convert,
+                                          !isHegemonyGameMode(ServerInfo.GameMode));
     } else {
         QDialog *dialog = nullptr;
         if (generals.isEmpty())

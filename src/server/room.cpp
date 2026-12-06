@@ -3354,6 +3354,14 @@ void Room::chooseGenerals()
 {
     QStringList ban_list = Config.value("Banlist/Roles").toStringList();
     //Sanguosha->banRandomGods(); //why this function add the rest gods into banlist....
+
+    // Two generals in identity mode: pick the pair at once instead of two rounds
+    if (Config.Enable2ndGeneral && !Config.EnableSame) {
+        chooseGeneralsPair();
+        Config.setValue("Banlist/Roles", ban_list);
+        return;
+    }
+
     // for lord.
     int lord_num = Config.value("LordMaxChoice", 6).toInt();
     int nonlord_num = Config.value("NonLordMaxChoice", 6).toInt();
@@ -3418,6 +3426,184 @@ void Room::chooseGenerals()
     }
 
     Config.setValue("Banlist/Roles", ban_list);
+}
+
+void Room::assignGeneralsForPairs(const QList<ServerPlayer *> &to_assign)
+{
+    QSet<QString> existed;
+    foreach (ServerPlayer *player, m_players) {
+        if (player->getGeneral() != nullptr)
+            existed << player->getGeneralName();
+        if (player->getGeneral2() != nullptr)
+            existed << player->getGeneral2Name();
+    }
+
+    // The pool this game can really draw from. The single-general version divides by the
+    // engine total, which overshoots when only a few packs are enabled: the first seat then
+    // swallows the whole pool and the following seats get nothing.
+    QStringList available = Sanguosha->getRandomGenerals(Sanguosha->getGeneralCount(), existed);
+    const QStringList ban_list = Config.value("Banlist/Roles").toStringList();
+    foreach (const QString &name, ban_list)
+        available.removeOne(name);
+
+    QStringList latest = Sanguosha->getLatestGenerals(existed);
+    const bool assign_latest_general = Config.value("AssignLatestGeneral", true).toBool() && !isHegemonyGameMode(mode);
+
+    const int wanted = qMax(2, Config.value("MaxChoice", 6).toInt());
+    const int seats = qMax(1, to_assign.length());
+    // Every seat takes an equal slice, and a pair always needs two candidates
+    const int per_seat = qMax(2, qMin(wanted, available.length() / seats));
+
+    foreach (ServerPlayer *player, to_assign) {
+        player->clearSelected();
+        int taken = 0;
+        if (assign_latest_general && !latest.isEmpty()) {
+            QString choice = player->findReasonable(latest, true);
+            if (choice.isEmpty())
+                choice = latest.first();
+            player->addToSelected(choice);
+            available.removeOne(choice);
+            latest.removeOne(choice);
+            ++taken;
+        }
+        while (taken < per_seat) {
+            QString choice = player->findReasonable(available, true);
+            // Nothing left that passes the ban list: the seat still needs candidates, so
+            // take whatever the pool still has instead of leaving it empty
+            if (choice.isEmpty()) {
+                if (available.isEmpty())
+                    break;
+                choice = available.first();
+            }
+            player->addToSelected(choice);
+            available.removeOne(choice);
+            latest.removeOne(choice);
+            ++taken;
+        }
+    }
+}
+
+void Room::chooseGeneralsPair()
+{
+    QList<ServerPlayer *> to_assign = m_players;
+
+    assignGeneralsForPairs(to_assign);
+
+    // A banned pair should not show up together in one candidate list
+    foreach (ServerPlayer *player, m_players)
+        _filterBannedPairs(player, 2);
+
+    // Three-part request: candidates, single_result, can_convert. The client turns this into
+    // the pair-picking box, unrestricted by kingdom outside hegemony. The lord picks from the
+    // same pool as everyone else: a lord general is not required for a two-general pair.
+    foreach (ServerPlayer *player, m_players) {
+        JsonArray options;
+        options << JsonUtils::toJsonArray(player->getSelected());
+        options << false;
+        options << false;
+        player->m_commandArgs = options;
+    }
+
+    doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
+    foreach (ServerPlayer *player, to_assign) {
+        QStringList generals;
+        if (player->m_isClientResponseReady && JsonUtils::isString(player->getClientReply()))
+            generals = player->getClientReply().toString().split("+");
+
+        // A banned pair is repaired here: swap the second general for another candidate,
+        // and fall back to the fairy when the pool has nothing else to offer.
+        if (generals.length() == 2 && isSecondGeneralPairBanned(generals.first(), generals.last())) {
+            QString replacement;
+            foreach (const QString &name, player->getSelected()) {
+                if (name == generals.first() || name == generals.last())
+                    continue;
+                if (isSecondGeneralPairBanned(generals.first(), name))
+                    continue;
+                replacement = name;
+                break;
+            }
+            generals[1] = replacement.isEmpty() ? QString("sujiangf") : replacement;
+        }
+
+        if (!_setPlayerGeneralPair(player, generals)) {
+            if (!_setPlayerGeneralPair(player, _chooseDefaultGenerals(player)))
+                _assignFallbackPair(player);
+        }
+    }
+
+    // startGame() announces every general except the lord's, which the single-general path
+    // announces right after the lord picks one. This path picks for everyone at once, so the
+    // lord has to be announced here: otherwise every other screen shows a placeholder face,
+    // an empty log name and a hand count stuck at zero for the lord.
+    ServerPlayer *the_lord = getLord();
+    if (the_lord != nullptr && the_lord->getGeneral() != nullptr)
+        broadcastProperty(the_lord, "general");
+}
+
+void Room::_assignFallbackPair(ServerPlayer *player)
+{
+    // The pool ran dry before this seat got two candidates. Give the fairy pair straight
+    // away: _setPlayerGeneral checks the candidate list, so it cannot be used here.
+    player->setGeneralName("sujiang");
+    player->setGeneral2Name("sujiangf");
+    notifyProperty(player, player, "general");
+    notifyProperty(player, player, "general2");
+}
+
+bool Room::isSecondGeneralPairBanned(const QString &first, const QString &second) const
+{
+    if (isHegemonyGameMode(mode))
+        return false;
+
+    QString a = first, b = second;
+    if (a > b)
+        qSwap(a, b);
+    return Config.value("Banlist/SecondGeneralPairs").toStringList().contains(a + "+" + b);
+}
+
+void Room::_filterBannedPairs(ServerPlayer *player, int min_count) const
+{
+    const QStringList banned = Config.value("Banlist/SecondGeneralPairs").toStringList();
+    if (banned.isEmpty() || isHegemonyGameMode(mode))
+        return;
+
+    QStringList pool = player->getSelected();
+    for (int i = 0; i < pool.length(); ++i) {
+        for (int j = i + 1; j < pool.length(); ++j) {
+            QString a = pool.at(i), b = pool.at(j);
+            if (a > b)
+                qSwap(a, b);
+            if (!banned.contains(a + "+" + b))
+                continue;
+            // Too few candidates left: keep the pair visible and let the picker repair the result
+            if (pool.length() <= qMax(2, min_count))
+                return;
+            pool.removeAt(j);
+            --j;
+        }
+    }
+
+    if (pool == player->getSelected())
+        return;
+
+    player->clearSelected();
+    foreach (const QString &name, pool)
+        player->addToSelected(name);
+}
+
+bool Room::_setPlayerGeneralPair(ServerPlayer *player, const QStringList &generals)
+{
+    if (generals.length() != 2 || generals.first() == generals.last())
+        return false;
+    if (!_setPlayerGeneral(player, generals.first(), true))
+        return false;
+    if (generals.last() == "sujiangf") {
+        // The fairy is not a candidate, so _setPlayerGeneral would reject it
+        player->setGeneral2Name("sujiangf");
+        notifyProperty(player, player, "general2");
+        return true;
+    }
+    return _setPlayerGeneral(player, generals.last(), false);
 }
 
 void Room::chooseGeneralsFor(QList<ServerPlayer *> to_assign)
@@ -3828,46 +4014,37 @@ QString Room::_chooseDefaultGeneral(ServerPlayer *player) const
 
 QStringList Room::_chooseDefaultGenerals(ServerPlayer *player) const
 {
-    Q_ASSERT(!player->getSelected().isEmpty());
-    QStringList generals;
     QStringList candidates = player->getSelected();
+    // A seat can end up with no candidate at all when the pool is smaller than the seats
+    // demand; the caller falls back to the fairy pair in that case
+    if (candidates.isEmpty())
+        return QStringList();
+    const bool hegemony = isHegemonyGameMode(mode);
 
     QStringList general_pairs;
-    //temp AI
     foreach (const QString &a, candidates) {
         foreach (const QString &b, candidates) {
             if (a == b)
                 continue;
             const General *general1 = Sanguosha->getGeneral(a);
             const General *general2 = Sanguosha->getGeneral(b);
-            if ((general1->getKingdom() == general2->getKingdom()) || (general1->getKingdom() == "zhu") || (general2->getKingdom() == "zhu")) {
+            // Hegemony keeps the shared-kingdom rule; identity mode allows any pair
+            if (!hegemony || general1->getKingdom() == general2->getKingdom() || general1->getKingdom() == "zhu"
+                || general2->getKingdom() == "zhu")
                 general_pairs << (a + "+" + b);
-                //generals << a << b;
-                //break;
-            }
         }
-        //if (!generals.isEmpty())
-        //    break;
     }
+
+    if (general_pairs.isEmpty()) {
+        QStringList fallback;
+        fallback << candidates.first();
+        if (candidates.length() > 1)
+            fallback << candidates.last();
+        return fallback;
+    }
+
     int index = qrand() % general_pairs.length();
-    generals = general_pairs[index].split("+");
-    return generals;
-
-    if (isHegemonyGameMode(mode)) {
-        QString choice = m_generalSelector->selectPair(player, candidates);
-        generals = choice.split("+");
-
-    } else {
-        QString choice1 = m_generalSelector->selectFirst(player, candidates);
-        candidates.removeAll(choice1);
-        QString choice2 = m_generalSelector->selectSecond(player, candidates);
-        generals << choice1 << choice2;
-    }
-
-    //m_generalSelector->selectGenerals(player, player->getSelected());
-
-    Q_ASSERT(!generals.isEmpty());
-    return generals;
+    return general_pairs[index].split("+");
 }
 
 bool Room::_setPlayerGeneral(ServerPlayer *player, const QString &generalName, bool isFirst)
@@ -4310,7 +4487,7 @@ bool Room::changeMaxHpForAwakenSkill(ServerPlayer *player, int magnitude)
     player->gainMark("@waked");
     int n = player->getMark("@waked");
     if (magnitude < 0) {
-        if (Config.Enable2ndGeneral && (player->getGeneral() != nullptr) && (player->getGeneral2() != nullptr) && Config.MaxHpScheme > 0 && Config.PreventAwakenBelow3
+        if (Config.Enable2ndGeneral && (player->getGeneral() != nullptr) && (player->getGeneral2() != nullptr) && Config.PreventAwakenBelow3
             && player->getMaxHp() <= 3) {
             setPlayerMark(player, "AwakenLostMaxHp", 1);
         } else {

@@ -638,7 +638,18 @@ private:
     static QString generatePlayerName();
     void prepareForStart();
     void assignGeneralsForPlayers(const QList<ServerPlayer *> &to_assign);
+    // Same distribution, but for pairs: it splits the real pool of this game instead of
+    // the total number of generals in the engine, so no seat is left without candidates
+    void assignGeneralsForPairs(const QList<ServerPlayer *> &to_assign);
     void chooseGenerals();
+    // Identity mode with two generals: every player picks the pair in one dialog
+    void chooseGeneralsPair();
+    // Identity mode only: a banned pair must not appear together in the candidate list
+    bool isSecondGeneralPairBanned(const QString &first, const QString &second) const;
+    void _filterBannedPairs(ServerPlayer *player, int min_count) const;
+    bool _setPlayerGeneralPair(ServerPlayer *player, const QStringList &generals);
+    // Last resort when the pool cannot fill a seat: assign the fairy pair directly
+    void _assignFallbackPair(ServerPlayer *player);
     // Run the normal general choosing only for the given players (used by aitest: seats with a preset general get no dialog, only "random" ones choose)
     void chooseGeneralsFor(QList<ServerPlayer *> to_assign);
     void choose1v2Generals();

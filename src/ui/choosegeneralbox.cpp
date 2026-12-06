@@ -148,6 +148,7 @@ ChooseGeneralBox::ChooseGeneralBox()
     : general_number(0)
     , single_result(false)
     , m_viewOnly(false)
+    , unrestricted(false)
     , confirm(new Button(tr("fight"), 0.6))
     , progress_bar(nullptr)
 {
@@ -286,11 +287,12 @@ static bool sortByKingdom(const QString &gen1, const QString &gen2)
         return false;
 }
 
-void ChooseGeneralBox::chooseGeneral(const QStringList &_generals, bool view_only, bool single_result, const QString &reason, const Player * /*unused*/, const bool /*unused*/)
+void ChooseGeneralBox::chooseGeneral(const QStringList &_generals, bool view_only, bool single_result, const QString &reason, const Player * /*unused*/, const bool /*unused*/, bool unrestricted)
 {
     //repaint background
     QStringList generals = _generals;
     this->single_result = single_result;
+    this->unrestricted = unrestricted;
     if (view_only)
         title = reason;
     if (this->m_viewOnly != view_only) {
@@ -304,7 +306,12 @@ void ChooseGeneralBox::chooseGeneral(const QStringList &_generals, bool view_onl
 
     general_number = generals.length();
     if (!view_only) {
-        title = single_result ? tr("Please select one general") : tr("Please select the same nationality generals");
+        if (single_result)
+            title = tr("Please select one general");
+        else if (unrestricted)
+            title = tr("Please select two generals");
+        else
+            title = tr("Please select the same nationality generals");
         if (!single_result && Self->getSeat() > 0)
             title.prepend(Sanguosha->translate(QString("SEAT(%1)").arg(Self->getSeat())) + " ");
     }
@@ -486,7 +493,7 @@ void ChooseGeneralBox::adjustItems()
         //confirm->setEnabled(true);
         const General *gen1 = Sanguosha->getGeneral(selected.first()->objectName());
         const General *gen2 = Sanguosha->getGeneral(selected.last()->objectName());
-        bool can = (gen1->getKingdom() == gen2->getKingdom() || gen1->getKingdom() == "zhu" || gen2->getKingdom() == "zhu");
+        bool can = unrestricted || (gen1->getKingdom() == gen2->getKingdom() || gen1->getKingdom() == "zhu" || gen2->getKingdom() == "zhu");
         confirm->setEnabled(can);
     } else if (selected.length() == 1) {
         selected.first()->hideCompanion();
@@ -508,7 +515,7 @@ void ChooseGeneralBox::adjustItems()
                     card->hideCompanion();
                 }
             }*/
-            if (general->getKingdom() != seleted_general->getKingdom() && general->getKingdom() != "zhu" && seleted_general->getKingdom() != "zhu") {
+            if (!unrestricted && general->getKingdom() != seleted_general->getKingdom() && general->getKingdom() != "zhu" && seleted_general->getKingdom() != "zhu") {
                 if (!card->isFrozen())
                     card->setFrozen(true);
                 card->hideCompanion();

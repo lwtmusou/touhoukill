@@ -1069,6 +1069,13 @@ int ServerPlayer::getGeneralMaxHp() const
         int second = getGeneral2()->getMaxHp();
 
         int plan = Config.MaxHpScheme;
+        int subtraction = Config.Scheme0Subtraction;
+        // Hegemony always uses the sum minus 3, no matter what the optional two-general
+        // mode is set to; its settings must not leak into the hegemony rule
+        if (isHegemonyGameMode(getGameMode())) {
+            plan = 0;
+            subtraction = 3;
+        }
 
         switch (plan) {
         case 3:
@@ -1081,7 +1088,7 @@ int ServerPlayer::getGeneralMaxHp() const
             max_hp = qMin(first, second);
             break;
         default:
-            max_hp = first + second - Config.Scheme0Subtraction;
+            max_hp = first + second - subtraction;
             break;
         }
 

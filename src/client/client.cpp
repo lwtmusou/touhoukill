@@ -2008,34 +2008,24 @@ void Client::warn(const QVariant &reason_var)
 
 void Client::askForGeneral(const QVariant &arg)
 {
-    //QStringList generals;
-    //if (!tryParse(arg, generals))
-    //    return;
-
     JsonArray args = arg.value<JsonArray>();
     QStringList generals;
     bool single_result = false;
     bool can_convert = false;
+    bool pair = false;
 
-    if (!isHegemonyGameMode(ServerInfo.GameMode) || Self->hasFlag("Pingyi_Choose")) {
-        if (!tryParse(arg, generals))
-            return;
-    } else {
-        if (!tryParse(args[0], generals))
-            return;
+    // A pair request is a three-part array whose first part is the candidate list; a plain
+    // request is just the candidate list itself.
+    if (args.length() >= 3 && JsonUtils::tryParse(args[0], generals)) {
         single_result = args[1].toBool();
         can_convert = args[2].toBool();
+        pair = ServerInfo.Enable2ndGeneral && !Self->hasFlag("Pingyi_Choose");
+    } else if (!JsonUtils::tryParse(arg, generals)) {
+        return;
     }
 
-    if (isHegemonyGameMode(ServerInfo.GameMode) && ServerInfo.Enable2ndGeneral && !Self->hasFlag("Pingyi_Choose")) {
-        //Sanguosha->playSystemAudioEffect("lose");
-        emit generals_got(generals, single_result, can_convert);
-        setStatus(AskForGeneralTaken);
-    } else {
-        //Sanguosha->playSystemAudioEffect("win");
-        emit generals_got(generals, single_result, can_convert);
-        setStatus(ExecDialog);
-    }
+    emit generals_got(generals, single_result, can_convert, pair);
+    setStatus(pair ? AskForGeneralTaken : ExecDialog);
 }
 
 void Client::askForSuit(const QVariant &arg)
