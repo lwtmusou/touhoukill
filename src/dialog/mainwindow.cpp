@@ -342,11 +342,14 @@ void MainWindow::leaveRoom()
     // Queue both. This runs from RoomScene's own signal, so deleting the sender
     // right here would destroy it while the signal is still being emitted, and Qt
     // processes deferred deletes in posting order, so the scene dies first.
-    // A retired Client may thus outlive a newer one; ClientInstance is a QPointer,
-    // so its death only clears the pointer while it still points at it.
+    // A retired Client may thus outlive a newer one, so the pointer is cleared
+    // right here: between deleteLater() and its destruction the client is already
+    // disconnected but still alive, and any access in between would land on an
+    // object that is about to die.
     room_scene->deleteLater();
     ClientInstance->disconnectFromHost();
     ClientInstance->deleteLater();
+    ClientInstance = nullptr;
 }
 
 namespace {
