@@ -2808,19 +2808,6 @@ YucanCard::YucanCard()
     m_skillName = "yucan";
 }
 
-// The shown cards may belong to several players, so the skill must move their "in use" state to the table itself:
-// the engine's Card::onUse infers the owner from from=nullptr, while the closing Card::use always starts from the user,
-// leaving ghost cards across players whose mapping changed but the card never left the hand.
-static void yucanMoveShownToTable(Room *room, const QList<int> &cards, ServerPlayer *user, const QString &skill_name)
-{
-    CardMoveReason reason(CardMoveReason::S_REASON_USE, user->objectName(), QString(), skill_name, QString());
-    foreach (int id, cards) {
-        ServerPlayer *owner = room->getCardOwner(id);
-        if (owner != nullptr)
-            room->moveCardTo(Sanguosha->getCard(id), owner, nullptr, Player::PlaceTable, reason, true);
-    }
-}
-
 QList<int> YucanCard::do_yucan(Room *room, ServerPlayer *eat) const
 {
     room->setPlayerFlag(eat, getSkillName());
@@ -2942,8 +2929,6 @@ const Card *YucanCard::validate(CardUseStruct &card_use) const
 
     QList<int> cards = do_yucan(room, xihua_general);
     if (cards.length() == 3) {
-        yucanMoveShownToTable(room, cards, xihua_general, getSkillName());
-
         Card *use_card = Sanguosha->cloneCard(to_use);
         use_card->setSkillName(getSkillName());
         use_card->setShowSkill(getSkillName());
@@ -2967,8 +2952,6 @@ const Card *YucanCard::validateInResponse(ServerPlayer *user) const
 
     QList<int> cards = do_yucan(room, user);
     if (cards.length() == 3) {
-        yucanMoveShownToTable(room, cards, user, getSkillName());
-
         Card *use_card = Sanguosha->cloneCard(user_string);
         use_card->setSkillName(getSkillName());
         use_card->setShowSkill(getSkillName());
