@@ -181,12 +181,12 @@ QList<ServerPlayer *> Room::getAllPlayers(bool include_dead) const
 
     QList<ServerPlayer *> all_players;
     for (int i = index; i < count_players.length(); i++) {
-        if (include_dead || count_players[i]->isAlive() || count_players[i]->hasSkill("fanhun"))
+        if (include_dead || count_players[i]->isAlive())
             all_players << count_players[i];
     }
 
     for (int i = 0; i < index; i++) {
-        if (include_dead || count_players[i]->isAlive() || count_players[i]->hasSkill("fanhun"))
+        if (include_dead || count_players[i]->isAlive())
             all_players << count_players[i];
     }
 
