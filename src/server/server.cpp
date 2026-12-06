@@ -699,17 +699,17 @@ QGroupBox *ServerDialog::createGameModeBox()
 
             item_list << button << roleBox;
         } else if (key == "aitest") {
-            // 选中该模式就把上次用过的局面文件读进来，不必每次先点「设定...」
+            // Selecting this mode reads the scene file used last time, so there is no need to click "Setup..." first
             const QString scene = Config.value("AITest/Scene", QString()).toString();
             if (!AITest::instance()->isLoaded() && !scene.isEmpty() && QFileInfo(scene).exists())
                 AITest::instance()->load(scene);
 
-            // 单选按钮和「设定...」放在同一行：按钮紧跟文字右侧，左边缘与其它模式平齐
+            // The radio button and "Setup..." share a row: the button sits right of the text, its left edge aligned with the other modes
             QWidget *row = new QWidget;
             QHBoxLayout *h = new QHBoxLayout(row);
             h->setContentsMargins(0, 0, 0, 0);
             h->setSpacing(8);
-            QPushButton *setup_button = new QPushButton(tr("设定..."), row);
+            QPushButton *setup_button = new QPushButton(tr("Setup..."), row);
             setup_button->setFixedHeight(22);
             connect(setup_button, &QPushButton::clicked, this, [this]() { AITestDialog::getInstance(this)->exec(); });
             h->addWidget(button, 0, Qt::AlignVCenter);
@@ -1095,12 +1095,12 @@ void Server::daemonize()
 
 Room *Server::createNewRoom()
 {
-    // 自定义测试：房间按局面里选的真实模式创建（身份局 / 斗地主 / 欢乐成双 / 国战），
-    // 这样角色表、胜负规则、客户端界面都走原生逻辑；是否套用局面由 tag 标记。
+    // Custom test: the room is created with the real mode chosen in the scene (role mode / landlord / happy pair / hegemony),
+    // so the role table, win rules and client UI all follow the native logic; whether the scene is applied is marked by a tag.
     const bool ai_test = Config.GameMode == "aitest" && AITest::instance()->isLoaded();
     QString room_mode = ai_test ? AITest::instance()->roomMode() : Config.GameMode;
     if (room_mode == QLatin1String("aitest"))
-        room_mode = QStringLiteral("05p"); // 没载入局面就当普通 5 人身份局
+        room_mode = QStringLiteral("05p"); // no scene loaded: treat it as a normal 5-player role mode
 
     Room *new_room = new Room(this, room_mode);
     if (new_room->getLuaState() == nullptr) {

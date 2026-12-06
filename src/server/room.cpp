@@ -2820,9 +2820,9 @@ void Room::prepareForStart()
     if (mode == "06_3v3" || mode == "06_XMode" || mode == "02_1v1") {
         return;
     } else if (test != nullptr && test->isLoaded()) {
-        // 座位锁定生效时按 controller 把人/机器人摆到指定座位；
-        // 没启用就随机分配座位——这时配置不能再按座位号取人（预设会落到别人身上），
-        // 由 AITest::playersForSeats 按 controller 把配置行对到玩家。
+        // When seat locking is on, place humans/bots on the configured seats by controller;
+        // otherwise seats are dealt at random, and the config can no longer take players by seat number (presets would land on someone else),
+        // so AITest::playersForSeats maps config rows to players by controller.
         test->reseed();
         if (test->isSeatLocked())
             test->arrangeSeats(this);
@@ -2831,7 +2831,7 @@ void Room::prepareForStart()
 
         test->applyOptions();
 
-        // 国战：双将模式下势力由原生选将流程分配；非双将时照原生逻辑在这里发角色
+        // Hegemony: in dual-general mode the faction comes from the native choosing flow; otherwise roles are dealt here as usual
         if (!isHegemonyGameMode(mode) || !ServerInfo.Enable2ndGeneral)
             assignRoles();
     } else if (isHegemonyGameMode(mode)) {
@@ -3427,7 +3427,7 @@ void Room::chooseGeneralsFor(QList<ServerPlayer *> to_assign)
 
     QStringList ban_list = Config.value("Banlist/Roles").toStringList();
 
-    // 主公若也在待选之列，按正常规则单独给主公候选
+    // If the lord is among the candidates, give the lord its own candidates as usual
     ServerPlayer *the_lord = getLord();
     if (the_lord != nullptr && to_assign.contains(the_lord) && !Config.EnableSame) {
         QStringList lord_list;
@@ -3653,7 +3653,7 @@ void Room::assignRoles()
     int n = m_players.count();
 
     QStringList roles = Sanguosha->getRoleList(mode);
-    // 自定义测试：按座位顺序发角色，不洗牌，保证同一份配置可复现
+    // Custom test: deal roles in seat order without shuffling, so the same config is reproducible
     if (mode != "04_2v2" && !getTag("AITest").toBool())
         qShuffle(roles);
 

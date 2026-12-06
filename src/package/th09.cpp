@@ -2808,9 +2808,9 @@ YucanCard::YucanCard()
     m_skillName = "yucan";
 }
 
-// 展示的牌可能分属多名角色，其「使用中」状态须由技能自己搬到桌面：
-// 引擎的 Card::onUse 以 from=nullptr 反推持有者，收尾的 Card::use 却固定用使用者作起点，
-// 跨角色子卡会留下「映射已改、牌未离手」的幽灵牌。
+// The shown cards may belong to several players, so the skill must move their "in use" state to the table itself:
+// the engine's Card::onUse infers the owner from from=nullptr, while the closing Card::use always starts from the user,
+// leaving ghost cards across players whose mapping changed but the card never left the hand.
 static void yucanMoveShownToTable(Room *room, const QList<int> &cards, ServerPlayer *user, const QString &skill_name)
 {
     CardMoveReason reason(CardMoveReason::S_REASON_USE, user->objectName(), QString(), skill_name, QString());
@@ -3087,8 +3087,8 @@ public:
         if (pattern == "@@" + objectName() + "-card1!")
             return new YucanSelectCard;
 
-        // 牌名必须落在当前时机允许的范围内：主动使用时由对话框选定，
-        // 响应时只能取当前 pattern 匹配得到的牌名，不能沿用上次选定的牌名。
+        // The card name must fall inside what the current timing allows: on active use the dialog picks it,
+        // on response only names matching the current pattern can be taken, not the name chosen last time.
         QStringList checkedPatterns = responsePatterns();
         QString tagged = Self->tag.value(objectName()).toString();
         QString name;

@@ -453,8 +453,8 @@ void MainWindow::openReplay(const QString &filename)
         const bool converted = task->converted();
         const QString path = task->result();
 
-        // 立即删除。上面排队的 show() 绑的是 progress，deleteLater() 会让它
-        // 有机会先把提示框放出来，再随延迟删除消失，画面闪一下。
+        // Delete right away. The queued show() above is bound to progress, and deleteLater() would
+        // let it bring the dialog up before the deferred delete removes it, which flickers.
         progress->close();
         delete progress;
         task->deleteLater();
@@ -470,8 +470,8 @@ void MainWindow::openReplay(const QString &filename)
                                  tr("This replay comes from build %1 and could not be converted, "
                                     "so it will be played as it is.").arg(label));
         } else if (path != filename) {
-            // 转换后的副本是这个构建唯一能播的形式，值得让用户留一份。
-            // 默认落在原录像旁边，文件名加后缀。
+            // The converted copy is the only form this build can play, so it is worth keeping.
+            // Default to the source record's folder, with a suffix on the name.
             const QFileInfo source(filename);
             const QString suffix = source.suffix();
             QString suggestedName = source.completeBaseName() + tr(" (converted)");
@@ -488,7 +488,7 @@ void MainWindow::openReplay(const QString &filename)
                     this, tr("Save converted replay"), suggested,
                     tr("Text replay file (*.txt)"));
                 if (!target.isEmpty() && target != path) {
-                    // getSaveFileName 已经问过覆盖，这里先删掉旧的再复制。
+                    // getSaveFileName already asked about overwriting; remove the old file first, then copy.
                     QFile::remove(target);
                     if (!QFile::copy(path, target))
                         QMessageBox::warning(this, tr("Watch replay"),

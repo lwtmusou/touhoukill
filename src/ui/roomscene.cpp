@@ -4464,7 +4464,7 @@ void RoomScene::removeLightBox()
     target->setParentItem(nullptr);
     removeItem(parent);
     delete parent;
-    // image= targets already have deleteLater; text= targets don't — deleteLater is safe for both
+    // image= targets already have deleteLater; text= targets don't - deleteLater is safe for both
     target->deleteLater();
 }
 

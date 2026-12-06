@@ -1,4 +1,4 @@
-﻿#ifndef AITEST_H
+#ifndef AITEST_H
 #define AITEST_H
 
 #include <QList>
@@ -12,29 +12,29 @@
 class Room;
 class ServerPlayer;
 
-// AI 测试模式：用一份 JSON 指定模式/座位/武将/体力/手牌/装备/判定/标记，
-// 开局时按配置摆好局面，之后照常跑 AI。设计说明见 workspace/ai-test-mode/DESIGN.md
+// AI test mode: one JSON file names the mode / seats / generals / HP / hand / equip / judge / marks,
+// lays the scene out at the start and then runs the AI as usual. Design notes: workspace/ai-test-mode/DESIGN.md
 class AITest
 {
 public:
-    // 一张指定牌：suit 为空表示不限花色点数，随机取同名牌
+        // One specified card: an empty suit means any suit and rank, take a copy of the name at random
     struct CardSpec
     {
         QString name;
         QString suit;
         int number = 0;
         int count = 1;
-        // 判定区专用：本身不是延时锦囊时，被视为哪一种延时锦囊
+                // Judge area only: which delayed trick it is treated as when it is not one itself
         QString as;
-        // 手牌专用：开局即明置（仍计入手牌数，但所有玩家可见）
+                // Hand only: shown from the start (still counted in hand, but visible to every player)
         bool shown = false;
-        // 装备专用：以横置状态放进装备区
+                // Equip only: enters the equip area broken
         bool broken = false;
     };
 
     struct Seat
     {
-        QString controller; // human / ai：仅在座位锁定时生效
+        QString controller; // human / ai: only takes effect when seats are locked
         QString general;
         QString general2;
         int hp = -1;
@@ -42,16 +42,16 @@ public:
         int minHp = -1;
         bool drawEnabled = true;
         int resumeRound = -1;
-        // 手牌：count = -1 表示未设置（默认 4 张）；改配时为精确张数
+                // Hand: count = -1 means not set (4 by default); when set it is an exact count
         int handCount = -1;
         QList<CardSpec> handSpec;
         QList<CardSpec> equips;
         QList<CardSpec> judge;
-        // 标记牌（武将牌上的牌）：牌堆名 -> 牌列表；空 name 表示「随机牌」，count = 张数
+                // Mark cards (cards on the general card): pile name -> card list; an empty name means "random cards", count = how many
         QMap<QString, QList<CardSpec> > piles;
         QMap<QString, int> marks;
         QStringList flags;
-        QStringList x; // anyun 类武将的隐藏武将牌
+        QStringList x; // hidden general cards of anyun-type generals
     };
 
     static AITest *instance();
@@ -62,38 +62,38 @@ public:
     QString path() const { return scenePath; }
     QString summary() const { return sceneSummary; }
 
-    // 局面使用的真实游戏模式（"08p" / "hegemony_05" / "03_1v2" / "04_2v2"）
+        // The real game mode the scene uses ("08p" / "hegemony_05" / "03_1v2" / "04_2v2")
     QString roomMode() const { return modeKey; }
 
-    // 该座是否「随机」选将（没预设武将）——由正常选将流程处理
+        // Whether this seat picks its general at random (no preset general) - handled by the normal choosing flow
     bool isSeatRandom(int index) const;
-    // 该座配置为机器人
+        // This seat is configured as a bot
     bool isSeatAI(int index) const;
-    // 该座预设了武将
+        // This seat has a preset general
     QString seatGeneral(int index) const;
 
-    // 按 controller 把人/机器人摆到指定座位（prepareForStart 里、选将之前调用）。
-    // 未启用座位锁定时什么都不做，座位由调用方随机。
+        // Place humans/bots on the configured seats by controller (called in prepareForStart, before choosing generals).
+        // Does nothing when seat locking is off; the caller leaves seats random.
     void arrangeSeats(Room *room) const;
-    // 配置行 → 实际玩家，按 seats 的下标返回。锁定座位时就是座位顺序；
-    // 未锁定时座位被打乱，按「控制列」把真人/机器人分别对到 human / ai 行，
-    // 保证武将、手牌这些预设内容跟着玩家走，而不是跟着座位号走。
+        // Config row -> real player, indexed by seats. With locked seats this is the seat order;
+        // unlocked seats are shuffled, so map humans/bots onto the human / ai rows by the Control column
+        // to keep the presets (general, hand) following the player instead of the seat number.
     QList<ServerPlayer *> playersForSeats(Room *room) const;
-    // 座位锁定是否生效：显式 lockSeats 优先；未写时，只要有一座写了 controller 就算启用
+        // Whether seat locking is on: an explicit lockSeats wins; without it, one controller entry turns it on
     bool isSeatLocked() const { return seatLocked; }
-    // 按 seed 重置随机序列（seed == 0 时保持系统随机）
+        // Reset the random sequence from seed (keep system randomness when seed == 0)
     void reseed() const;
-    // 身份局 / 国战选项写进 Config（开局前调用）
+        // Write role mode / hegemony options into Config (called before the game starts)
     void applyOptions() const;
-    // 选将（startGame 之前调用，技能会在 preparePlayers 里按最终武将挂上）
+        // Choose generals (called before startGame; skills are attached in preparePlayers from the final generals)
     void applyGenerals(Room *room) const;
-    // 局面（初始发牌之后调用，由 AITestSetupSkill 触发）
+        // Lay out the scene (called after the opening deal, triggered by AITestSetupSkill)
     void applyScene(Room *room) const;
 
-    // 把两个测试用 TriggerSkill 挂到房间线程上
+        // Attach the two test TriggerSkills to the room thread
     void installSkills(Room *room);
 
-    // 摸牌限制：查询某个玩家当前回合是否应当停止摸牌
+        // Draw limit: whether a player should stop drawing in the current turn
     bool shouldSkipDraw(Room *room, const ServerPlayer *player) const;
 
     static const char *SetupSkillName;

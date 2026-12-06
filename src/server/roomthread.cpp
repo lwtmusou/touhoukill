@@ -390,14 +390,14 @@ void RoomThread::run()
     } else if (room->getTag("AITest").toBool()) {
         AITest *test = AITest::instance();
         const QString mode = room->getMode();
-        // 没有载入局面文件就退回正常选将，避免 startGame 里 getGeneral() 断言
+        // Without a scene file, fall back to the normal general choosing, so getGeneral() in startGame does not assert
         if (!test->isLoaded()) {
             room->chooseGenerals();
         } else if (isHegemonyGameMode(mode)) {
-            // 国战：双将、同势力限制都在原生流程里，预设武将暂不支持
+            // Hegemony: dual generals and the faction limit live in the native flow; preset generals are not supported yet
             room->chooseHegemonyGenerals();
         } else {
-            // 配置行 → 玩家：未锁定座位时按控制列对人，别让「随机」判定落到错误的座位上
+            // Config row -> player: with unlocked seats map by the Control column, so "random" does not land on the wrong seat
             const QList<ServerPlayer *> players = test->playersForSeats(room);
             QList<ServerPlayer *> pending;
             for (int i = 0; i < players.size(); ++i) {
@@ -406,7 +406,7 @@ void RoomThread::run()
             }
 
             if (pending.size() == players.size()) {
-                // 全员「随机」：完整走该模式的原生选将
+                // All "random": go through the mode's native general choosing
                 if (mode == "03_1v2")
                     room->choose1v2Generals();
                 else if (mode == "04_2v2")
@@ -414,9 +414,9 @@ void RoomThread::run()
                 else
                     room->chooseGenerals();
             } else {
-                test->applyGenerals(room); // 先把预设武将定下来
+                test->applyGenerals(room); // pin the preset generals first
                 if (!pending.isEmpty())
-                    room->chooseGeneralsFor(pending); // 其余座位照常选将
+                    room->chooseGeneralsFor(pending); // the remaining seats choose as usual
             }
         }
         room->startGame();

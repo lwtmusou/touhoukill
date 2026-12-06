@@ -1449,7 +1449,7 @@ void Dashboard::setPerspectiveDisabled(bool disabled)
         if (_m_equipSkillBtns[i] != nullptr)
             _m_equipSkillBtns[i]->QSanButton::setEnabled(enabled);
     }
-    // The container itself is left enabled on purpose: the pile buttons ("明牌",
+    // The container itself is left enabled on purpose: the pile buttons ("shown",
     // virtual piles) only open a read-only popup and must keep working while we
     // watch someone. Everything that could answer a request is listed above.
     refreshSpectateButtons();

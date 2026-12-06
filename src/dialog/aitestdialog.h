@@ -1,4 +1,4 @@
-﻿#ifndef AITESTDIALOG_H
+#ifndef AITESTDIALOG_H
 #define AITESTDIALOG_H
 
 #include <QDialog>
@@ -20,14 +20,14 @@ class QSpinBox;
 class QTableWidget;
 class QVBoxLayout;
 
-// 标记牌：一个牌堆里的牌。cards 为空表示「随机 count 张」，非空表示精确指定
+// Mark cards: cards of one pile. An empty cards list means "count cards at random", non-empty means exact
 struct AITestPileSpec
 {
     QJsonArray cards;
     int count = 1;
 };
 
-// 「自定义测试」模式的设定入口：可视化编辑座位方案，不再要求手写 JSON
+// Setup entry of the "custom test" mode: edit the seat scene visually instead of writing JSON by hand
 class AITestDialog : public QDialog
 {
     Q_OBJECT
@@ -36,13 +36,13 @@ public:
     explicit AITestDialog(QWidget *parent = nullptr);
     static AITestDialog *getInstance(QWidget *parent = nullptr);
 
-    // 预设与自定义方案存放目录
+        // Directory holding presets and custom scenes
     static QString sceneDir();
 
 protected:
-    // 武将下拉里右键删除「记忆过」的武将（随机 / 自选 两项不可删）
+        // Right-click a general in the combo box to delete a remembered one (random / chosen cannot be deleted)
     bool eventFilter(QObject *watched, QEvent *event) override;
-    // 每次打开都从「全随机」的新方案开始
+        // Every open starts from a fresh "all random" scene
     void showEvent(QShowEvent *event) override;
 
 private slots:
@@ -76,13 +76,13 @@ private:
         QPushButton *marks = nullptr;
         QPushButton *extra = nullptr;
 
-        int handCount = -1;      // -1 = 未设置（引擎默认 4 张）
+        int handCount = -1;      // -1 = not set (the engine default of 4)
         QJsonArray handSpec;     // [{name,suit,number,count}]
         QJsonArray equipSpec;    // [{name,suit,number}]
         QJsonArray judgeSpec;    // [{name,suit,number,as}]
         QStringList extraGenerals;
         QMap<QString, int> markValues;
-        QMap<QString, AITestPileSpec> pileValues; // 标记牌：牌堆名 -> 指定牌 / 随机张数
+        QMap<QString, AITestPileSpec> pileValues; // mark cards: pile name -> specific cards / random count
     };
 
     void buildUi();
@@ -97,23 +97,23 @@ private:
     void refreshSeatButton(int index);
     void updateXColumn();
     void refreshModeUi();
-    // 内奸数量下拉：按人数重建可选项（6 人可双内奸；8/10 人还可无内奸）
+        // Renegade count combo: rebuilt from the player count (6 may have two, 8 / 10 may also have none)
     void refreshRenegadeCombo(bool reset = false);
     int renegadeCount() const;
-    // 已经出现在「别的座位 / 别的区域」里的牌（牌名 + 花色点数），选牌时直接隐藏。
-    // region: 0 手牌 / 1 装备 / 2 判定 / 3 标记牌
+        // Cards already used by "another seat / another area" (name + suit and rank); hidden in the card picker.
+        // region: 0 hand / 1 equip / 2 judge / 3 mark card
     QSet<QString> usedCardKeys(int exceptSeat, int exceptRegion) const;
-    // 座位表固定按 10 人的高度，改人数时窗口不再忽大忽小
+        // The seat table is fixed at the height of 10 seats, so the window does not jump when the count changes
     void fixWindowSize();
 
     QString modeType() const;   // normal / 1v2 / 2v2 / hegemony
-    QString modeKey() const;    // 交给引擎的模式 key
+    QString modeKey() const;    // the mode key handed to the engine
     bool isHegemony() const;
 
     static QStringList stringListOf(const QJsonValue &value);
 
     void editHand(int index);
-    void editCardSlot(int index, int slot); // slot: 0 装备 / 1 判定
+    void editCardSlot(int index, int slot); // slot: 0 equip / 1 judge
     void editMarks(int index);
     void editExtras(int index);
 

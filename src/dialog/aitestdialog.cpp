@@ -1,9 +1,3 @@
-﻿#ifdef _MSC_VER
-// 文件带 UTF-8 BOM，MSVC 会按 UTF-8 读源码，但窄字符串默认转成本地代码页（GBK），
-// 而 Qt5 的 tr() 按 UTF-8 解释 -> 界面中文全变方块。显式指定执行字符集即可。
-#pragma execution_character_set("utf-8")
-#endif
-
 #include "aitestdialog.h"
 
 #include "aitest.h"
@@ -52,23 +46,23 @@
 #include <algorithm>
 #include <functional>
 
-// ---------------------------------------------------------------- 共用数据
+// ---------------------------------------------------------------- shared data
 
-// 牌堆里实际存在的一张牌（用于「指定牌 + 花色点数」）
+// A card that actually exists in the draw pile (identified by name + suit + rank)
 struct DeckEntry
 {
     QString name;
     QString suit;
     int number = 0;
     Card::CardType type = Card::TypeBasic;
-    bool delayed = false; // 延时锦囊
-    int slot = -1;        // EquipCard::Location，非装备为 -1
-    QString as;           // 判定区：非延时锦囊牌被视为的延时锦囊
-    bool shown = false;   // 手牌：明置
-    bool broken = false;  // 装备：横置
+    bool delayed = false; // delayed trick
+    int slot = -1;        // EquipCard::Location, -1 when not equipping
+    QString as;           // judge area: which delayed trick a non-delayed card is treated as
+    bool shown = false;   // hand: shown
+    bool broken = false;  // equip: broken
 };
 
-// 只列出「游戏包选择」里勾选的包；国战与非国战互斥（国战标准版牌只在国战可用）
+// Only packs ticked in "game pack selection"; hegemony and non-hegemony are exclusive (hegemony standard cards are only usable in hegemony)
 static QList<DeckEntry> deckPool(bool hegemony)
 {
     QList<DeckEntry> pool;
@@ -100,7 +94,7 @@ static QList<DeckEntry> deckPool(bool hegemony)
     return pool;
 }
 
-// 同一张牌（牌名 + 花色 + 点数）在牌堆里的实际张数
+// How many copies of one card (name + suit + rank) the draw pile really holds
 static int copiesInPool(const QList<DeckEntry> &pool, const QString &name, const QString &suit, int number)
 {
     int count = 0;
@@ -114,7 +108,7 @@ static int copiesInPool(const QList<DeckEntry> &pool, const QString &name, const
     return count;
 }
 
-// 老配置里的牌名大小写不定（"Slash"），统一回牌堆里的写法
+// Card names in old configs vary in case ("Slash"); normalize to the spelling used by the draw pile
 static QString canonicalCardName(const QList<DeckEntry> &pool, const QString &name)
 {
     foreach (const DeckEntry &entry, pool) {
@@ -137,7 +131,7 @@ static int suitOrder(const QString &suit)
     return 4;
 }
 
-// 同族牌排在一起：译名后缀相同的算一族（杀 / 火杀 / 雷杀、酒 / 果酒、闪 / 磁闪）
+// Keep one family together: entries whose translated names share a suffix form a family (Slash / Fire Slash / Thunder Slash, Wine / Fruit Wine, Dodge / Magnet Dodge)
 static QStringList groupedNameOrder(const QStringList &names)
 {
     QStringList sorted = names;
@@ -183,10 +177,10 @@ static QStringList groupedNameOrder(const QStringList &names)
     return result;
 }
 
-// 某一类牌按「同族相邻 + 花色 + 点数」排好，选牌界面直接用
+// Sort one card type by "family adjacent + suit + rank"; the card picker uses this order as is
 static QList<DeckEntry> orderedEntries(const QList<DeckEntry> &pool, Card::CardType type)
 {
-    QMap<QString, QStringList> raw_names; // 译名 -> 原始牌名
+    QMap<QString, QStringList> raw_names; // translated name -> raw card name
     QStringList translated;
     foreach (const DeckEntry &entry, pool) {
         if (entry.type != type)
@@ -222,13 +216,13 @@ static QList<DeckEntry> orderedEntries(const QList<DeckEntry> &pool, Card::CardT
 static QString suitName(const QString &suit)
 {
     if (suit == "spade")
-        return QCoreApplication::translate("AITestDialog", "黑桃");
+        return QCoreApplication::translate("AITestDialog", "Spade");
     if (suit == "heart")
-        return QCoreApplication::translate("AITestDialog", "红桃");
+        return QCoreApplication::translate("AITestDialog", "Heart");
     if (suit == "club")
-        return QCoreApplication::translate("AITestDialog", "梅花");
+        return QCoreApplication::translate("AITestDialog", "Club");
     if (suit == "diamond")
-        return QCoreApplication::translate("AITestDialog", "方块");
+        return QCoreApplication::translate("AITestDialog", "Diamond");
     return suit;
 }
 
@@ -247,7 +241,7 @@ static QString pointName(int number)
     return QString::number(number);
 }
 
-// 「牌名 花色点数」，选牌界面与列表里共用
+// "card name suit+rank", shared by the card picker and the list
 static QString cardLabel(const DeckEntry &entry)
 {
     if (entry.suit.isEmpty())
@@ -258,7 +252,7 @@ static QString cardLabel(const DeckEntry &entry)
         .arg(pointName(entry.number));
 }
 
-// 一张具体牌的身份证：牌名 + 花色 + 点数（同一张牌在整份方案里只允许出现一次）
+// Identity of one concrete card: name + suit + rank (the same card may appear only once in a scene)
 static QString cardKey(const QString &name, const QString &suit, int number)
 {
     return name.toLower() + QLatin1Char('|') + suit + QLatin1Char('|') + QString::number(number);
@@ -269,17 +263,17 @@ static QString cardKey(const DeckEntry &entry)
     return cardKey(entry.name, entry.suit, entry.number);
 }
 
-// 工程没有加载 Qt 自带的中文翻译，QDialogButtonBox 默认会显示 OK / Cancel；
-// 统一用这个函数生成「确定 / 取消」，界面全中文
+// The project does not load Qt's own Chinese translation, so QDialogButtonBox shows OK / Cancel by default;
+// this helper builds "OK / Cancel" buttons so the dialog stays in Chinese.
 static QDialogButtonBox *makeOkCancelBox(QWidget *parent)
 {
     QDialogButtonBox *box = new QDialogButtonBox(parent);
-    box->addButton(QCoreApplication::translate("AITestDialog", "确定"), QDialogButtonBox::AcceptRole);
-    box->addButton(QCoreApplication::translate("AITestDialog", "取消"), QDialogButtonBox::RejectRole);
+    box->addButton(QCoreApplication::translate("AITestDialog", "OK"), QDialogButtonBox::AcceptRole);
+    box->addButton(QCoreApplication::translate("AITestDialog", "Cancel"), QDialogButtonBox::RejectRole);
     return box;
 }
 
-// 表格单元格里居中放一个勾选框（直接 setCellWidget 会贴着左边）
+// Put a check box centered in a table cell (setCellWidget alone would leave it glued to the left edge)
 static QWidget *centeredCheck(bool checked, const QString &tip, QWidget *parent = nullptr)
 {
     QWidget *host = new QWidget(parent);
@@ -296,13 +290,13 @@ static QWidget *centeredCheck(bool checked, const QString &tip, QWidget *parent 
     return host;
 }
 
-// 取回 centeredCheck 包着的勾选框
+// Get back the check box wrapped by centeredCheck
 static QCheckBox *checkInside(QWidget *host)
 {
     return host == nullptr ? nullptr : host->findChild<QCheckBox *>();
 }
 
-// 需要「X（额外武将牌）」的武将：目前是带 anyun 的神封兽鵺
+// Generals that need "X (extra general cards)": currently the anyun-bearing Shenfengshou Nue
 static bool generalNeedsX(const QString &name)
 {
     if (name.isEmpty())
@@ -311,15 +305,15 @@ static bool generalNeedsX(const QString &name)
     return general != nullptr && general->hasSkill(QStringLiteral("anyun"));
 }
 
-// 点「应用」时写到单独的子目录：不和用户自己的预设混在一起
+// Written to a separate subdirectory on "Apply": it must not mix with the user's own presets
 static QString customScenePath()
 {
     return AITestDialog::sceneDir() + QStringLiteral("/current/scene.json");
 }
 
-// ---------------------------------------------------------------- 多选对话框
+// ---------------------------------------------------------------- multi-select dialog
 
-// 左侧全量（可搜索）、右侧已选；牌名与武将名共用
+// Full list on the left (searchable), picked on the right; shared by card names and general names
 class AITestPickDialog : public QDialog
 {
 public:
@@ -331,11 +325,11 @@ public:
         resize(660, 480);
 
         filter_edit = new QLineEdit(this);
-        filter_edit->setPlaceholderText(tr("输入关键字筛选…"));
+        filter_edit->setPlaceholderText(tr("Filter by keyword..."));
 
         hint_label = new QLabel(this);
         if (limit > 0)
-            hint_label->setText(tr("最多只能添加 %1 张，已选 %2 张").arg(limit).arg(0));
+            hint_label->setText(tr("At most %1 can be added, %2 selected").arg(limit).arg(0));
         else
             hint_label->setVisible(false);
 
@@ -355,9 +349,9 @@ public:
         }
         refreshHint();
 
-        QPushButton *add_button = new QPushButton(tr("添加 →"), this);
-        QPushButton *remove_button = new QPushButton(tr("← 移除"), this);
-        QPushButton *clear_button = new QPushButton(tr("清空"), this);
+        QPushButton *add_button = new QPushButton(tr("Add ->"), this);
+        QPushButton *remove_button = new QPushButton(tr("<- Remove"), this);
+        QPushButton *clear_button = new QPushButton(tr("Clear"), this);
 
         QVBoxLayout *middle = new QVBoxLayout;
         middle->addStretch();
@@ -410,14 +404,14 @@ public:
     QStringList selection() const { return right_names; }
 
 private:
-    // 超出上限时提示并返回 false
+    // Warn and return false once the limit is exceeded
     bool addRight(const QString &name)
     {
         if (name.isEmpty() || right_names.contains(name))
             return true;
         if (limit > 0 && right_names.size() >= limit) {
-            QMessageBox::information(this, tr("已达上限"),
-                                     tr("最多只能添加 %1 张额外武将牌，请先移除已有的。").arg(limit));
+            QMessageBox::information(this, tr("Limit reached"),
+                                     tr("At most %1 extra general cards can be added; remove some first.").arg(limit));
             return false;
         }
         right_names << name;
@@ -431,7 +425,7 @@ private:
     {
         if (limit <= 0)
             return;
-        hint_label->setText(tr("最多只能添加 %1 张，已选 %2 张").arg(limit).arg(right_names.size()));
+        hint_label->setText(tr("At most %1 can be added, %2 selected").arg(limit).arg(right_names.size()));
     }
 
     QLineEdit *filter_edit;
@@ -442,10 +436,10 @@ private:
     int limit = 0;
 };
 
-// ---------------------------------------------------------------- 选牌界面
+// ---------------------------------------------------------------- card picker
 
-// 三类牌分页、同名牌相邻；左侧牌池、右侧已选。
-// 手牌、装备、判定共用这一套，用 type_mask 决定显示哪几页。
+// Three card types in pages, same-name cards adjacent; pool on the left, picked on the right.
+// Hand, equip and judge all use this widget; type_mask decides which pages are shown.
 class AITestCardPickDialog : public QDialog
 {
 public:
@@ -457,24 +451,24 @@ public:
         resize(860, 560);
 
         filter_edit = new QLineEdit(this);
-        filter_edit->setPlaceholderText(tr("输入关键字筛选…"));
+        filter_edit->setPlaceholderText(tr("Filter by keyword..."));
 
-        blocked_hint = new QLabel(tr("已在其它座位或其它区域用掉的牌不会出现在列表里。"), this);
+        blocked_hint = new QLabel(tr("Cards already used by another seat or area do not appear in the list."), this);
         blocked_hint->setWordWrap(true);
 
         tabs = new QTabWidget(this);
 
         QList<QPair<Card::CardType, QString> > pages;
         if (type_mask & (1 << Card::TypeBasic))
-            pages << qMakePair(Card::TypeBasic, tr("基本牌"));
+            pages << qMakePair(Card::TypeBasic, tr("Basic card"));
         if (type_mask & (1 << Card::TypeTrick))
-            pages << qMakePair(Card::TypeTrick, tr("锦囊牌"));
+            pages << qMakePair(Card::TypeTrick, tr("Trick card"));
         if (type_mask & (1 << Card::TypeEquip))
-            pages << qMakePair(Card::TypeEquip, tr("装备牌"));
+            pages << qMakePair(Card::TypeEquip, tr("Equip card"));
 
         for (int p = 0; p < pages.size(); ++p) {
             QTableWidget *table = new QTableWidget(0, 3, this);
-            table->setHorizontalHeaderLabels(QStringList() << tr("牌名") << tr("花色") << tr("点数"));
+            table->setHorizontalHeaderLabels(QStringList() << tr("Card name") << tr("Suit") << tr("Rank"));
             table->verticalHeader()->setVisible(false);
             table->setEditTriggers(QAbstractItemView::NoEditTriggers);
             table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -510,9 +504,9 @@ public:
         chosen_view = new QListWidget(this);
         chosen_view->setSelectionMode(QAbstractItemView::ExtendedSelection);
 
-        QPushButton *add_button = new QPushButton(tr("添加 →"), this);
-        QPushButton *remove_button = new QPushButton(tr("← 移除"), this);
-        QPushButton *clear_button = new QPushButton(tr("清空"), this);
+        QPushButton *add_button = new QPushButton(tr("Add ->"), this);
+        QPushButton *remove_button = new QPushButton(tr("<- Remove"), this);
+        QPushButton *clear_button = new QPushButton(tr("Clear"), this);
 
         QVBoxLayout *middle = new QVBoxLayout;
         middle->addStretch();
@@ -585,7 +579,7 @@ private:
             return;
         foreach (const DeckEntry &one, chosen) {
             if (one.name == entry.name && one.suit == entry.suit && one.number == entry.number)
-                return; // 同一张牌不重复加入
+                return; // the same card is not added twice
         }
         chosen << entry;
         new QListWidgetItem(cardLabel(entry), chosen_view);
@@ -614,16 +608,16 @@ private:
     QSet<QString> blocked_keys;
 };
 
-// ---------------------------------------------------------------- 初始手牌
+// ---------------------------------------------------------------- initial hand
 
-// 张数 + 指定牌（具体到花色点数），不足的由随机牌补足
+// Count + specific cards (down to suit and rank); whatever is missing is filled with random cards
 class AITestHandDialog : public QDialog
 {
 public:
     AITestHandDialog(int count, const QJsonArray &spec, bool hegemony, const QSet<QString> &blocked, QWidget *parent)
         : QDialog(parent), pool(deckPool(hegemony)), blocked_keys(blocked)
     {
-        setWindowTitle(tr("初始手牌"));
+        setWindowTitle(tr("Initial hand"));
         resize(760, 460);
 
         count_spin = new QSpinBox(this);
@@ -632,10 +626,10 @@ public:
 
         hint_label = new QLabel(this);
 
-        // 「全部明置」只是个批量开关：勾一下把表里所有行的勾选框同步过去，
-        // 之后新加的行也按它初始化
-        all_shown = new QCheckBox(tr("全部明置"), this);
-        all_shown->setToolTip(tr("把表格里所有指定牌的「明置」一起勾上"));
+        // "All shown" is just a bulk switch: ticking it syncs the check box of every row,
+        // and rows added afterwards are initialised from it as well
+        all_shown = new QCheckBox(tr("Show all"), this);
+        all_shown->setToolTip(tr("Tick \"shown\" for every specified card in the table"));
         connect(all_shown, &QCheckBox::toggled, this, [this](bool on) {
             for (int i = 0; i < table->rowCount(); ++i) {
                 QCheckBox *check = checkInside(table->cellWidget(i, 3));
@@ -645,7 +639,7 @@ public:
         });
 
         table = new QTableWidget(0, 4, this);
-        table->setHorizontalHeaderLabels(QStringList() << tr("牌名") << tr("花色点数") << tr("张数") << tr("明置"));
+        table->setHorizontalHeaderLabels(QStringList() << tr("Card name") << tr("Suit and rank") << tr("Count") << tr("Shown"));
         table->verticalHeader()->setVisible(false);
         table->setSelectionBehavior(QAbstractItemView::SelectRows);
         table->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -662,8 +656,8 @@ public:
         foreach (const QJsonValue &value, spec)
             appendSpec(value.toObject());
 
-        QPushButton *add_button = new QPushButton(tr("添加牌..."), this);
-        QPushButton *del_button = new QPushButton(tr("删除选中"), this);
+        QPushButton *add_button = new QPushButton(tr("Add cards..."), this);
+        QPushButton *del_button = new QPushButton(tr("Remove selected"), this);
         connect(add_button, &QPushButton::clicked, this, [this]() { addCards(); });
         connect(del_button, &QPushButton::clicked, this, [this]() { removeSelected(); });
 
@@ -672,8 +666,8 @@ public:
         connect(buttons, &QDialogButtonBox::rejected, this, [this]() { reject(); });
 
         QHBoxLayout *top = new QHBoxLayout;
-        QLabel *count_label = new QLabel(tr("初始手牌数"), this);
-        count_label->setToolTip(tr("开局每人摸的牌数，也就是起手手牌总数（默认 4 张）"));
+        QLabel *count_label = new QLabel(tr("Initial hand size"), this);
+        count_label->setToolTip(tr("Cards each player draws at the start, i.e. the total opening hand (4 by default)"));
         count_spin->setToolTip(count_label->toolTip());
         top->addWidget(count_label);
         top->addWidget(count_spin);
@@ -687,7 +681,7 @@ public:
         tools->addWidget(del_button);
         tools->addStretch();
 
-        QLabel *state_hint = new QLabel(tr("新增的手牌默认暗置（只有该座位自己看得到）；勾选「明置」后这些牌对所有人可见，手牌数不变。"), this);
+        QLabel *state_hint = new QLabel(tr("Added hand cards are face down by default (only that seat sees them); ticking \"Shown\" makes them visible to everyone without changing the count."), this);
         state_hint->setWordWrap(true);
 
         QVBoxLayout *layout = new QVBoxLayout(this);
@@ -715,8 +709,8 @@ public:
                 specified += amount->value();
         }
         if (specified > count_spin->value()) {
-            QMessageBox::warning(this, tr("张数不对"),
-                                 tr("指定牌共 %1 张，超过手牌总数 %2 张。").arg(specified).arg(count_spin->value()));
+            QMessageBox::warning(this, tr("Wrong count"),
+                                 tr("%1 specified cards exceed the total hand size of %2.").arg(specified).arg(count_spin->value()));
             return;
         }
 
@@ -765,7 +759,7 @@ private:
 
     void appendEntry(DeckEntry entry, int amount)
     {
-        // 只写了牌名的老配置保持「任意花色」，上限按同名牌总张数算
+        // Old configs that only name a card keep "any suit"; the limit is the total copies of that name
         if (!entry.suit.isEmpty())
             enrich(entry);
 
@@ -773,12 +767,12 @@ private:
         table->insertRow(row);
         table->setItem(row, 0, new QTableWidgetItem(Sanguosha->translate(entry.name)));
         const QString where = entry.suit.isEmpty()
-                                  ? tr("任意")
+                                  ? tr("Any")
                                   : suitName(entry.suit) + pointName(entry.number);
         table->setItem(row, 1, new QTableWidgetItem(where));
 
         QSpinBox *amount_spin = new QSpinBox(table);
-        // 上限 = 这张牌在牌堆里的实际张数，避免配出根本拿不到的牌
+        // Limit = how many copies the draw pile actually holds, so no config that can never be dealt is accepted
         amount_spin->setRange(1, qMax(1, copiesInPool(pool, entry.name, entry.suit, entry.number)));
         amount_spin->setValue(qBound(1, amount, amount_spin->maximum()));
         table->setCellWidget(row, 2, amount_spin);
@@ -787,13 +781,13 @@ private:
         });
 
         table->setCellWidget(row, 3, centeredCheck(entry.shown || all_shown->isChecked(),
-                                                   tr("勾选后这张牌开局即明置：所有玩家可见，但仍计入手牌数")));
+                                                   tr("When ticked, this card is shown from the start: visible to all, still counted in hand")));
 
         entries << entry;
         updateHint();
     }
 
-    // 补全类型/装备位等信息（老配置只有牌名，花色点数可能为空）
+    // Fill in type, equip location and the like (old configs have only a name; suit and rank may be empty)
     void enrich(DeckEntry &entry) const
     {
         if (entry.suit.isEmpty()) {
@@ -817,14 +811,14 @@ private:
 
     void addCards()
     {
-        // 「任意花色」的老条目不在选牌界面里显示，也不会被它删掉
+        // Old "any suit" entries are not shown in the card picker and are not removed by it either
         QList<DeckEntry> current;
         foreach (const DeckEntry &entry, entries) {
             if (!entry.suit.isEmpty())
                 current << entry;
         }
 
-        AITestCardPickDialog dialog(tr("选择手牌"), pool,
+        AITestCardPickDialog dialog(tr("Select hand cards"), pool,
                                     (1 << Card::TypeBasic) | (1 << Card::TypeTrick) | (1 << Card::TypeEquip),
                                     current, blocked_keys, this);
         if (dialog.exec() != QDialog::Accepted)
@@ -832,7 +826,7 @@ private:
 
         const QList<DeckEntry> picked = dialog.selection();
 
-        // 选牌界面里移除的，这里同步删掉；新选上的追加
+        // Whatever the card picker drops is dropped here too; newly picked cards are appended
         QList<int> dropped;
         for (int i = 0; i < entries.size(); ++i) {
             if (entries.at(i).suit.isEmpty())
@@ -886,9 +880,9 @@ private:
         }
         const int random_part = count_spin->value() - specified;
         if (random_part < 0)
-            hint_label->setText(tr("指定牌 %1 张，已超过总数 %2 张").arg(specified).arg(count_spin->value()));
+            hint_label->setText(tr("%1 specified cards exceed the total of %2").arg(specified).arg(count_spin->value()));
         else
-            hint_label->setText(tr("指定牌 %1 张，其余 %2 张随机").arg(specified).arg(random_part));
+            hint_label->setText(tr("%1 specified cards, the other %2 random").arg(specified).arg(random_part));
     }
 
     QList<DeckEntry> pool;
@@ -901,9 +895,9 @@ private:
     QSet<QString> blocked_keys;
 };
 
-// ---------------------------------------------------------------- 装备 / 判定
+// ---------------------------------------------------------------- equip / judge
 
-// 装备区与判定区：选具体牌；判定区里非延时锦囊要指定视为哪一种，且同名只能有一张
+// Equip and judge areas pick concrete cards; a non-delayed trick in the judge area must say which delayed trick it counts as, and each name may appear only once
 class AITestCardListDialog : public QDialog
 {
 public:
@@ -922,8 +916,8 @@ public:
 
         table = new QTableWidget(0, 3, this);
         QStringList headers;
-        headers << tr("牌名") << tr("花色点数");
-        headers << (kind == Judge ? tr("视为延时锦囊") : tr("横置"));
+        headers << tr("Card name") << tr("Suit and rank");
+        headers << (kind == Judge ? tr("Treated as delayed trick") : tr("Broken"));
         table->setHorizontalHeaderLabels(headers);
         table->verticalHeader()->setVisible(false);
         table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -942,16 +936,16 @@ public:
         hint_label = new QLabel(this);
         hint_label->setWordWrap(true);
         hint_label->setText(kind == Equips
-                                ? tr("每类装备位只能放一件；勾选「横置」的装备以横置状态进场，其余正常。")
-                                : tr("判定区里同名的延时锦囊只能有一张；非延时牌要逐张指定被视为哪一种延时锦囊。"));
+                                ? tr("One card per equip slot; cards ticked \"Broken\" enter broken, the rest normal.")
+                                : tr("Only one delayed trick of a name may sit in the judge area; each non-delayed card must say which delayed trick it is treated as."));
 
-        QPushButton *add_button = new QPushButton(tr("添加牌..."), this);
-        QPushButton *del_button = new QPushButton(tr("删除选中"), this);
+        QPushButton *add_button = new QPushButton(tr("Add cards..."), this);
+        QPushButton *del_button = new QPushButton(tr("Remove selected"), this);
         connect(add_button, &QPushButton::clicked, this, [this]() { addCards(); });
         connect(del_button, &QPushButton::clicked, this, [this]() { removeSelected(); });
 
         if (kind == Judge) {
-            // 双击某一行可以改「视为哪种延时锦囊」
+            // Double-click a row to change "treated as which delayed trick"
             connect(table, &QTableWidget::itemDoubleClicked, this, [this](QTableWidgetItem *item) {
                 if (item == nullptr)
                     return;
@@ -962,7 +956,7 @@ public:
                 const QString trick = askTrick(entry);
                 if (trick.isEmpty())
                     return;
-                // 同名延时锦囊只能有一张（改自己这一行不算重复）
+                // Only one copy of a delayed trick name (editing this row itself does not count as a duplicate)
                 bool duplicated = false;
                 for (int i = 0; i < entries.size() && !duplicated; ++i) {
                     if (i == row)
@@ -971,8 +965,8 @@ public:
                     duplicated = (used.compare(trick, Qt::CaseInsensitive) == 0);
                 }
                 if (duplicated) {
-                    QMessageBox::information(this, tr("不能重复"),
-                                             tr("判定区里已经有「%1」了，同名延时锦囊只能有一张。")
+                    QMessageBox::information(this, tr("Duplicate"),
+                                             tr("The judge area already has \"%1\"; only one delayed trick of a name is allowed.")
                                                  .arg(Sanguosha->translate(trick)));
                     return;
                 }
@@ -1007,15 +1001,15 @@ public:
             QSet<QString> used_tricks;
             foreach (const DeckEntry &entry, entries) {
                 if (!entry.delayed && entry.as.isEmpty()) {
-                    QMessageBox::warning(this, tr("还不能应用"),
-                                         tr("「%1」不是延时锦囊，请删除后重新添加，并指定它被视为哪一种。")
+                    QMessageBox::warning(this, tr("Cannot apply yet"),
+                                         tr("\"%1\" is not a delayed trick; remove it, add it again and say which delayed trick it is treated as.")
                                              .arg(cardLabel(entry)));
                     return;
                 }
                 const QString trick = entry.as.isEmpty() ? entry.name : entry.as;
                 if (used_tricks.contains(trick)) {
-                    QMessageBox::warning(this, tr("不能重复"),
-                                         tr("判定区里已经有「%1」了。").arg(Sanguosha->translate(trick)));
+                    QMessageBox::warning(this, tr("Duplicate"),
+                                         tr("The judge area already has \"%1\".").arg(Sanguosha->translate(trick)));
                     return;
                 }
                 used_tricks << trick;
@@ -1060,7 +1054,7 @@ private:
         if (entry.name.isEmpty())
             return;
 
-        // 只写了牌名的老配置：从牌堆里补一张还没用过的同名牌
+        // Old configs that only name a card: take an unused copy of that name from the draw pile
         if (entry.suit.isEmpty()) {
             const QString as = entry.as;
             const bool broken = entry.broken;
@@ -1099,7 +1093,7 @@ private:
         table->insertRow(row);
         table->setItem(row, 0, new QTableWidgetItem(Sanguosha->translate(entry.name)));
         const QString where = entry.suit.isEmpty()
-                                  ? tr("任意")
+                                  ? tr("Any")
                                   : suitName(entry.suit) + pointName(entry.number);
         table->setItem(row, 1, new QTableWidgetItem(where));
         if (kind == Judge) {
@@ -1107,12 +1101,12 @@ private:
                                                                             : Sanguosha->translate(entry.as)));
         } else {
             table->setCellWidget(row, 2, centeredCheck(entry.broken,
-                                                       tr("勾选后这件装备以横置状态进场")));
+                                                       tr("When ticked, this equip enters broken")));
         }
         entries << entry;
     }
 
-    // 整表重建：行号、entries、界面三者始终对得上
+    // Full rebuild: row index, entry and widget always stay in sync
     void rebuild(const QList<DeckEntry> &list)
     {
         table->setRowCount(0);
@@ -1154,8 +1148,8 @@ private:
         return false;
     }
 
-    // 询问「视为哪一种延时锦囊」。提示里带上这张牌的花色点数，
-    // 加两张同名牌时才分得清问的是哪一张。
+    // Ask "treated as which delayed trick". The prompt carries the card's suit and rank,
+    // so two copies of the same name can still be told apart.
     QString askTrick(const DeckEntry &entry)
     {
         QStringList translated;
@@ -1170,12 +1164,12 @@ private:
             return QString();
 
         QInputDialog dialog(this);
-        dialog.setWindowTitle(tr("转化"));
-        dialog.setLabelText(tr("「%1」被视为哪一种延时锦囊：").arg(cardLabel(entry)));
+        dialog.setWindowTitle(tr("Convert"));
+        dialog.setLabelText(tr("\"%1\" is treated as which delayed trick:").arg(cardLabel(entry)));
         dialog.setComboBoxItems(translated);
         dialog.setComboBoxEditable(false);
-        dialog.setOkButtonText(tr("确定"));
-        dialog.setCancelButtonText(tr("取消"));
+        dialog.setOkButtonText(tr("OK"));
+        dialog.setCancelButtonText(tr("Cancel"));
         if (!entry.as.isEmpty())
             dialog.setTextValue(Sanguosha->translate(entry.as));
 
@@ -1191,16 +1185,16 @@ private:
         const int mask = (kind == Equips)
                              ? (1 << Card::TypeEquip)
                              : ((1 << Card::TypeBasic) | (1 << Card::TypeTrick) | (1 << Card::TypeEquip));
-        AITestCardPickDialog dialog(kind == Equips ? tr("选择装备牌") : tr("选择判定区牌"), pool, mask,
+        AITestCardPickDialog dialog(kind == Equips ? tr("Select equip cards") : tr("Select judge-area cards"), pool, mask,
                                     entries, blocked_keys, this);
         if (dialog.exec() != QDialog::Accepted)
             return;
 
         const QList<DeckEntry> picked = dialog.selection();
 
-        // 已经在列表里的牌原样保留（连同「视为」），只有这次新加的牌才询问、才查重。
-        // 旧实现按 entry.delayed 判断，导致每张已存在的非延时牌都被重新问一遍，
-        // 加一张牌能连弹好几个「转化」框。
+        // Cards already in the list are kept as they are (including "treated as"); only newly added ones are asked about and deduplicated.
+        // The old code keyed off entry.delayed, so every existing non-delayed card was asked again,
+        // and adding a single card could pop several "conversion" dialogs in a row.
         QVector<bool> matched(entries.size(), false);
         QList<DeckEntry> result;
         QList<DeckEntry> fresh;
@@ -1226,8 +1220,8 @@ private:
                 if (entry.type != Card::TypeEquip)
                     continue;
                 if (slotTakenIn(result, entry.slot)) {
-                    QMessageBox::information(this, tr("装备位已占用"),
-                                             tr("「%1」所在的装备位已经有牌了，请先删除。")
+                    QMessageBox::information(this, tr("Equip slot occupied"),
+                                             tr("The equip slot of \"%1\" already holds a card; remove it first.")
                                                  .arg(Sanguosha->translate(entry.name)));
                     continue;
                 }
@@ -1240,8 +1234,8 @@ private:
                         continue;
                 }
                 if (trickUsedIn(result, trick)) {
-                    QMessageBox::information(this, tr("不能重复"),
-                                             tr("判定区里已经有「%1」了，同名延时锦囊只能有一张。")
+                    QMessageBox::information(this, tr("Duplicate"),
+                                             tr("The judge area already has \"%1\"; only one delayed trick of a name is allowed.")
                                                  .arg(Sanguosha->translate(trick)));
                     continue;
                 }
@@ -1277,7 +1271,7 @@ private:
     QSet<QString> blocked_keys;
 };
 
-// ---------------------------------------------------------------- 标记编辑
+// ---------------------------------------------------------------- mark editing
 
 class AITestMarkDialog : public QDialog
 {
@@ -1286,16 +1280,16 @@ public:
                      const QSet<QString> &blocked, bool hegemony, QWidget *parent)
         : QDialog(parent), pool(deckPool(hegemony)), blocked_keys(blocked)
     {
-        setWindowTitle(tr("标记与标记牌"));
+        setWindowTitle(tr("Marks and mark cards"));
         resize(580, 540);
 
-        // ---- 标记（数值）：名字只能从现有技能真正用过的清单里挑
-        QGroupBox *mark_box = new QGroupBox(tr("标记（数值）"), this);
+        // ---- marks (numeric): the name may only be picked from what existing skills really use
+        QGroupBox *mark_box = new QGroupBox(tr("Marks (numeric)"), this);
         mark_table = new QTableWidget(0, 2, mark_box);
-        setupTable(mark_table, QStringList() << tr("标记") << tr("数值"), 88);
+        setupTable(mark_table, QStringList() << tr("Marks") << tr("Value"), 88);
 
-        QPushButton *add_mark_button = new QPushButton(tr("添加标记..."), mark_box);
-        QPushButton *del_mark_button = new QPushButton(tr("删除选中"), mark_box);
+        QPushButton *add_mark_button = new QPushButton(tr("Add marks..."), mark_box);
+        QPushButton *del_mark_button = new QPushButton(tr("Remove selected"), mark_box);
         QHBoxLayout *mark_tools = new QHBoxLayout;
         mark_tools->addWidget(add_mark_button);
         mark_tools->addWidget(del_mark_button);
@@ -1305,10 +1299,10 @@ public:
         mark_layout->addWidget(mark_table, 1);
         mark_layout->addLayout(mark_tools);
 
-        // ---- 标记牌：武将牌上的牌，可以随机取，也可以指定具体是哪一张
-        QGroupBox *pile_box = new QGroupBox(tr("标记牌（武将牌上的牌）"), this);
+        // ---- mark cards: cards on the general card, either random or a specific one
+        QGroupBox *pile_box = new QGroupBox(tr("Mark cards (cards on the general card)"), this);
         pile_table = new QTableWidget(0, 3, pile_box);
-        pile_table->setHorizontalHeaderLabels(QStringList() << tr("牌堆名") << tr("牌") << tr("张数"));
+        pile_table->setHorizontalHeaderLabels(QStringList() << tr("Pile name") << tr("Cards") << tr("Count"));
         pile_table->verticalHeader()->setVisible(false);
         pile_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
         pile_table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -1320,12 +1314,12 @@ public:
         pile_header->setSectionResizeMode(2, QHeaderView::Fixed);
         pile_table->setColumnWidth(2, 76);
 
-        QLabel *pile_hint = new QLabel(tr("不指定牌时从牌堆随机取；双击一行可以指定具体是哪几张牌。"), pile_box);
+        QLabel *pile_hint = new QLabel(tr("Without specified cards the pile is taken at random; double-click a row to name the exact cards."), pile_box);
         pile_hint->setWordWrap(true);
 
-        QPushButton *add_pile_button = new QPushButton(tr("添加牌堆..."), pile_box);
-        QPushButton *pick_card_button = new QPushButton(tr("指定牌..."), pile_box);
-        QPushButton *del_pile_button = new QPushButton(tr("删除选中"), pile_box);
+        QPushButton *add_pile_button = new QPushButton(tr("Add pile..."), pile_box);
+        QPushButton *pick_card_button = new QPushButton(tr("Pick cards..."), pile_box);
+        QPushButton *del_pile_button = new QPushButton(tr("Remove selected"), pile_box);
         QHBoxLayout *pile_tools = new QHBoxLayout;
         pile_tools->addWidget(add_pile_button);
         pile_tools->addWidget(pick_card_button);
@@ -1481,7 +1475,7 @@ private:
 
         const QJsonArray cards = pileCards(row);
         if (cards.isEmpty()) {
-            cell->setText(tr("随机"));
+            cell->setText(tr("Random"));
             if (spin != nullptr)
                 spin->setEnabled(true);
             return;
@@ -1496,7 +1490,7 @@ private:
             entry.number = o.value(QStringLiteral("number")).toInt();
             labels << cardLabel(entry);
         }
-        cell->setText(labels.join(tr("、")));
+        cell->setText(labels.join(tr(", ")));
         if (spin != nullptr) {
             spin->setValue(cards.size());
             spin->setEnabled(false);
@@ -1510,11 +1504,11 @@ private:
         foreach (const QString &used, marks().keys())
             available.removeAll(used);
         if (available.isEmpty()) {
-            QMessageBox::information(this, tr("没有可加的标记"), tr("现有技能用过的标记都已在列表里了。"));
+            QMessageBox::information(this, tr("No mark to add"), tr("Every mark used by existing skills is already listed."));
             return;
         }
 
-        AITestPickDialog dialog(tr("选择标记"), available, QStringList(), this);
+        AITestPickDialog dialog(tr("Select marks"), available, QStringList(), this);
         if (dialog.exec() != QDialog::Accepted)
             return;
         foreach (const QString &name, dialog.selection())
@@ -1528,11 +1522,11 @@ private:
         for (int i = 0; i < pile_table->rowCount(); ++i)
             available.removeAll(pileName(i));
         if (available.isEmpty()) {
-            QMessageBox::information(this, tr("没有可加的标记牌"), tr("现有技能用过的标记牌都已在列表里了。"));
+            QMessageBox::information(this, tr("No mark card to add"), tr("Every mark card used by existing skills is already listed."));
             return;
         }
 
-        AITestPickDialog dialog(tr("选择牌堆"), available, QStringList(), this);
+        AITestPickDialog dialog(tr("Select piles"), available, QStringList(), this);
         if (dialog.exec() != QDialog::Accepted)
             return;
         foreach (const QString &name, dialog.selection()) {
@@ -1542,12 +1536,12 @@ private:
         }
     }
 
-    // 指定某一行牌堆里的具体牌；选空则退回「随机」
+    // Pick one concrete card from the named draw pile; empty falls back to "random"
     void pickCards()
     {
         const int row = pile_table->currentRow();
         if (row < 0) {
-            QMessageBox::information(this, tr("先选一行"), tr("请先在列表里选中一个牌堆。"));
+            QMessageBox::information(this, tr("Select a row first"), tr("Select a pile in the list first."));
             return;
         }
 
@@ -1562,7 +1556,7 @@ private:
                 current << entry;
         }
 
-        // 同一个座位的其它牌堆已经点名的牌也要藏起来
+        // Cards already named by other draw piles of the same seat must be hidden too
         QSet<QString> blocked = blocked_keys;
         for (int i = 0; i < pile_table->rowCount(); ++i) {
             if (i == row)
@@ -1575,7 +1569,7 @@ private:
             }
         }
 
-        AITestCardPickDialog dialog(tr("选择标记牌"), pool,
+        AITestCardPickDialog dialog(tr("Select mark cards"), pool,
                                     (1 << Card::TypeBasic) | (1 << Card::TypeTrick) | (1 << Card::TypeEquip),
                                     current, blocked, this);
         if (dialog.exec() != QDialog::Accepted)
@@ -1610,7 +1604,7 @@ private:
     QTableWidget *pile_table;
 };
 
-// ---------------------------------------------------------------- 主对话框
+// ---------------------------------------------------------------- main dialog
 
 QString AITestDialog::sceneDir()
 {
@@ -1655,35 +1649,35 @@ static QSpinBox *makeStatSpin(int value, const QString &special, QWidget *parent
 
 void AITestDialog::buildUi()
 {
-    setWindowTitle(tr("自定义剧场 —— 局面配置"));
-    // 高度按「10 人座位」一次算足，改人数时窗口不再忽大忽小
+    setWindowTitle(tr("Custom Scenario - Scene Setup"));
+    // Height is computed once for "10 seats", so the window no longer jumps when the count changes
     resize(1160, 640);
     setMinimumWidth(1160);
 
-    // 预设行
+    // preset row
     preset_combo = new QComboBox(this);
     preset_combo->setMinimumWidth(300);
 
-    QPushButton *refresh_button = new QPushButton(tr("刷新"), this);
-    QPushButton *save_button = new QPushButton(tr("另存为..."), this);
-    QPushButton *import_button = new QPushButton(tr("导入..."), this);
+    QPushButton *refresh_button = new QPushButton(tr("Refresh"), this);
+    QPushButton *save_button = new QPushButton(tr("Save as..."), this);
+    QPushButton *import_button = new QPushButton(tr("Import..."), this);
 
     preset_info = new QLabel(this);
 
     QHBoxLayout *preset_row = new QHBoxLayout;
-    preset_row->addWidget(new QLabel(tr("预设方案"), this));
+    preset_row->addWidget(new QLabel(tr("Presets"), this));
     preset_row->addWidget(preset_combo);
     preset_row->addWidget(refresh_button);
     preset_row->addWidget(save_button);
     preset_row->addWidget(import_button);
     preset_row->addWidget(preset_info, 1);
 
-    // 座位表
+    // seat table
     table = new QTableWidget(this);
     table->setColumnCount(10);
-    table->setHorizontalHeaderLabels(QStringList() << tr("座位") << tr("控制") << tr("武将")
-                                                   << tr("体力 / 上限 / 下限") << tr("摸牌 / 恢复轮")
-                                                   << tr("手牌") << tr("装备") << tr("判定") << tr("标记") << tr("X"));
+    table->setHorizontalHeaderLabels(QStringList() << tr("Seat") << tr("Control") << tr("General")
+                                                   << tr("HP / max / min") << tr("Draw / recover turn")
+                                                   << tr("Hand") << tr("Equip") << tr("Judge") << tr("Marks") << tr("X"));
     table->verticalHeader()->setVisible(false);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -1707,43 +1701,43 @@ void AITestDialog::buildUi()
         table->setColumnWidth(i, 72);
     }
 
-    // 模式与人数
+    // mode and player count
     mode_combo = new QComboBox(this);
-    mode_combo->addItem(tr("身份局"), QStringLiteral("normal"));
-    mode_combo->addItem(tr("斗地主"), QStringLiteral("1v2"));
-    mode_combo->addItem(tr("欢乐成双"), QStringLiteral("2v2"));
-    mode_combo->addItem(tr("国战"), QStringLiteral("hegemony"));
+    mode_combo->addItem(tr("Role mode"), QStringLiteral("normal"));
+    mode_combo->addItem(tr("Landlord"), QStringLiteral("1v2"));
+    mode_combo->addItem(tr("Happy Pair"), QStringLiteral("2v2"));
+    mode_combo->addItem(tr("Hegemony"), QStringLiteral("hegemony"));
 
     count_combo = new QComboBox(this);
     for (int i = 2; i <= 10; ++i)
-        count_combo->addItem(tr("%1 人").arg(i), i);
-    count_combo->setCurrentIndex(3); // 5 人
+        count_combo->addItem(tr("%1 players").arg(i), i);
+    count_combo->setCurrentIndex(3); // 5 players
 
-    QPushButton *add_button = new QPushButton(tr("增加座位"), this);
-    QPushButton *del_button = new QPushButton(tr("删除座位"), this);
-    del_button->setToolTip(tr("删除选中的座位；没有选中时删除最后一座"));
-    QPushButton *up_button = new QPushButton(tr("上移"), this);
-    QPushButton *down_button = new QPushButton(tr("下移"), this);
-    up_button->setToolTip(tr("把选中的座位和上面一位交换"));
-    down_button->setToolTip(tr("把选中的座位和下面一位交换"));
+    QPushButton *add_button = new QPushButton(tr("Add seat"), this);
+    QPushButton *del_button = new QPushButton(tr("Remove seat"), this);
+    del_button->setToolTip(tr("Remove the selected seat; without a selection, remove the last one"));
+    QPushButton *up_button = new QPushButton(tr("Move up"), this);
+    QPushButton *down_button = new QPushButton(tr("Move down"), this);
+    up_button->setToolTip(tr("Swap the selected seat with the one above"));
+    down_button->setToolTip(tr("Swap the selected seat with the one below"));
 
     seed_spin = new QSpinBox(this);
     seed_spin->setRange(1, 999999999);
     seed_spin->setValue(12345);
-    seed_spin->setToolTip(tr("锁定后，随机座位与随机武将都按这个种子复现"));
+    seed_spin->setToolTip(tr("When locked, random seats and generals are reproduced from this seed"));
     seed_spin->setEnabled(false);
 
-    seed_lock = new QCheckBox(tr("锁定种子"), this);
+    seed_lock = new QCheckBox(tr("Lock seed"), this);
     seed_lock->setChecked(false);
 
-    lock_check = new QCheckBox(tr("锁定座位"), this);
-    lock_check->setToolTip(tr("勾选后按「控制」列固定人机位置；不勾选则随机分配座位"));
+    lock_check = new QCheckBox(tr("Lock seats"), this);
+    lock_check->setToolTip(tr("When ticked, the Control column fixes who sits where; otherwise seats are dealt at random"));
 
     QHBoxLayout *tools = new QHBoxLayout;
-    tools->addWidget(new QLabel(tr("模式"), this));
+    tools->addWidget(new QLabel(tr("Mode"), this));
     tools->addWidget(mode_combo);
     tools->addSpacing(12);
-    tools->addWidget(new QLabel(tr("人数"), this));
+    tools->addWidget(new QLabel(tr("Player count"), this));
     tools->addWidget(count_combo);
     tools->addWidget(add_button);
     tools->addWidget(del_button);
@@ -1756,10 +1750,10 @@ void AITestDialog::buildUi()
     tools->addWidget(lock_check);
     tools->addStretch();
 
-    // 身份局选项
-    role_box = new QGroupBox(tr("身份局选项"), this);
+    // role-mode options
+    role_box = new QGroupBox(tr("Role mode options"), this);
     renegade_combo = new QComboBox(role_box);
-    renegade_combo->setToolTip(tr("内奸数量随人数变化：6 人可选双内奸，8 / 10 人还可选无内奸"));
+    renegade_combo->setToolTip(tr("The renegade count depends on the player count: 6 may have two, 8 / 10 may also have none"));
     renegade_loyalist = new QSpinBox(role_box);
     renegade_loyalist->setRange(0, 3);
     renegade_rebel = new QSpinBox(role_box);
@@ -1767,52 +1761,52 @@ void AITestDialog::buildUi()
     QHBoxLayout *role_layout = new QHBoxLayout(role_box);
     role_layout->setContentsMargins(8, 4, 8, 4);
     role_layout->setSpacing(6);
-    QLabel *role_label = new QLabel(tr("内奸胜利需要存活：忠臣 ≤"), role_box);
-    role_label->setToolTip(tr("内奸获胜时，场上存活的忠臣数不大于这个值"));
-    role_layout->addWidget(new QLabel(tr("内奸数量"), role_box));
+    QLabel *role_label = new QLabel(tr("Renegade win needs at most this many loyalists alive:"), role_box);
+    role_label->setToolTip(tr("When the renegade wins, the loyalists still alive must not exceed this"));
+    role_layout->addWidget(new QLabel(tr("Renegade count"), role_box));
     role_layout->addWidget(renegade_combo);
     role_layout->addSpacing(14);
     role_layout->addWidget(role_label);
     role_layout->addWidget(renegade_loyalist);
     role_layout->addSpacing(12);
-    QLabel *rebel_label = new QLabel(tr("反贼 ≤"), role_box);
-    rebel_label->setToolTip(tr("内奸获胜时，场上存活的反贼数不大于这个值"));
+    QLabel *rebel_label = new QLabel(tr("Rebels <="), role_box);
+    rebel_label->setToolTip(tr("When the renegade wins, the rebels still alive must not exceed this"));
     role_layout->addWidget(rebel_label);
     role_layout->addWidget(renegade_rebel);
     role_layout->addStretch();
 
-    // 国战选项
-    hegemony_box = new QGroupBox(tr("国战模式选项"), this);
+    // hegemony options
+    hegemony_box = new QGroupBox(tr("Hegemony options"), this);
     hegemony_first = new QComboBox(hegemony_box);
-    hegemony_first->addItem(tr("不使用奖励"), QStringLiteral("None"));
-    hegemony_first->addItem(tr("立刻结算奖励"), QStringLiteral("Instant"));
-    hegemony_first->addItem(tr("延迟结算奖励"), QStringLiteral("Postponed"));
+    hegemony_first->addItem(tr("No rewards"), QStringLiteral("None"));
+    hegemony_first->addItem(tr("Rewards immediately"), QStringLiteral("Instant"));
+    hegemony_first->addItem(tr("Rewards delayed"), QStringLiteral("Postponed"));
     hegemony_companion = new QComboBox(hegemony_box);
-    hegemony_companion->addItem(tr("立刻结算奖励"), QStringLiteral("Instant"));
-    hegemony_companion->addItem(tr("延迟结算奖励"), QStringLiteral("Postponed"));
+    hegemony_companion->addItem(tr("Rewards immediately"), QStringLiteral("Instant"));
+    hegemony_companion->addItem(tr("Rewards delayed"), QStringLiteral("Postponed"));
     hegemony_half = new QComboBox(hegemony_box);
-    hegemony_half->addItem(tr("立刻结算奖励"), QStringLiteral("Instant"));
-    hegemony_half->addItem(tr("延迟结算奖励"), QStringLiteral("Postponed"));
+    hegemony_half->addItem(tr("Rewards immediately"), QStringLiteral("Instant"));
+    hegemony_half->addItem(tr("Rewards delayed"), QStringLiteral("Postponed"));
     hegemony_careerist = new QComboBox(hegemony_box);
-    hegemony_careerist->addItem(tr("通常"), QStringLiteral("AsUsual"));
-    hegemony_careerist->addItem(tr("始终摸3张"), QStringLiteral("AlwaysDraw3"));
+    hegemony_careerist->addItem(tr("Normal"), QStringLiteral("AsUsual"));
+    hegemony_careerist->addItem(tr("Always draw 3"), QStringLiteral("AlwaysDraw3"));
     QGridLayout *hegemony_layout = new QGridLayout(hegemony_box);
     hegemony_layout->setContentsMargins(8, 4, 8, 4);
     hegemony_layout->setHorizontalSpacing(6);
     hegemony_layout->setVerticalSpacing(4);
-    hegemony_layout->addWidget(new QLabel(tr("首亮奖励"), hegemony_box), 0, 0);
+    hegemony_layout->addWidget(new QLabel(tr("First-reveal reward"), hegemony_box), 0, 0);
     hegemony_layout->addWidget(hegemony_first, 0, 1);
-    hegemony_layout->addWidget(new QLabel(tr("珠联璧合"), hegemony_box), 0, 2);
+    hegemony_layout->addWidget(new QLabel(tr("Perfect pair"), hegemony_box), 0, 2);
     hegemony_layout->addWidget(hegemony_companion, 0, 3);
-    hegemony_layout->addWidget(new QLabel(tr("半血奖励"), hegemony_box), 1, 0);
+    hegemony_layout->addWidget(new QLabel(tr("Half-HP reward"), hegemony_box), 1, 0);
     hegemony_layout->addWidget(hegemony_half, 1, 1);
-    hegemony_layout->addWidget(new QLabel(tr("野心家击杀"), hegemony_box), 1, 2);
+    hegemony_layout->addWidget(new QLabel(tr("Usurper kill"), hegemony_box), 1, 2);
     hegemony_layout->addWidget(hegemony_careerist, 1, 3);
     hegemony_layout->setColumnStretch(1, 1);
     hegemony_layout->setColumnStretch(3, 1);
 
     QWidget *options_host = new QWidget(this);
-    // 两个选项框共用同一块固定高度：切模式时窗口高度不变
+    // Both option boxes share one fixed height: switching the mode does not change the window height
     options_host->setFixedHeight(qMax(72, qMax(role_box->sizeHint().height(),
                                                hegemony_box->sizeHint().height()) + 4));
     QHBoxLayout *options_row = new QHBoxLayout(options_host);
@@ -1828,8 +1822,8 @@ void AITestDialog::buildUi()
     summary_label->setAlignment(Qt::AlignLeft | Qt::AlignTop);
 
     QDialogButtonBox *buttons = new QDialogButtonBox(this);
-    QPushButton *apply_button = buttons->addButton(tr("应用"), QDialogButtonBox::AcceptRole);
-    buttons->addButton(tr("取消"), QDialogButtonBox::RejectRole);
+    QPushButton *apply_button = buttons->addButton(tr("Apply"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(tr("Cancel"), QDialogButtonBox::RejectRole);
     apply_button->setDefault(true);
     main_layout = new QVBoxLayout(this);
     main_layout->setContentsMargins(10, 8, 10, 8);
@@ -1864,7 +1858,7 @@ void AITestDialog::buildUi()
 void AITestDialog::showEvent(QShowEvent *event)
 {
     QDialog::showEvent(event);
-    // 每次打开都从「全随机」的新方案开始
+    // Every open starts from a fresh "all random" scene
     if (preset_combo->count() > 0 && preset_combo->currentIndex() != 0) {
         QSignalBlocker blocker(preset_combo);
         preset_combo->setCurrentIndex(0);
@@ -1896,7 +1890,7 @@ void AITestDialog::newScene(int count, const QString &modeType)
         lock_check->setChecked(false);
     }
 
-    // 选项默认取服务器当前设置，避免新方案把全局选项悄悄改回 0
+    // Options default to the server's current settings, so a new scene does not quietly reset global options to 0
     renegade_loyalist->setValue(Config.RoleRenegadeWinLoyalistNum);
     renegade_rebel->setValue(Config.RoleRenegadeWinRebelNum);
     hegemony_first->setCurrentIndex(qMax(0, hegemony_first->findData(Config.HegemonyFirstShowReward)));
@@ -1907,7 +1901,7 @@ void AITestDialog::newScene(int count, const QString &modeType)
     clearSeats();
     for (int i = 0; i < count; ++i)
         appendSeatRow(QJsonObject());
-    // 默认 1 号位是玩家、其余机器人：新方案直接开局就能打
+    // Seat 1 is the human and the rest are bots by default, so a new scene can be played right away
     if (!rows.isEmpty())
         rows[0].controller->setCurrentIndex(1);
 
@@ -1915,7 +1909,7 @@ void AITestDialog::newScene(int count, const QString &modeType)
 
     loading = false;
 
-    preset_info->setText(tr("新方案（全随机）"));
+    preset_info->setText(tr("Create new scene (all random)"));
     refreshModeUi();
 }
 
@@ -1945,17 +1939,17 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     seat_item->setTextAlignment(Qt::AlignCenter);
     table->setItem(r, 0, seat_item);
 
-    // 控制者
+    // controller
     row.controller = new QComboBox(table);
-    row.controller->addItem(tr("机器人"), QStringLiteral("ai"));
-    row.controller->addItem(tr("玩家"), QStringLiteral("human"));
+    row.controller->addItem(tr("Bot"), QStringLiteral("ai"));
+    row.controller->addItem(tr("Player"), QStringLiteral("human"));
     row.controller->setCurrentIndex(seat.value(QStringLiteral("controller")).toString() == QLatin1String("human") ? 1 : 0);
     table->setCellWidget(r, 1, row.controller);
 
-    // 武将：随机 / 自选
+    // general: random / chosen
     row.general = new QComboBox(table);
-    row.general->addItem(tr("随机"), QString());
-    row.general->addItem(tr("自选..."), QStringLiteral("__pick__"));
+    row.general->addItem(tr("Random"), QString());
+    row.general->addItem(tr("Chosen..."), QStringLiteral("__pick__"));
     const QString general = seat.value(QStringLiteral("general")).toString();
     if (!general.isEmpty()) {
         row.general->addItem(Sanguosha->translate(general), general);
@@ -1963,12 +1957,12 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     }
     table->setCellWidget(r, 2, row.general);
 
-    // 体力三项
+    // the three HP fields
     QWidget *hp_box = new QWidget(table);
     QHBoxLayout *hp_layout = new QHBoxLayout(hp_box);
     hp_layout->setContentsMargins(2, 0, 2, 0);
     hp_layout->setSpacing(4);
-    const QString stat_default = tr("默认");
+    const QString stat_default = tr("Default");
     row.hp = makeStatSpin(seat.value(QStringLiteral("hp")).toInt(-1), stat_default, hp_box);
     row.maxHp = makeStatSpin(seat.value(QStringLiteral("maxHp")).toInt(-1), stat_default, hp_box);
     row.minHp = makeStatSpin(seat.value(QStringLiteral("minHp")).toInt(-1), stat_default, hp_box);
@@ -1977,35 +1971,35 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     hp_layout->addWidget(row.minHp);
     table->setCellWidget(r, 3, hp_box);
 
-    // 摸牌
+    // draw count
     QWidget *draw_box = new QWidget(table);
     QHBoxLayout *draw_layout = new QHBoxLayout(draw_box);
     draw_layout->setContentsMargins(2, 0, 2, 0);
     draw_layout->setSpacing(6);
     const QJsonObject draw = seat.value(QStringLiteral("draw")).toObject();
-    row.draw = new QCheckBox(tr("摸牌"), draw_box);
+    row.draw = new QCheckBox(tr("Draw"), draw_box);
     row.draw->setChecked(draw.value(QStringLiteral("enabled")).toBool(true));
     row.resume = new QSpinBox(draw_box);
     row.resume->setRange(-1, 99);
-    row.resume->setSpecialValueText(tr("不恢复"));
+    row.resume->setSpecialValueText(tr("No recover"));
     row.resume->setValue(draw.value(QStringLiteral("resumeRound")).toInt(-1));
     row.resume->setFixedWidth(88);
     draw_layout->addWidget(row.draw);
     draw_layout->addWidget(row.resume);
     table->setCellWidget(r, 4, draw_box);
 
-    // 卡牌与标记按钮
+    // cards and marks buttons
     row.hand = new QPushButton(table);
-    row.hand->setToolTip(tr("初始手牌：开局摸牌数（起手手牌总数）+ 指定牌，余量随机；未设置时沿用默认 4 张"));
+    row.hand->setToolTip(tr("Initial hand: opening draw (total hand) + specified cards, the rest random; 4 by default"));
     row.equips = new QPushButton(table);
     row.judge = new QPushButton(table);
     row.marks = new QPushButton(table);
     row.extra = new QPushButton(table);
-    row.extra->setToolTip(tr("X（额外武将牌）：仅神封兽鵺可用，最多 3 张"));
+    row.extra->setToolTip(tr("X (extra general cards): only Shenfengshou Nue, at most 3"));
     foreach (QPushButton *button, QList<QPushButton *>() << row.hand << row.equips << row.judge << row.marks << row.extra)
         button->setFlat(true);
 
-    // 手牌：新格式为对象，旧格式为牌名数组
+    // hand: the new format is an object, the old one is an array of names
     const QJsonValue hand_value = seat.value(QStringLiteral("hand"));
     if (hand_value.isObject()) {
         const QJsonObject hand = hand_value.toObject();
@@ -2072,7 +2066,7 @@ QStringList AITestDialog::stringListOf(const QJsonValue &value)
     return result;
 }
 
-// 武将下拉里右键：删掉「记忆过」的武将条目；前两项（随机 / 自选...）不可删
+// Right-click the general combo box: delete remembered generals; the first two entries (random / chosen...) cannot be deleted
 bool AITestDialog::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::ContextMenu) {
@@ -2091,10 +2085,10 @@ bool AITestDialog::eventFilter(QObject *watched, QEvent *event)
                 return false;
 
             const QString shown = index.data(Qt::DisplayRole).toString();
-            QMessageBox question(QMessageBox::Question, tr("删除武将"),
-                                 tr("从候选列表里删除「%1」？").arg(shown), QMessageBox::NoButton, this);
-            QPushButton *delete_button = question.addButton(tr("删除"), QMessageBox::DestructiveRole);
-            question.addButton(tr("取消"), QMessageBox::RejectRole);
+            QMessageBox question(QMessageBox::Question, tr("Delete general"),
+                                 tr("Delete \"%1\" from the candidate list?").arg(shown), QMessageBox::NoButton, this);
+            QPushButton *delete_button = question.addButton(tr("Delete"), QMessageBox::DestructiveRole);
+            question.addButton(tr("Cancel"), QMessageBox::RejectRole);
             question.exec();
             if (question.clickedButton() != delete_button) {
                 return true;
@@ -2123,12 +2117,12 @@ void AITestDialog::refreshSeatButton(int index)
 
     const SeatRow &row = rows.at(index);
     const int hand_count = (row.handCount < 0) ? 4 : row.handCount;
-    row.hand->setText(tr("%1 张").arg(hand_count));
-    row.equips->setText(row.equipSpec.isEmpty() ? tr("无") : tr("%1 件").arg(row.equipSpec.size()));
-    row.judge->setText(row.judgeSpec.isEmpty() ? tr("无") : tr("%1 张").arg(row.judgeSpec.size()));
+    row.hand->setText(tr("%1 cards").arg(hand_count));
+    row.equips->setText(row.equipSpec.isEmpty() ? tr("None") : tr("%1 items").arg(row.equipSpec.size()));
+    row.judge->setText(row.judgeSpec.isEmpty() ? tr("None") : tr("%1 cards").arg(row.judgeSpec.size()));
     const int mark_total = row.markValues.size() + row.pileValues.size();
-    row.marks->setText(mark_total == 0 ? tr("无") : tr("%1 项").arg(mark_total));
-    row.marks->setToolTip(tr("标记 %1 项，标记牌 %2 种").arg(row.markValues.size()).arg(row.pileValues.size()));
+    row.marks->setText(mark_total == 0 ? tr("None") : tr("%1 entries").arg(mark_total));
+    row.marks->setToolTip(tr("%1 marks, %2 mark card types").arg(row.markValues.size()).arg(row.pileValues.size()));
 }
 
 void AITestDialog::updateXColumn()
@@ -2138,8 +2132,8 @@ void AITestDialog::updateXColumn()
         SeatRow &row = rows[i];
         const bool need = generalNeedsX(row.general->currentData().toString());
         row.extra->setEnabled(need);
-        // 不需要 X 的座位：留空且不可点，避免出现占位符文字
-        row.extra->setText(need ? (row.extraGenerals.isEmpty() ? tr("无") : tr("%1 张").arg(row.extraGenerals.size()))
+        // Seats that do not need X: leave it empty and unclickable, so no placeholder text appears
+        row.extra->setText(need ? (row.extraGenerals.isEmpty() ? tr("None") : tr("%1 cards").arg(row.extraGenerals.size()))
                                 : QString());
         if (need)
             any = true;
@@ -2169,7 +2163,7 @@ QString AITestDialog::modeKey() const
     if (type == QLatin1String("hegemony"))
         return QStringLiteral("hegemony_%1").arg(count, 2, 10, QLatin1Char('0'));
 
-    // 身份局的内奸数量落到引擎自带的模式上：06pd / 08pd / 08pz / 10p / 10pd / 10pz
+    // The renegade count maps onto the engine's own modes: 06pd / 08pd / 08pz / 10p / 10pd / 10pz
     const int renegade = renegadeCount();
     if (count == 6 && renegade == 2)
         return QStringLiteral("06pd");
@@ -2203,7 +2197,7 @@ void AITestDialog::refreshModeUi()
         }
     }
 
-    // 国战：双将/同势力由原生选将处理，这里只允许「随机」
+    // Hegemony: dual generals and same-faction are handled by the native general choosing; only "random" is offered here
     const bool hegemony = (type == QLatin1String("hegemony"));
     for (int i = 0; i < rows.size(); ++i) {
         QComboBox *general = rows.at(i).general;
@@ -2219,8 +2213,8 @@ void AITestDialog::refreshModeUi()
     refreshSummary();
 }
 
-// 身份局的内奸数量：6 人可双内奸，8 / 10 人还可无内奸，其余人数只有单内奸。
-// reset = true 时按人数取默认值（10 人双内奸），否则保留当前选择
+// Renegade count in role mode: 6 players can have two, 8 / 10 can also have none, any other count only one.
+// reset = true takes the default for that count (two at 10 players); otherwise the current choice is kept
 void AITestDialog::refreshRenegadeCombo(bool reset)
 {
     const int count = rows.size();
@@ -2228,11 +2222,11 @@ void AITestDialog::refreshRenegadeCombo(bool reset)
 
     QSignalBlocker blocker(renegade_combo);
     renegade_combo->clear();
-    renegade_combo->addItem(tr("单内奸"), 1);
+    renegade_combo->addItem(tr("One renegade"), 1);
     if (count == 6 || count == 8 || count == 10)
-        renegade_combo->addItem(tr("双内奸"), 2);
+        renegade_combo->addItem(tr("Two renegades"), 2);
     if (count == 8 || count == 10)
-        renegade_combo->addItem(tr("无内奸"), 0);
+        renegade_combo->addItem(tr("No renegade"), 0);
 
     if (wanted < 0)
         wanted = (count == 10) ? 2 : 1;
@@ -2256,39 +2250,39 @@ void AITestDialog::refreshSummary()
     QStringList brief;
     for (int i = 0; i < rows.size(); ++i) {
         const SeatRow &row = rows.at(i);
-        const QString who = (row.controller->currentData().toString() == QLatin1String("human")) ? tr("玩家")
-                                                                                                 : tr("机器人");
+        const QString who = (row.controller->currentData().toString() == QLatin1String("human")) ? tr("Player")
+                                                                                                 : tr("Bot");
         const QString general = row.general->currentData().toString();
-        QString text = tr("%1号 %2").arg(i + 1).arg(who);
+        QString text = tr("Seat %1 %2").arg(i + 1).arg(who);
         if (!general.isEmpty() && general != QLatin1String("__pick__"))
-            text += tr("·%1").arg(Sanguosha->translate(general));
+            text += tr(" / %1").arg(Sanguosha->translate(general));
         brief << text;
     }
 
     QString mode_name;
     if (isHegemony())
-        mode_name = tr("国战 %1 人").arg(rows.size());
+        mode_name = tr("Hegemony %1 players").arg(rows.size());
     else if (modeType() == QLatin1String("1v2"))
-        mode_name = tr("斗地主");
+        mode_name = tr("Landlord");
     else if (modeType() == QLatin1String("2v2"))
-        mode_name = tr("欢乐成双");
+        mode_name = tr("Happy Pair");
     else {
-        mode_name = tr("身份局 %1 人").arg(rows.size());
+        mode_name = tr("Role mode %1 players").arg(rows.size());
         const int renegade = renegadeCount();
         if (renegade == 2)
-            mode_name += tr("（双内奸）");
+            mode_name += tr(" (two renegades)");
         else if (renegade == 0)
-            mode_name += tr("（无内奸）");
+            mode_name += tr(" (no renegade)");
     }
 
-    summary_label->setText(tr("当前方案：%1，%2，种子 %3\n%4")
+    summary_label->setText(tr("Current scene: %1, %2, seed %3\n%4")
                                .arg(mode_name)
-                               .arg(lock_check->isChecked() ? tr("座位锁定") : tr("座位随机"))
-                               .arg(seed_lock->isChecked() ? QString::number(seed_spin->value()) : tr("随机"))
+                               .arg(lock_check->isChecked() ? tr("Seats locked") : tr("Seats random"))
+                               .arg(seed_lock->isChecked() ? QString::number(seed_spin->value()) : tr("Random"))
                                .arg(brief.join(" ")));
 }
 
-// 座位表固定按 10 人的高度，窗口高度一次算足：改人数、切模式都不再忽大忽小
+// The seat table is fixed at 10 rows and the window height is computed once: changing the count or the mode no longer resizes it
 void AITestDialog::fixWindowSize()
 {
     if (main_layout == nullptr)
@@ -2365,7 +2359,7 @@ void AITestDialog::removeSeat()
     refreshModeUi();
 }
 
-// 选中的座位与相邻座位整体交换：控制者、武将、体力、手牌、装备、判定、标记、X 全都跟着走
+// Swap the selected seat with its neighbour: controller, general, HP, hand, equip, judge, marks and X all move along
 void AITestDialog::moveSeat(int delta)
 {
     const int row = table->currentRow();
@@ -2430,8 +2424,8 @@ void AITestDialog::onGeneralChanged(int row, int combo_index)
     refreshSummary();
 }
 
-// 同一张牌（牌名 + 花色点数）在整份方案里只能摆一处：
-// 收集「除本座位本区域以外」已经用掉的牌，选牌界面直接把它们藏掉
+// One card (name + suit + rank) may be placed only once in a whole scene:
+// collect the cards already used "outside this seat and area" and hide them in the card picker
 QSet<QString> AITestDialog::usedCardKeys(int exceptSeat, int exceptRegion) const
 {
     QSet<QString> used;
@@ -2488,8 +2482,8 @@ void AITestDialog::editCardSlot(int index, int slot)
     const bool equip = (slot == 0);
 
     AITestCardListDialog dialog(equip ? AITestCardListDialog::Equips : AITestCardListDialog::Judge,
-                                equip ? tr("第 %1 座 · 装备区").arg(index + 1)
-                                      : tr("第 %1 座 · 判定区").arg(index + 1),
+                                equip ? tr("Seat %1 - equip area").arg(index + 1)
+                                      : tr("Seat %1 - judge area").arg(index + 1),
                                 pool, equip ? row.equipSpec : row.judgeSpec,
                                 usedCardKeys(index, equip ? 1 : 2), this);
     if (dialog.exec() != QDialog::Accepted)
@@ -2526,7 +2520,7 @@ void AITestDialog::editExtras(int index)
     QStringList generals = Sanguosha->getGenerals();
     generals.sort();
 
-    AITestPickDialog dialog(tr("第 %1 座 · X（额外武将牌）").arg(index + 1), generals, row.extraGenerals, this, 3);
+    AITestPickDialog dialog(tr("Seat %1 - X (extra general cards)").arg(index + 1), generals, row.extraGenerals, this, 3);
     if (dialog.exec() != QDialog::Accepted)
         return;
 
@@ -2539,7 +2533,7 @@ QJsonObject AITestDialog::collectSeat(int index) const
     const SeatRow &row = rows.at(index);
     QJsonObject seat;
 
-    // 控制者一直写：座位锁定时决定谁坐哪，不锁时则是「这局有几个真人座位」
+    // The controller is always written: with locked seats it decides who sits where, without it it says how many humans this round has
     seat.insert(QStringLiteral("controller"), row.controller->currentData().toString());
 
     const QString general = row.general->currentData().toString();
@@ -2630,13 +2624,13 @@ bool AITestDialog::writeScene(const QString &path)
 {
     const QString dir_path = QFileInfo(path).absolutePath();
     if (!QDir().mkpath(dir_path)) {
-        QMessageBox::warning(this, tr("无法保存"), tr("无法创建目录：%1").arg(dir_path));
+        QMessageBox::warning(this, tr("Cannot save"), tr("Cannot create directory: %1").arg(dir_path));
         return false;
     }
 
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        QMessageBox::warning(this, tr("无法保存"), tr("无法写入：%1").arg(path));
+        QMessageBox::warning(this, tr("Cannot save"), tr("Cannot write: %1").arg(path));
         return false;
     }
     file.write(QJsonDocument(collectScene()).toJson(QJsonDocument::Indented));
@@ -2646,7 +2640,7 @@ bool AITestDialog::writeScene(const QString &path)
 
 void AITestDialog::saveAs()
 {
-    QString path = QFileDialog::getSaveFileName(this, tr("保存方案"),
+    QString path = QFileDialog::getSaveFileName(this, tr("Save scene"),
                                                 sceneDir() + QStringLiteral("/scene-custom.json"),
                                                 QStringLiteral("JSON (*.json)"));
     if (path.isEmpty())
@@ -2664,15 +2658,15 @@ void AITestDialog::saveAs()
 
     QString error;
     if (!AITest::instance()->load(path, &error)) {
-        QMessageBox::warning(this, tr("配置不可用"), error);
+        QMessageBox::warning(this, tr("Config unavailable"), error);
         return;
     }
-    preset_info->setText(tr("已保存并载入：%1").arg(QFileInfo(path).fileName()));
+    preset_info->setText(tr("Saved and loaded: %1").arg(QFileInfo(path).fileName()));
 }
 
 void AITestDialog::importScene()
 {
-    const QString path = QFileDialog::getOpenFileName(this, tr("导入方案"), sceneDir(),
+    const QString path = QFileDialog::getOpenFileName(this, tr("Import scene"), sceneDir(),
                                                       QStringLiteral("JSON (*.json)"));
     if (path.isEmpty())
         return;
@@ -2684,7 +2678,7 @@ void AITestDialog::importScene()
         if (QFileInfo(target).exists())
             QFile::remove(target);
         if (!QFile::copy(path, target)) {
-            QMessageBox::warning(this, tr("导入失败"), tr("无法复制到：%1").arg(target));
+            QMessageBox::warning(this, tr("Import failed"), tr("Cannot copy to: %1").arg(target));
             return;
         }
     }
@@ -2693,13 +2687,13 @@ void AITestDialog::importScene()
     const int index = preset_combo->findData(target);
     if (index >= 0)
         preset_combo->setCurrentIndex(index);
-    preset_info->setText(tr("已导入：%1").arg(QFileInfo(target).fileName()));
+    preset_info->setText(tr("Imported: %1").arg(QFileInfo(target).fileName()));
 }
 
 void AITestDialog::apply()
 {
     if (rows.isEmpty()) {
-        QMessageBox::warning(this, tr("无法应用"), tr("至少要保留一个座位。"));
+        QMessageBox::warning(this, tr("Cannot apply"), tr("At least one seat must remain."));
         return;
     }
 
@@ -2709,7 +2703,7 @@ void AITestDialog::apply()
 
     QString error;
     if (!AITest::instance()->load(path, &error)) {
-        QMessageBox::warning(this, tr("配置不可用"), error);
+        QMessageBox::warning(this, tr("Config unavailable"), error);
         return;
     }
 
@@ -2720,13 +2714,13 @@ void AITestDialog::reloadPresets()
 {
     QSignalBlocker blocker(preset_combo);
     preset_combo->clear();
-    preset_combo->addItem(tr("新建方案（全随机）"), QString());
-    // 内置预设：只有人数不同，内容全随机
-    preset_combo->addItem(tr("身份局 5 人（全随机）"), QStringLiteral("preset:normal:5"));
-    preset_combo->addItem(tr("身份局 6 人（全随机）"), QStringLiteral("preset:normal:6"));
-    preset_combo->addItem(tr("身份局 8 人（全随机）"), QStringLiteral("preset:normal:8"));
+    preset_combo->addItem(tr("New scene (all random)"), QString());
+    // built-in presets: they differ only in player count, everything else is random
+    preset_combo->addItem(tr("Role mode, 5 players (all random)"), QStringLiteral("preset:normal:5"));
+    preset_combo->addItem(tr("Role mode, 6 players (all random)"), QStringLiteral("preset:normal:6"));
+    preset_combo->addItem(tr("Role mode, 8 players (all random)"), QStringLiteral("preset:normal:8"));
 
-    // 用户自己「另存为 / 导入」的方案
+    // scenes saved or imported by the user
     QDir dir(sceneDir());
     const QStringList files = dir.entryList(QStringList() << QStringLiteral("*.json"), QDir::Files, QDir::Name);
     foreach (const QString &file, files) {
@@ -2738,13 +2732,13 @@ void AITestDialog::reloadPresets()
             seats = doc.object().value(QStringLiteral("seats")).toArray().size();
             scene_file.close();
         }
-        preset_combo->addItem(tr("%1（%2 座）").arg(file).arg(seats), path);
+        preset_combo->addItem(tr("%1 (%2 seats)").arg(file).arg(seats), path);
     }
 
     preset_combo->setCurrentIndex(0);
     blocker.unblock();
 
-    // 默认回到「全随机」新方案；要看旧预设由用户自己在下拉里选
+    // Back to a fresh "all random" scene by default; old presets are picked from the combo box by the user
     newScene();
 }
 
@@ -2769,7 +2763,7 @@ void AITestDialog::loadPreset(int index)
 
     QFile file(data);
     if (!file.open(QIODevice::ReadOnly)) {
-        preset_info->setText(tr("无法读取：%1").arg(data));
+        preset_info->setText(tr("Cannot read: %1").arg(data));
         return;
     }
 
@@ -2778,7 +2772,7 @@ void AITestDialog::loadPreset(int index)
     file.close();
 
     if (parse_error.error != QJsonParseError::NoError || !doc.isObject()) {
-        preset_info->setText(tr("解析失败：%1").arg(data));
+        preset_info->setText(tr("Parse failed: %1").arg(data));
         return;
     }
 
@@ -2788,7 +2782,7 @@ void AITestDialog::loadPreset(int index)
     loading = true;
     clearSeats();
 
-    // 模式
+    // mode
     const QString mode = root.value(QStringLiteral("mode")).toString();
     QString type = QStringLiteral("normal");
     if (mode.startsWith(QLatin1String("hegemony")))
@@ -2811,12 +2805,12 @@ void AITestDialog::loadPreset(int index)
     if (seed != 0)
         seed_spin->setValue(seed);
 
-    // 人数下拉：2..10，旧配置里有其它人数时临时补一项
+    // player count combo: 2..10; an extra entry is added temporarily when an old config has another count
     {
         QSignalBlocker blocker(count_combo);
         int count_index = count_combo->findData(seat_array.size());
         if (count_index < 0) {
-            count_combo->addItem(tr("%1 人").arg(seat_array.size()), seat_array.size());
+            count_combo->addItem(tr("%1 players").arg(seat_array.size()), seat_array.size());
             count_index = count_combo->count() - 1;
         }
         count_combo->setCurrentIndex(count_index);
@@ -2830,7 +2824,7 @@ void AITestDialog::loadPreset(int index)
     const QJsonValue lock_value = root.value(QStringLiteral("lockSeats"));
     lock_check->setChecked(lock_value.isBool() ? lock_value.toBool() : any_controller);
 
-    // 身份局 / 国战选项
+    // role-mode / hegemony options
     const QJsonObject role_object = root.value(QStringLiteral("roleOptions")).toObject();
     renegade_loyalist->setValue(role_object.value(QStringLiteral("renegadeWinLoyalist")).toInt(0));
     renegade_rebel->setValue(role_object.value(QStringLiteral("renegadeWinRebel")).toInt(0));
@@ -2850,7 +2844,7 @@ void AITestDialog::loadPreset(int index)
 
     loading = false;
 
-    // 内奸数量从模式名反推（06pd / 08pd 双内奸，08pz / 10pz 无内奸，10p 单内奸）
+    // Renegade count is derived from the mode name (06pd / 08pd two, 08pz / 10pz none, 10p one)
     int renegade = 1;
     if (mode.endsWith(QLatin1String("pd")))
         renegade = 2;
@@ -2864,5 +2858,5 @@ void AITestDialog::loadPreset(int index)
             renegade_combo->setCurrentIndex(found);
     }
     refreshModeUi();
-    preset_info->setText(tr("已载入：%1").arg(QFileInfo(data).fileName()));
+    preset_info->setText(tr("Loaded: %1").arg(QFileInfo(data).fileName()));
 }

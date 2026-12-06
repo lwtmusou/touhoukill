@@ -2047,7 +2047,7 @@ public:
     void record(TriggerEvent triggerEvent, Room *room, QVariant &data) const override
     {
         if (triggerEvent == TurnStart) {
-            //文本限定「当前回合未使用过」，每个回合开始时清空记录（同 th99 ShituRecord 范式）
+            // The text limits it to "not used this turn", so the record is cleared at the start of every turn (same pattern as th99 ShituRecord)
             foreach (ServerPlayer *p, room->getAllPlayers())
                 p->tag[b] = 0;
             return;

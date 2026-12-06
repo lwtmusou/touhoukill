@@ -183,574 +183,712 @@
 <context>
     <name>AITestDialog</name>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="225"/>
-        <source>黑桃</source>
-        <translation type="unfinished"></translation>
+        <source>Filter by keyword...</source>
+        <translation>输入关键字筛选…</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="227"/>
-        <source>红桃</source>
-        <translation type="unfinished"></translation>
+        <source>At most %1 can be added, %2 selected</source>
+        <translation>最多只能添加 %1 张，已选 %2 张</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="229"/>
-        <source>梅花</source>
-        <translation type="unfinished"></translation>
+        <source>Add -&gt;</source>
+        <translation>添加 →</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="231"/>
-        <source>方块</source>
-        <translation type="unfinished"></translation>
+        <source>&lt;- Remove</source>
+        <translation>← 移除</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="277"/>
-        <source>确定</source>
-        <translation type="unfinished"></translation>
+        <source>Clear</source>
+        <translation>清空</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="278"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1832"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2097"/>
-        <source>取消</source>
-        <translation type="unfinished"></translation>
+        <source>Limit reached</source>
+        <translation>已达上限</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1658"/>
-        <source>自定义剧场 —— 局面配置</source>
-        <translation type="unfinished"></translation>
+        <source>At most %1 extra general cards can be added; remove some first.</source>
+        <translation>最多只能添加 %1 张额外武将牌，请先移除已有的。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1667"/>
-        <source>刷新</source>
-        <translation type="unfinished"></translation>
+        <source>Cards already used by another seat or area do not appear in the list.</source>
+        <translation>已在其它座位或其它区域用掉的牌不会出现在列表里。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1668"/>
-        <source>另存为...</source>
-        <translation type="unfinished"></translation>
+        <source>Basic card</source>
+        <translation>基本牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1669"/>
-        <source>导入...</source>
-        <translation type="unfinished"></translation>
+        <source>Trick card</source>
+        <translation>锦囊牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1674"/>
-        <source>预设方案</source>
-        <translation type="unfinished"></translation>
+        <source>Equip card</source>
+        <translation>装备牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1684"/>
-        <source>座位</source>
-        <translation type="unfinished"></translation>
+        <source>Card name</source>
+        <translation>牌名</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1684"/>
-        <source>控制</source>
-        <translation type="unfinished"></translation>
+        <source>Suit</source>
+        <translation>花色</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1684"/>
-        <source>武将</source>
-        <translation type="unfinished"></translation>
+        <source>Rank</source>
+        <translation>点数</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1685"/>
-        <source>体力 / 上限 / 下限</source>
-        <translation type="unfinished"></translation>
+        <source>Initial hand</source>
+        <translation>初始手牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1685"/>
-        <source>摸牌 / 恢复轮</source>
-        <translation type="unfinished"></translation>
+        <source>Show all</source>
+        <translation>全部明置</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1686"/>
-        <source>手牌</source>
-        <translation type="unfinished"></translation>
+        <source>Tick "shown" for every specified card in the table</source>
+        <translation>把表格里所有指定牌的「明置」一起勾上</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1686"/>
-        <source>装备</source>
-        <translation type="unfinished"></translation>
+        <source>Suit and rank</source>
+        <translation>花色点数</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1686"/>
-        <source>判定</source>
-        <translation type="unfinished"></translation>
+        <source>Count</source>
+        <translation>张数</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1686"/>
-        <source>标记</source>
-        <translation type="unfinished"></translation>
+        <source>Shown</source>
+        <translation>明置</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1686"/>
-        <source>X</source>
-        <translation type="unfinished"></translation>
+        <source>Add cards...</source>
+        <translation>添加牌...</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1712"/>
-        <source>身份局</source>
-        <translation type="unfinished"></translation>
+        <source>Remove selected</source>
+        <translation>删除选中</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1713"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2272"/>
-        <source>斗地主</source>
-        <translation type="unfinished"></translation>
+        <source>Initial hand size</source>
+        <translation>初始手牌数</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1714"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2274"/>
-        <source>欢乐成双</source>
-        <translation type="unfinished"></translation>
+        <source>Cards each player draws at the start, i.e. the total opening hand (4 by default)</source>
+        <translation>开局每人摸的牌数，也就是起手手牌总数（默认 4 张）</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1715"/>
-        <source>国战</source>
-        <translation type="unfinished"></translation>
+        <source>Added hand cards are face down by default (only that seat sees them); ticking "Shown" makes them visible to everyone without changing the count.</source>
+        <translation>新增的手牌默认暗置（只有该座位自己看得到）；勾选「明置」后这些牌对所有人可见，手牌数不变。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1719"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2819"/>
-        <source>%1 人</source>
-        <translation type="unfinished"></translation>
+        <source>Wrong count</source>
+        <translation>张数不对</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1722"/>
-        <source>增加座位</source>
-        <translation type="unfinished"></translation>
+        <source>%1 specified cards exceed the total hand size of %2.</source>
+        <translation>指定牌共 %1 张，超过手牌总数 %2 张。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1723"/>
-        <source>删除座位</source>
-        <translation type="unfinished"></translation>
+        <source>Any</source>
+        <translation>任意</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1724"/>
-        <source>删除选中的座位；没有选中时删除最后一座</source>
-        <translation type="unfinished"></translation>
+        <source>When ticked, this card is shown from the start: visible to all, still counted in hand</source>
+        <translation>勾选后这张牌开局即明置：所有玩家可见，但仍计入手牌数</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1725"/>
-        <source>上移</source>
-        <translation type="unfinished"></translation>
+        <source>Select hand cards</source>
+        <translation>选择手牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1726"/>
-        <source>下移</source>
-        <translation type="unfinished"></translation>
+        <source>%1 specified cards exceed the total of %2</source>
+        <translation>指定牌 %1 张，已超过总数 %2 张</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1727"/>
-        <source>把选中的座位和上面一位交换</source>
-        <translation type="unfinished"></translation>
+        <source>%1 specified cards, the other %2 random</source>
+        <translation>指定牌 %1 张，其余 %2 张随机</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1728"/>
-        <source>把选中的座位和下面一位交换</source>
-        <translation type="unfinished"></translation>
+        <source>Treated as delayed trick</source>
+        <translation>视为延时锦囊</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1733"/>
-        <source>锁定后，随机座位与随机武将都按这个种子复现</source>
-        <translation type="unfinished"></translation>
+        <source>Broken</source>
+        <translation>横置</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1736"/>
-        <source>锁定种子</source>
-        <translation type="unfinished"></translation>
+        <source>One card per equip slot; cards ticked "Broken" enter broken, the rest normal.</source>
+        <translation>每类装备位只能放一件；勾选「横置」的装备以横置状态进场，其余正常。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1739"/>
-        <source>锁定座位</source>
-        <translation type="unfinished"></translation>
+        <source>Only one delayed trick of a name may sit in the judge area; each non-delayed card must say which delayed trick it is treated as.</source>
+        <translation>判定区里同名的延时锦囊只能有一张；非延时牌要逐张指定被视为哪一种延时锦囊。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1740"/>
-        <source>勾选后按「控制」列固定人机位置；不勾选则随机分配座位</source>
-        <translation type="unfinished"></translation>
+        <source>Duplicate</source>
+        <translation>不能重复</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1743"/>
-        <source>模式</source>
-        <translation type="unfinished"></translation>
+        <source>The judge area already has "%1"; only one delayed trick of a name is allowed.</source>
+        <translation>判定区里已经有「%1」了，同名延时锦囊只能有一张。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1746"/>
-        <source>人数</source>
-        <translation type="unfinished"></translation>
+        <source>Cannot apply yet</source>
+        <translation>还不能应用</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1760"/>
-        <source>身份局选项</source>
-        <translation type="unfinished"></translation>
+        <source>"%1" is not a delayed trick; remove it, add it again and say which delayed trick it is treated as.</source>
+        <translation>「%1」不是延时锦囊，请删除后重新添加，并指定它被视为哪一种。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1762"/>
-        <source>内奸数量随人数变化：6 人可选双内奸，8 / 10 人还可选无内奸</source>
-        <translation type="unfinished"></translation>
+        <source>The judge area already has "%1".</source>
+        <translation>判定区里已经有「%1」了。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1770"/>
-        <source>内奸胜利需要存活：忠臣 ≤</source>
-        <translation type="unfinished"></translation>
+        <source>When ticked, this equip enters broken</source>
+        <translation>勾选后这件装备以横置状态进场</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1771"/>
-        <source>内奸获胜时，场上存活的忠臣数不大于这个值</source>
-        <translation type="unfinished"></translation>
+        <source>Convert</source>
+        <translation>转化</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1772"/>
-        <source>内奸数量</source>
-        <translation type="unfinished"></translation>
+        <source>"%1" is treated as which delayed trick:</source>
+        <translation>「%1」被视为哪一种延时锦囊：</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1778"/>
-        <source>反贼 ≤</source>
-        <translation type="unfinished"></translation>
+        <source>OK</source>
+        <translation>确定</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1779"/>
-        <source>内奸获胜时，场上存活的反贼数不大于这个值</source>
-        <translation type="unfinished"></translation>
+        <source>Cancel</source>
+        <translation>取消</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1785"/>
-        <source>国战模式选项</source>
-        <translation type="unfinished"></translation>
+        <source>Select equip cards</source>
+        <translation>选择装备牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1787"/>
-        <source>不使用奖励</source>
-        <translation type="unfinished"></translation>
+        <source>Select judge-area cards</source>
+        <translation>选择判定区牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1788"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1791"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1794"/>
-        <source>立刻结算奖励</source>
-        <translation type="unfinished"></translation>
+        <source>Equip slot occupied</source>
+        <translation>装备位已占用</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1789"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1792"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1795"/>
-        <source>延迟结算奖励</source>
-        <translation type="unfinished"></translation>
+        <source>The equip slot of "%1" already holds a card; remove it first.</source>
+        <translation>「%1」所在的装备位已经有牌了，请先删除。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1797"/>
-        <source>通常</source>
-        <translation type="unfinished"></translation>
+        <source>Marks and mark cards</source>
+        <translation>标记与标记牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1798"/>
-        <source>始终摸3张</source>
-        <translation type="unfinished"></translation>
+        <source>Marks (numeric)</source>
+        <translation>标记（数值）</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1803"/>
-        <source>首亮奖励</source>
-        <translation type="unfinished"></translation>
+        <source>Marks</source>
+        <translation>标记</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1805"/>
-        <source>珠联璧合</source>
-        <translation type="unfinished"></translation>
+        <source>Value</source>
+        <translation>数值</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1807"/>
-        <source>半血奖励</source>
-        <translation type="unfinished"></translation>
+        <source>Add marks...</source>
+        <translation>添加标记...</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1809"/>
-        <source>野心家击杀</source>
-        <translation type="unfinished"></translation>
+        <source>Mark cards (cards on the general card)</source>
+        <translation>标记牌（武将牌上的牌）</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1831"/>
-        <source>应用</source>
-        <translation type="unfinished"></translation>
+        <source>Pile name</source>
+        <translation>牌堆名</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1918"/>
-        <source>新方案（全随机）</source>
-        <translation type="unfinished"></translation>
+        <source>Cards</source>
+        <translation>牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1950"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2260"/>
-        <source>机器人</source>
-        <translation type="unfinished"></translation>
+        <source>Without specified cards the pile is taken at random; double-click a row to name the exact cards.</source>
+        <translation>不指定牌时从牌堆随机取；双击一行可以指定具体是哪几张牌。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1951"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2259"/>
-        <source>玩家</source>
-        <translation type="unfinished"></translation>
+        <source>Add pile...</source>
+        <translation>添加牌堆...</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1957"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2287"/>
-        <source>随机</source>
-        <translation type="unfinished"></translation>
+        <source>Pick cards...</source>
+        <translation>指定牌...</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1958"/>
-        <source>自选...</source>
-        <translation type="unfinished"></translation>
+        <source>Random</source>
+        <translation>随机</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1971"/>
-        <source>默认</source>
-        <translation type="unfinished"></translation>
+        <source>No mark to add</source>
+        <translation>没有可加的标记</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1986"/>
-        <source>摸牌</source>
-        <translation type="unfinished"></translation>
+        <source>Every mark used by existing skills is already listed.</source>
+        <translation>现有技能用过的标记都已在列表里了。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1990"/>
-        <source>不恢复</source>
-        <translation type="unfinished"></translation>
+        <source>Select marks</source>
+        <translation>选择标记</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="1999"/>
-        <source>初始手牌：开局摸牌数（起手手牌总数）+ 指定牌，余量随机；未设置时沿用默认 4 张</source>
-        <translation type="unfinished"></translation>
+        <source>No mark card to add</source>
+        <translation>没有可加的标记牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2004"/>
-        <source>X（额外武将牌）：仅神封兽鵺可用，最多 3 张</source>
-        <translation type="unfinished"></translation>
+        <source>Every mark card used by existing skills is already listed.</source>
+        <translation>现有技能用过的标记牌都已在列表里了。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2094"/>
-        <source>删除武将</source>
-        <translation type="unfinished"></translation>
+        <source>Select piles</source>
+        <translation>选择牌堆</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2095"/>
-        <source>从候选列表里删除「%1」？</source>
-        <translation type="unfinished"></translation>
+        <source>Select a row first</source>
+        <translation>先选一行</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2096"/>
-        <source>删除</source>
-        <translation type="unfinished"></translation>
+        <source>Select a pile in the list first.</source>
+        <translation>请先在列表里选中一个牌堆。</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2126"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2128"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2142"/>
-        <source>%1 张</source>
-        <translation type="unfinished"></translation>
+        <source>Select mark cards</source>
+        <translation>选择标记牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2127"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2128"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2130"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2142"/>
-        <source>无</source>
-        <translation type="unfinished"></translation>
+        <source>Custom Scenario - Scene Setup</source>
+        <translation>自定义剧场 —— 局面配置</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2127"/>
-        <source>%1 件</source>
-        <translation type="unfinished"></translation>
+        <source>Refresh</source>
+        <translation>刷新</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2130"/>
-        <source>%1 项</source>
-        <translation type="unfinished"></translation>
+        <source>Save as...</source>
+        <translation>另存为...</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2131"/>
-        <source>标记 %1 项，标记牌 %2 种</source>
-        <translation type="unfinished"></translation>
+        <source>Import...</source>
+        <translation>导入...</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2231"/>
-        <source>单内奸</source>
-        <translation type="unfinished"></translation>
+        <source>Presets</source>
+        <translation>预设方案</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2233"/>
-        <source>双内奸</source>
-        <translation type="unfinished"></translation>
+        <source>Seat</source>
+        <translation>座位</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2235"/>
-        <source>无内奸</source>
-        <translation type="unfinished"></translation>
+        <source>Control</source>
+        <translation>控制</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2262"/>
-        <source>%1号 %2</source>
-        <translation type="unfinished"></translation>
+        <source>General</source>
+        <translation>武将</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2264"/>
-        <source>·%1</source>
-        <translation type="unfinished"></translation>
+        <source>HP / max / min</source>
+        <translation>体力 / 上限 / 下限</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2270"/>
-        <source>国战 %1 人</source>
-        <translation type="unfinished"></translation>
+        <source>Draw / recover turn</source>
+        <translation>摸牌 / 恢复轮</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2276"/>
-        <source>身份局 %1 人</source>
-        <translation type="unfinished"></translation>
+        <source>Hand</source>
+        <translation>手牌</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2279"/>
-        <source>（双内奸）</source>
-        <translation type="unfinished"></translation>
+        <source>Equip</source>
+        <translation>装备</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2281"/>
-        <source>（无内奸）</source>
-        <translation type="unfinished"></translation>
+        <source>Judge</source>
+        <translation>判定</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2284"/>
-        <source>当前方案：%1，%2，种子 %3
-%4</source>
-        <translation type="unfinished"></translation>
+        <source>Role mode</source>
+        <translation>身份局</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2286"/>
-        <source>座位锁定</source>
-        <translation type="unfinished"></translation>
+        <source>Landlord</source>
+        <translation>斗地主</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2286"/>
-        <source>座位随机</source>
-        <translation type="unfinished"></translation>
+        <source>Happy Pair</source>
+        <translation>欢乐成双</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2491"/>
-        <source>第 %1 座 · 装备区</source>
-        <translation type="unfinished"></translation>
+        <source>Hegemony</source>
+        <translation>国战</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2492"/>
-        <source>第 %1 座 · 判定区</source>
-        <translation type="unfinished"></translation>
+        <source>%1 players</source>
+        <translation>%1 人</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2529"/>
-        <source>第 %1 座 · X（额外武将牌）</source>
-        <translation type="unfinished"></translation>
+        <source>Add seat</source>
+        <translation>增加座位</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2633"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2639"/>
-        <source>无法保存</source>
-        <translation type="unfinished"></translation>
+        <source>Remove seat</source>
+        <translation>删除座位</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2633"/>
-        <source>无法创建目录：%1</source>
-        <translation type="unfinished"></translation>
+        <source>Remove the selected seat; without a selection, remove the last one</source>
+        <translation>删除选中的座位；没有选中时删除最后一座</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2639"/>
-        <source>无法写入：%1</source>
-        <translation type="unfinished"></translation>
+        <source>Move up</source>
+        <translation>上移</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2649"/>
-        <source>保存方案</source>
-        <translation type="unfinished"></translation>
+        <source>Move down</source>
+        <translation>下移</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2667"/>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2712"/>
-        <source>配置不可用</source>
-        <translation type="unfinished"></translation>
+        <source>Swap the selected seat with the one above</source>
+        <translation>把选中的座位和上面一位交换</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2670"/>
-        <source>已保存并载入：%1</source>
-        <translation type="unfinished"></translation>
+        <source>Swap the selected seat with the one below</source>
+        <translation>把选中的座位和下面一位交换</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2675"/>
-        <source>导入方案</source>
-        <translation type="unfinished"></translation>
+        <source>When locked, random seats and generals are reproduced from this seed</source>
+        <translation>锁定后，随机座位与随机武将都按这个种子复现</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2687"/>
-        <source>导入失败</source>
-        <translation type="unfinished"></translation>
+        <source>Lock seed</source>
+        <translation>锁定种子</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2687"/>
-        <source>无法复制到：%1</source>
-        <translation type="unfinished"></translation>
+        <source>Lock seats</source>
+        <translation>锁定座位</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2696"/>
-        <source>已导入：%1</source>
-        <translation type="unfinished"></translation>
+        <source>When ticked, the Control column fixes who sits where; otherwise seats are dealt at random</source>
+        <translation>勾选后按「控制」列固定人机位置；不勾选则随机分配座位</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2702"/>
-        <source>无法应用</source>
-        <translation type="unfinished"></translation>
+        <source>Mode</source>
+        <translation>模式</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2702"/>
-        <source>至少要保留一个座位。</source>
-        <translation type="unfinished"></translation>
+        <source>Player count</source>
+        <translation>人数</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2723"/>
-        <source>新建方案（全随机）</source>
-        <translation type="unfinished"></translation>
+        <source>Role mode options</source>
+        <translation>身份局选项</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2725"/>
-        <source>身份局 5 人（全随机）</source>
-        <translation type="unfinished"></translation>
+        <source>The renegade count depends on the player count: 6 may have two, 8 / 10 may also have none</source>
+        <translation>内奸数量随人数变化：6 人可选双内奸，8 / 10 人还可选无内奸</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2726"/>
-        <source>身份局 6 人（全随机）</source>
-        <translation type="unfinished"></translation>
+        <source>Renegade win needs at most this many loyalists alive:</source>
+        <translation>内奸胜利需要存活：忠臣 ≤</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2727"/>
-        <source>身份局 8 人（全随机）</source>
-        <translation type="unfinished"></translation>
+        <source>When the renegade wins, the loyalists still alive must not exceed this</source>
+        <translation>内奸获胜时，场上存活的忠臣数不大于这个值</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2741"/>
-        <source>%1（%2 座）</source>
-        <translation type="unfinished"></translation>
+        <source>Renegade count</source>
+        <translation>内奸数量</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2772"/>
-        <source>无法读取：%1</source>
-        <translation type="unfinished"></translation>
+        <source>Rebels &lt;=</source>
+        <translation>反贼 ≤</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2781"/>
-        <source>解析失败：%1</source>
-        <translation type="unfinished"></translation>
+        <source>When the renegade wins, the rebels still alive must not exceed this</source>
+        <translation>内奸获胜时，场上存活的反贼数不大于这个值</translation>
     </message>
     <message>
-        <location filename="../src/dialog/aitestdialog.cpp" line="2867"/>
-        <source>已载入：%1</source>
-        <translation type="unfinished"></translation>
+        <source>Hegemony options</source>
+        <translation>国战模式选项</translation>
+    </message>
+    <message>
+        <source>No rewards</source>
+        <translation>不使用奖励</translation>
+    </message>
+    <message>
+        <source>Rewards immediately</source>
+        <translation>立刻结算奖励</translation>
+    </message>
+    <message>
+        <source>Rewards delayed</source>
+        <translation>延迟结算奖励</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>通常</translation>
+    </message>
+    <message>
+        <source>Always draw 3</source>
+        <translation>始终摸3张</translation>
+    </message>
+    <message>
+        <source>First-reveal reward</source>
+        <translation>首亮奖励</translation>
+    </message>
+    <message>
+        <source>Perfect pair</source>
+        <translation>珠联璧合</translation>
+    </message>
+    <message>
+        <source>Half-HP reward</source>
+        <translation>半血奖励</translation>
+    </message>
+    <message>
+        <source>Usurper kill</source>
+        <translation>野心家击杀</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+    <message>
+        <source>New scene (all random)</source>
+        <translation>新方案（全随机）</translation>
+    </message>
+    <message>
+        <source>Bot</source>
+        <translation>机器人</translation>
+    </message>
+    <message>
+        <source>Player</source>
+        <translation>玩家</translation>
+    </message>
+    <message>
+        <source>Chosen...</source>
+        <translation>自选...</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>默认</translation>
+    </message>
+    <message>
+        <source>Draw</source>
+        <translation>摸牌</translation>
+    </message>
+    <message>
+        <source>No recover</source>
+        <translation>不恢复</translation>
+    </message>
+    <message>
+        <source>Initial hand: opening draw (total hand) + specified cards, the rest random; 4 by default</source>
+        <translation>初始手牌：开局摸牌数（起手手牌总数）+ 指定牌，余量随机；未设置时沿用默认 4 张</translation>
+    </message>
+    <message>
+        <source>X (extra general cards): only Shenfengshou Nue, at most 3</source>
+        <translation>X（额外武将牌）：仅神封兽鵺可用，最多 3 张</translation>
+    </message>
+    <message>
+        <source>Delete general</source>
+        <translation>删除武将</translation>
+    </message>
+    <message>
+        <source>Delete "%1" from the candidate list?</source>
+        <translation>从候选列表里删除「%1」？</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>%1 cards</source>
+        <translation>%1 张</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <source>%1 items</source>
+        <translation>%1 件</translation>
+    </message>
+    <message>
+        <source>%1 entries</source>
+        <translation>%1 项</translation>
+    </message>
+    <message>
+        <source>%1 marks, %2 mark card types</source>
+        <translation>标记 %1 项，标记牌 %2 种</translation>
+    </message>
+    <message>
+        <source>One renegade</source>
+        <translation>单内奸</translation>
+    </message>
+    <message>
+        <source>Two renegades</source>
+        <translation>双内奸</translation>
+    </message>
+    <message>
+        <source>No renegade</source>
+        <translation>无内奸</translation>
+    </message>
+    <message>
+        <source>Seat %1 %2</source>
+        <translation>%1号 %2</translation>
+    </message>
+    <message>
+        <source>Hegemony %1 players</source>
+        <translation>国战 %1 人</translation>
+    </message>
+    <message>
+        <source>Role mode %1 players</source>
+        <translation>身份局 %1 人</translation>
+    </message>
+    <message>
+        <source> (two renegades)</source>
+        <translation>（双内奸）</translation>
+    </message>
+    <message>
+        <source> (no renegade)</source>
+        <translation>（无内奸）</translation>
+    </message>
+    <message>
+        <source>Current scene: %1, %2, seed %3\n%4</source>
+        <translation>当前方案：%1，%2，种子 %3\n%4</translation>
+    </message>
+    <message>
+        <source>Seats locked</source>
+        <translation>座位锁定</translation>
+    </message>
+    <message>
+        <source>Seats random</source>
+        <translation>座位随机</translation>
+    </message>
+    <message>
+        <source>Seat %1 - equip area</source>
+        <translation>第 %1 座 · 装备区</translation>
+    </message>
+    <message>
+        <source>Seat %1 - judge area</source>
+        <translation>第 %1 座 · 判定区</translation>
+    </message>
+    <message>
+        <source>Seat %1 - X (extra general cards)</source>
+        <translation>第 %1 座 · X（额外武将牌）</translation>
+    </message>
+    <message>
+        <source>Cannot save</source>
+        <translation>无法保存</translation>
+    </message>
+    <message>
+        <source>Cannot create directory: %1</source>
+        <translation>无法创建目录：%1</translation>
+    </message>
+    <message>
+        <source>Cannot write: %1</source>
+        <translation>无法写入：%1</translation>
+    </message>
+    <message>
+        <source>Save scene</source>
+        <translation>保存方案</translation>
+    </message>
+    <message>
+        <source>Config unavailable</source>
+        <translation>配置不可用</translation>
+    </message>
+    <message>
+        <source>Saved and loaded: %1</source>
+        <translation>已保存并载入：%1</translation>
+    </message>
+    <message>
+        <source>Import scene</source>
+        <translation>导入方案</translation>
+    </message>
+    <message>
+        <source>Import failed</source>
+        <translation>导入失败</translation>
+    </message>
+    <message>
+        <source>Cannot copy to: %1</source>
+        <translation>无法复制到：%1</translation>
+    </message>
+    <message>
+        <source>Imported: %1</source>
+        <translation>已导入：%1</translation>
+    </message>
+    <message>
+        <source>Cannot apply</source>
+        <translation>无法应用</translation>
+    </message>
+    <message>
+        <source>At least one seat must remain.</source>
+        <translation>至少要保留一个座位。</translation>
+    </message>
+    <message>
+        <source>Create new scene (all random)</source>
+        <translation>新建方案（全随机）</translation>
+    </message>
+    <message>
+        <source>Role mode, 5 players (all random)</source>
+        <translation>身份局 5 人（全随机）</translation>
+    </message>
+    <message>
+        <source>Role mode, 6 players (all random)</source>
+        <translation>身份局 6 人（全随机）</translation>
+    </message>
+    <message>
+        <source>Role mode, 8 players (all random)</source>
+        <translation>身份局 8 人（全随机）</translation>
+    </message>
+    <message>
+        <source>%1 (%2 seats)</source>
+        <translation>%1（%2 座）</translation>
+    </message>
+    <message>
+        <source>Cannot read: %1</source>
+        <translation>无法读取：%1</translation>
+    </message>
+    <message>
+        <source>Parse failed: %1</source>
+        <translation>解析失败：%1</translation>
+    </message>
+    <message>
+        <source>Loaded: %1</source>
+        <translation>已载入：%1</translation>
+    </message>
+    <message>
+        <source>Spade</source>
+        <translation>黑桃</translation>
+    </message>
+    <message>
+        <source>Heart</source>
+        <translation>红桃</translation>
+    </message>
+    <message>
+        <source>Club</source>
+        <translation>梅花</translation>
+    </message>
+    <message>
+        <source>Diamond</source>
+        <translation>方块</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>、</translation>
+    </message>
+    <message>
+        <source> / %1</source>
+        <translation>·%1</translation>
     </message>
 </context>
 <context>
@@ -2069,6 +2207,10 @@
 </context>
 <context>
     <name>Engine</name>
+    <message>
+        <source>Custom Scenario</source>
+        <translation>自定义剧场</translation>
+    </message>
     <message>
         <location filename="../src/core/engine.cpp" line="60"/>
         <source>2 players</source>
@@ -4386,8 +4528,8 @@ P = 你自己, R = 你所在的房间</translation>
     </message>
     <message>
         <location filename="../src/server/server.cpp" line="712"/>
-        <source>设定...</source>
-        <translation type="unfinished"></translation>
+        <source>Setup...</source>
+        <translation>设定...</translation>
     </message>
     <message>
         <location filename="../src/server/server.cpp" line="758"/>
@@ -4813,6 +4955,173 @@ Download pack checksum mismatch.</source>
 Cannot download the update pack.</source>
         <translation>下载更新包失败。
 无法下载更新包。</translation>
+    </message>
+</context>
+<context>
+    <name>AITest</name>
+    <message>
+        <source>Cannot open file: %1</source>
+        <translation>无法打开文件：%1</translation>
+    </message>
+    <message>
+        <source>JSON parse failed (byte %1): %2</source>
+        <translation>JSON 解析失败（第 %1 字节）：%2</translation>
+    </message>
+    <message>
+        <source>The root node must be an object</source>
+        <translation>根节点必须是对象</translation>
+    </message>
+    <message>
+        <source>seats must not be empty</source>
+        <translation>seats 不能为空</translation>
+    </message>
+    <message>
+        <source>seats allows at most 10 entries (currently %1)</source>
+        <translation>seats 最多 10 个（当前 %1）</translation>
+    </message>
+    <message>
+        <source>Seat %1 is not an object</source>
+        <translation>第 %1 座不是对象</translation>
+    </message>
+    <message>
+        <source>Seat %1: controller must be ai / human</source>
+        <translation>第 %1 座 controller 只能是 ai / human</translation>
+    </message>
+    <message>
+        <source>Seat %1: general does not exist: %2</source>
+        <translation>第 %1 座武将不存在：%2</translation>
+    </message>
+    <message>
+        <source>Seat %1: deputy general does not exist: %2</source>
+        <translation>第 %1 座副将不存在：%2</translation>
+    </message>
+    <message>
+        <source>Seat %1: at most 3 X (extra general cards), currently %2</source>
+        <translation>第 %1 座 X（额外武将牌）最多 3 张（当前 %2）</translation>
+    </message>
+    <message>
+        <source>Seat %1: mark card "%2" needs at least one card</source>
+        <translation>第 %1 座的标记牌「%2」至少要有一张牌</translation>
+    </message>
+    <message>
+        <source>Seat %1: mark "%2" is not a mark the game knows</source>
+        <translation>第 %1 座的标记「%2」不是游戏内已有的标记</translation>
+    </message>
+    <message>
+        <source>Seat %1: mark card "%2" is not a pile used by existing skills</source>
+        <translation>第 %1 座的标记牌「%2」不是现有技能用过的牌堆</translation>
+    </message>
+    <message>
+        <source>Seat %1: mark card "%2" count must be greater than 0</source>
+        <translation>第 %1 座的标记牌「%2」张数必须大于 0</translation>
+    </message>
+    <message>
+        <source>Seat %1: mark cards contain cards the draw pile does not have: %2</source>
+        <translation>第 %1 座的标记牌里有牌堆中不存在的牌：%2</translation>
+    </message>
+    <message>
+        <source>Seat %1: mark card "%2" allows at most %3 cards, %4 configured</source>
+        <translation>第 %1 座的标记牌「%2」最多 %3 张，配置了 %4 张</translation>
+    </message>
+    <message>
+        <source>Seat %1: general in x does not exist: %2</source>
+        <translation>第 %1 座 x 里的武将不存在：%2</translation>
+    </message>
+    <message>
+        <source>Seat %1: %2 hand cards specified, more than the total of %3</source>
+        <translation>第 %1 座手牌指定了 %2 张，超过总张数 %3</translation>
+    </message>
+    <message>
+        <source>Seat %1: hand contains cards the draw pile does not have: %2</source>
+        <translation>第 %1 座手牌里有牌堆中不存在的牌：%2</translation>
+    </message>
+    <message>
+        <source>Seat %1: hand card "%2" allows at most %3, %4 configured</source>
+        <translation>第 %1 座手牌「%2」最多 %3 张，配置了 %4 张</translation>
+    </message>
+    <message>
+        <source>Seat %1: equip area contains cards the draw pile does not have: %2</source>
+        <translation>第 %1 座装备区里有牌堆中不存在的牌：%2</translation>
+    </message>
+    <message>
+        <source>Seat %1: "%2" in the equip area is not an equip card</source>
+        <translation>第 %1 座装备区里的「%2」不是装备牌</translation>
+    </message>
+    <message>
+        <source>Seat %1: more than one card in the same equip slot</source>
+        <translation>第 %1 座同一个装备位放了多张牌</translation>
+    </message>
+    <message>
+        <source>Seat %1: judge area contains cards the draw pile does not have: %2</source>
+        <translation>第 %1 座判定区里有牌堆中不存在的牌：%2</translation>
+    </message>
+    <message>
+        <source>Seat %1: "%2" in the judge area is not a delayed trick; say which one it is treated as</source>
+        <translation>第 %1 座判定区的「%2」不是延时锦囊，需要指定它被视为哪一种</translation>
+    </message>
+    <message>
+        <source>Seat %1: the judge area cannot hold two delayed tricks of the same name: %2</source>
+        <translation>第 %1 座判定区不能有同名的延时锦囊：%2</translation>
+    </message>
+    <message>
+        <source>"%1" appears in both %2 and %3: one card may be placed only once</source>
+        <translation>「%1」同时出现在 %2 与 %3：同一张牌只能摆一处</translation>
+    </message>
+    <message>
+        <source>Seat %1</source>
+        <translation>第 %1 座</translation>
+    </message>
+    <message>
+        <source>hand</source>
+        <translation>手牌</translation>
+    </message>
+    <message>
+        <source>equip area</source>
+        <translation>装备区</translation>
+    </message>
+    <message>
+        <source>judge area</source>
+        <translation>判定区</translation>
+    </message>
+    <message>
+        <source>mark card "%1"</source>
+        <translation>标记牌「%1」</translation>
+    </message>
+    <message>
+        <source>Unknown game mode: %1</source>
+        <translation>未知的游戏模式：%1</translation>
+    </message>
+    <message>
+        <source>Mode %1 needs %2 players, the scene has %3 seats</source>
+        <translation>模式 %1 需要 %2 名玩家，当前配置是 %3 座</translation>
+    </message>
+    <message>
+        <source>Seat %1 %2</source>
+        <translation>%1号 %2</translation>
+    </message>
+    <message>
+        <source>Player</source>
+        <translation>玩家</translation>
+    </message>
+    <message>
+        <source>Bot</source>
+        <translation>机器人</translation>
+    </message>
+    <message>
+        <source> / %1</source>
+        <translation>·%1</translation>
+    </message>
+    <message>
+        <source>%1, %2 seats, %3, seed %4, generals %5</source>
+        <translation>%1，%2 座，%3，种子 %4，武将 %5</translation>
+    </message>
+    <message>
+        <source>Seats locked</source>
+        <translation>座位锁定</translation>
+    </message>
+    <message>
+        <source>Seats random</source>
+        <translation>座位随机</translation>
     </message>
 </context>
 </TS>

@@ -1,7 +1,3 @@
-﻿#ifdef _MSC_VER
-#pragma execution_character_set("utf-8")
-#endif
-
 #include "engine.h"
 #include "RoomState.h"
 #include "ai.h"
@@ -84,7 +80,7 @@ void Engine::init()
     modes["03_1v2"] = tr("Peasants vs Landlord");
     modes["04_2v2"] = tr("contest 2v2");
 
-    modes["aitest"] = tr("自定义剧场");
+    modes["aitest"] = tr("Custom Scenario");
 
     foreach (const Skill *skill, skills) {
         Skill *mutable_skill = const_cast<Skill *>(skill);
@@ -734,7 +730,7 @@ QString Engine::getSetupString() const
     QStringList setup_items;
     QString mode = Config.GameMode;
     if (mode == "aitest") {
-        // 自定义测试：告诉客户端真实模式，界面/规则才能对上
+        // Custom test: tell the client the real mode so the UI and rules line up
         const QString real_mode = Config.value("AITest/RoomMode").toString();
         if (!real_mode.isEmpty())
             mode = real_mode;
