@@ -39,7 +39,10 @@ SOURCES += \
     src/core/lua-wrapper.cpp \
     src/core/player.cpp \
     src/core/protocol.cpp \
+    src/core/cardtablerepository.cpp \
     src/core/record-analysis.cpp \
+    src/core/recordcardtables.cpp \
+    src/core/recordconverter.cpp \
     src/core/RoomState.cpp \
     src/core/settings.cpp \
     src/core/skill.cpp \
@@ -149,7 +152,10 @@ HEADERS += \
     src/core/lua-wrapper.h \
     src/core/player.h \
     src/core/protocol.h \
+    src/core/cardtablerepository.h \
     src/core/record-analysis.h \
+    src/core/recordcardtables.h \
+    src/core/recordconverter.h \
     src/core/RoomState.h \
     src/core/settings.h \
     src/core/skill.h \

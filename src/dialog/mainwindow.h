@@ -68,11 +68,25 @@ private:
     QSystemTrayIcon *systray;
 
     void restoreFromConfig();
+    // Callers have a RoomScene on screen with its Client alive.
+    // The scene has to die before the Client: its text items borrow QTextDocuments
+    // owned by the Client (see setDocument in roomscene.cpp).
+    void leaveRoom();
+
+    // Rewrites a replay recorded by an older build before handing it to the
+    // Client, and shows a cancellable notice while that runs.
+    void openReplay(const QString &filename);
+    void startReplay(const QString &filename, bool discard_after_play);
+    // The omniscient switch reloads the record, and a converted copy is deleted
+    // together with its client, so the original path is kept to replay it again.
+    QString m_replaySourcePath;
 
 public slots:
     void startConnection();
 
 private slots:
+    void restartGame();
+    void restartReplay();
     void on_actionAbout_GPLv3_triggered();
     void on_actionAbout_Lua_triggered();
     void on_actionAbout_fmod_triggered();

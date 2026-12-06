@@ -9,6 +9,7 @@
 #include "lua.hpp"
 #include "pixmapanimation.h"
 #include "record-analysis.h"
+#include "recordconverter.h"
 #include "recorder.h"
 #include "roomscene.h"
 #include "server.h"
@@ -23,6 +24,7 @@
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
+#include <QFile>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QGraphicsItem>
@@ -39,11 +41,14 @@
 #include <QNetworkReply>
 #include <QProcess>
 #include <QProgressBar>
+#include <QProgressDialog>
 #include <QSettings>
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QSystemTrayIcon>
+#include <QThread>
 #include <QTime>
+#include <QTimer>
 #include <QToolButton>
 #include <QVariant>
 #include <QtMath>
@@ -285,13 +290,100 @@ void MainWindow::checkVersion(const QString &server_version, const QString &serv
 
 void MainWindow::startConnection()
 {
-    delete ClientInstance.data();
-
     Client *client = new Client(this);
 
     connect(client, SIGNAL(version_checked(QString, QString)), SLOT(checkVersion(QString, QString)));
     connect(client, SIGNAL(error_message(QString)), SLOT(networkError(QString)));
 }
+
+void MainWindow::restartGame()
+{
+    // Runs from the RoomScene's own restart signal: a room is on screen and its
+    // Client is alive, so there is nothing to probe for.
+    leaveRoom();
+    startConnection();
+}
+
+void MainWindow::restartReplay()
+{
+    // Same contract as restartGame(): a RoomScene carrying a replay client is on
+    // screen. The record is re-opened from its original path because a converted
+    // copy dies together with the client that was reading it.
+    if (m_replaySourcePath.isEmpty() || ClientInstance == nullptr || ClientInstance->getReplayer() == nullptr)
+        return;
+
+    const QString source = m_replaySourcePath;
+    leaveRoom();
+    QTimer::singleShot(0, this, [this, source]() { openReplay(source); });
+}
+
+void MainWindow::leaveRoom()
+{
+    // The room scene's prompt and pile-info text items borrow QTextDocuments owned
+    // by the Client (roomscene.cpp setDocument calls). Deleting the Client while the
+    // scene is still alive leaves the scene painting dangling documents and crashes
+    // in QGraphicsScene::drawItems, so the scene goes first.
+
+    // Freeze the current frame into the placeholder. The view keeps showing what
+    // was on screen instead of flashing a background brush that gets tiled, and the
+    // empty scene cannot reach the dying Client.
+    QPixmap frozen = view->viewport()->grab();
+    const qreal dpr = frozen.devicePixelRatio();
+
+    QGraphicsScene *placeholder = new QGraphicsScene(this);
+    placeholder->setSceneRect(QRectF(0, 0, frozen.width() / dpr, frozen.height() / dpr));
+    QGraphicsScene *room_scene = scene;
+    scene = placeholder;
+    view->setScene(placeholder);
+    view->resetTransform();
+    view->setSceneRect(placeholder->sceneRect());
+    placeholder->setBackgroundBrush(frozen);
+
+    // Queue both. This runs from RoomScene's own signal, so deleting the sender
+    // right here would destroy it while the signal is still being emitted, and Qt
+    // processes deferred deletes in posting order, so the scene dies first.
+    // A retired Client may thus outlive a newer one; ClientInstance is a QPointer,
+    // so its death only clears the pointer while it still points at it.
+    room_scene->deleteLater();
+    ClientInstance->disconnectFromHost();
+    ClientInstance->deleteLater();
+}
+
+namespace {
+
+// Rewrites a replay off the GUI thread, so the notice stays responsive even
+// when the record is large.
+class RecordConvertTask : public QThread
+{
+public:
+    explicit RecordConvertTask(const QString &filename, QObject *parent = nullptr)
+        : QThread(parent)
+        , m_filename(filename)
+        , m_converted(false)
+        , m_cancelled(0)
+    {
+    }
+
+    void cancel() { m_cancelled.storeRelease(1); }
+    bool wasCancelled() const { return m_cancelled.loadAcquire() != 0; }
+    bool converted() const { return m_converted; }
+    QString result() const { return m_result; }
+
+protected:
+    void run()
+    {
+        QString summary;
+        m_result = RecordConverter::prepare(m_filename, &m_converted, &summary);
+    }
+
+private:
+    QString m_filename;
+    QString m_result;
+    bool m_converted;
+    QAtomicInt m_cancelled;
+};
+
+} // namespace
 
 void MainWindow::on_actionReplay_triggered()
 {
@@ -309,10 +401,86 @@ void MainWindow::on_actionReplay_triggered()
     last_dir = file_info.absoluteDir().path();
     Config.setValue("LastReplayDir", last_dir);
 
-    delete ClientInstance.data();
+    openReplay(filename);
+}
 
+void MainWindow::openReplay(const QString &filename)
+{
+    // Kept so the omniscient switch can feed the same record to a fresh client.
+    m_replaySourcePath = filename;
+
+    // Image replays are a different format altogether; rewriting one as text
+    // would only produce a broken copy.
+    if (QFileInfo(filename).suffix().compare(QLatin1String("txt"), Qt::CaseInsensitive) != 0) {
+        startReplay(filename, false);
+        return;
+    }
+
+    const QString version = RecordConverter::recordVersion(filename);
+    const QString current = RecordConverter::clientVersion();
+
+    // A record with no version packet still needs the packet repairs, and with
+    // the newest table standing in as an identity mapping nothing else changes.
+    // A room mode this build cannot lay out is the exception: no seat would be
+    // created at all, so that single packet has to be rewritten even on the
+    // same build.
+    if (version == current && !RecordConverter::needsModeRewrite(filename)) {
+        startReplay(filename, false);
+        return;
+    }
+
+    const QString label = version.isEmpty() ? tr("an unknown") : version;
+    QProgressDialog *progress = new QProgressDialog(
+        tr("This replay was recorded by build %1. Converting it for this client...").arg(label),
+        tr("Cancel"), 0, 0, this);
+    progress->setWindowTitle(tr("Watch replay"));
+    progress->setWindowModality(Qt::WindowModal);
+    progress->setMinimumDuration(0);
+    progress->setAutoClose(false);
+    progress->setAutoReset(false);
+    // Most records convert in well under a second; only put the notice on
+    // screen when the work actually takes long enough to notice.
+    QTimer::singleShot(300, progress, SLOT(show()));
+
+    RecordConvertTask *task = new RecordConvertTask(filename, this);
+    connect(progress, &QProgressDialog::canceled, task, &RecordConvertTask::cancel);
+    connect(task, &QThread::finished, this, [this, task, progress, filename, label]() {
+        const bool cancelled = task->wasCancelled();
+        const bool converted = task->converted();
+        const QString path = task->result();
+
+        progress->close();
+        progress->deleteLater();
+        task->deleteLater();
+
+        if (cancelled) {
+            if (converted && path != filename)
+                QFile::remove(path);
+            return;
+        }
+
+        if (!converted) {
+            QMessageBox::warning(this, tr("Watch replay"),
+                                 tr("This replay comes from build %1 and could not be converted, "
+                                    "so it will be played as it is.").arg(label));
+        }
+
+        startReplay(path.isEmpty() ? filename : path, converted && path != filename);
+    });
+    task->start();
+}
+
+void MainWindow::startReplay(const QString &filename, bool discard_after_play)
+{
     Client *client = new Client(this, filename);
     connect(client, SIGNAL(server_connected()), SLOT(enterRoom()));
+
+    if (discard_after_play) {
+        // A converted record is a temporary copy: it is only worth keeping while
+        // this client is reading it, and the room tears the client down for us.
+        connect(client, &QObject::destroyed, [filename]() { QFile::remove(filename); });
+    }
+
     client->signup();
 }
 
@@ -348,6 +516,9 @@ void MainWindow::enterRoom()
 
     ui->actionStart_Game->setEnabled(false);
     ui->actionStart_Server->setEnabled(false);
+    // A replay starts from the start scene only; watching one mid-game would have
+    // to tear the room down, which is what restartGame() and gotoStartScene() do.
+    ui->actionReplay->setEnabled(false);
 
     RoomScene *room_scene = new RoomScene(this);
     ui->actionView_Discarded->setEnabled(true);
@@ -380,8 +551,9 @@ void MainWindow::enterRoom()
         ui->actionExecute_script_at_server_side->disconnect();
     }
 
-    connect(room_scene, SIGNAL(restart()), this, SLOT(startConnection()));
+    connect(room_scene, SIGNAL(restart()), this, SLOT(restartGame()));
     connect(room_scene, SIGNAL(return_to_start()), this, SLOT(gotoStartScene()));
+    connect(room_scene, SIGNAL(replay_omniscient_toggled()), this, SLOT(restartReplay()));
 
     gotoScene(room_scene);
 }
@@ -397,6 +569,8 @@ void MainWindow::gotoStartScene()
     }
 #endif
     ServerInfo.DuringGame = false;
+    leaveRoom();
+
     QList<Server *> servers = findChildren<Server *>();
     if (!servers.isEmpty())
         servers.first()->deleteLater();
@@ -413,6 +587,7 @@ void MainWindow::gotoStartScene()
     setCentralWidget(view);
 
     ui->menuCheat->setEnabled(false);
+    ui->actionReplay->setEnabled(true);
     ui->actionDeath_note->disconnect();
     ui->actionDamage_maker->disconnect();
     ui->actionRevive_wand->disconnect();
@@ -424,8 +599,6 @@ void MainWindow::gotoStartScene()
 
     delete systray;
     systray = nullptr;
-
-    delete ClientInstance.data();
 }
 
 void MainWindow::startGameInAnotherInstance()
