@@ -316,6 +316,8 @@ static QString customScenePath()
 // Full list on the left (searchable), picked on the right; shared by card names and general names
 class AITestPickDialog : public QDialog
 {
+    Q_DECLARE_TR_FUNCTIONS(AITestPickDialog)
+
 public:
     AITestPickDialog(const QString &title, const QStringList &all, const QStringList &selected, QWidget *parent,
                      int max_pick = 0)
@@ -442,6 +444,8 @@ private:
 // Hand, equip and judge all use this widget; type_mask decides which pages are shown.
 class AITestCardPickDialog : public QDialog
 {
+    Q_DECLARE_TR_FUNCTIONS(AITestCardPickDialog)
+
 public:
     AITestCardPickDialog(const QString &title, const QList<DeckEntry> &pool, int type_mask,
                          const QList<DeckEntry> &selected, const QSet<QString> &blocked, QWidget *parent)
@@ -613,6 +617,8 @@ private:
 // Count + specific cards (down to suit and rank); whatever is missing is filled with random cards
 class AITestHandDialog : public QDialog
 {
+    Q_DECLARE_TR_FUNCTIONS(AITestHandDialog)
+
 public:
     AITestHandDialog(int count, const QJsonArray &spec, bool hegemony, const QSet<QString> &blocked, QWidget *parent)
         : QDialog(parent), pool(deckPool(hegemony)), blocked_keys(blocked)
@@ -900,6 +906,8 @@ private:
 // Equip and judge areas pick concrete cards; a non-delayed trick in the judge area must say which delayed trick it counts as, and each name may appear only once
 class AITestCardListDialog : public QDialog
 {
+    Q_DECLARE_TR_FUNCTIONS(AITestCardListDialog)
+
 public:
     enum Kind
     {
@@ -1275,6 +1283,8 @@ private:
 
 class AITestMarkDialog : public QDialog
 {
+    Q_DECLARE_TR_FUNCTIONS(AITestMarkDialog)
+
 public:
     AITestMarkDialog(const QMap<QString, int> &marks, const QMap<QString, AITestPileSpec> &piles,
                      const QSet<QString> &blocked, bool hegemony, QWidget *parent)
