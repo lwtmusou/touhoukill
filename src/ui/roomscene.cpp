@@ -154,6 +154,9 @@ RoomScene::RoomScene(QMainWindow *main_window)
     connect(ClientInstance, SIGNAL(player_killed(QString)), this, SLOT(killPlayer(QString)));
     connect(ClientInstance, SIGNAL(player_revived(QString)), this, SLOT(revivePlayer(QString)));
     connect(ClientInstance, &Client::perspective_changed, this, &RoomScene::onPerspectiveChanged);
+    connect(ClientInstance, &Client::spectate_mute_confirm, this, &RoomScene::onSpectateMuteConfirm);
+    connect(ClientInstance, &Client::spectate_mute_changed, this, &RoomScene::onSpectateMuteChanged);
+    connect(ClientInstance, &Client::spectate_denied, this, &RoomScene::onSpectateDenied);
     connect(ClientInstance, SIGNAL(dashboard_death(QString)), this, SLOT(setDashboardShadow(QString)));
     connect(ClientInstance, SIGNAL(card_shown(QString, int)), this, SLOT(showCard(QString, int)));
     connect(ClientInstance, SIGNAL(gongxin(QList<int>, bool, QList<int>, QList<int>)), this, SLOT(doGongxin(QList<int>, bool, QList<int>, QList<int>)));
@@ -824,7 +827,7 @@ QGraphicsItem *RoomScene::createDashboardButtons()
 
 QRectF ReplayerControlBar::boundingRect() const
 {
-    return QRectF(0, 0, (S_BUTTON_WIDTH * 4) + (S_BUTTON_GAP * 3), S_BUTTON_HEIGHT);
+    return QRectF(0, 0, (S_BUTTON_WIDTH * 6) + (S_BUTTON_GAP * 5), S_BUTTON_HEIGHT);
 }
 
 void ReplayerControlBar::paint(QPainter * /*painter*/, const QStyleOptionGraphicsItem * /*option*/, QWidget * /*widget*/)
@@ -837,19 +840,26 @@ ReplayerControlBar::ReplayerControlBar(Dashboard *dashboard)
     QSanButton *uniform = nullptr;
     QSanButton *slow_down = nullptr;
     QSanButton *speed_up = nullptr;
+    QSanButton *omniscient = nullptr;
 
     uniform = new QSanButton("replay", "uniform", this);
+    omniscient = new QSanButton("replay", "show-all", this);
     slow_down = new QSanButton("replay", "slow-down", this);
     play = new QSanButton("replay", "pause", this);
     speed_up = new QSanButton("replay", "speed-up", this);
     play->setStyle(QSanButton::S_STYLE_TOGGLE);
     uniform->setStyle(QSanButton::S_STYLE_TOGGLE);
+    omniscient->setStyle(QSanButton::S_STYLE_TOGGLE);
+    if (ClientInstance->omniscientView())
+        omniscient->setState(QSanButton::S_STATE_DOWN);
 
+    // Column 0 is reserved for the "back to menu" button added by RoomScene.
     int step = S_BUTTON_GAP + S_BUTTON_WIDTH;
-    uniform->setPos(0, 0);
-    slow_down->setPos(step, 0);
-    play->setPos(step * 2, 0);
-    speed_up->setPos(step * 3, 0);
+    omniscient->setPos(step, 0);
+    uniform->setPos(step * 2, 0);
+    slow_down->setPos(step * 3, 0);
+    play->setPos(step * 4, 0);
+    speed_up->setPos(step * 5, 0);
 
     time_label = new QLabel;
     time_label->setAttribute(Qt::WA_NoSystemBackground);
@@ -860,13 +870,14 @@ ReplayerControlBar::ReplayerControlBar(Dashboard *dashboard)
 
     QGraphicsProxyWidget *widget = new QGraphicsProxyWidget(this);
     widget->setWidget(time_label);
-    widget->setPos(step * 4, 0);
+    widget->setPos(step * 6, 0);
 
     Replayer *replayer = ClientInstance->getReplayer();
     connect(play, SIGNAL(clicked()), replayer, SLOT(toggle()));
     connect(uniform, SIGNAL(clicked()), replayer, SLOT(uniform()));
     connect(slow_down, SIGNAL(clicked()), replayer, SLOT(slowDown()));
     connect(speed_up, SIGNAL(clicked()), replayer, SLOT(speedUp()));
+    connect(omniscient, SIGNAL(clicked()), this, SIGNAL(omniscient_toggled()));
     connect(replayer, SIGNAL(elapsed(int)), this, SLOT(setTime(int)));
     connect(replayer, SIGNAL(speed_changed(qreal)), this, SLOT(setSpeed(qreal)));
 
@@ -940,6 +951,26 @@ void TimeLabel::startCounting()
 void RoomScene::createReplayControlBar()
 {
     m_replayControl = new ReplayerControlBar(dashboard);
+
+    // The control panel's own button is gone once the recorded game starts, so the
+    // bar carries one to leave a replay before it runs out. It takes the leftmost
+    // slot of the bar, ahead of the playback buttons.
+    QSanButton *leave_replay = new QSanButton("replay", "back", m_replayControl);
+    leave_replay->setPos(0, 0);
+    connect(leave_replay, SIGNAL(clicked()), this, SIGNAL(return_to_start()));
+
+    // Flipping the omniscient switch reloads the record: only a fresh pass can
+    // show the cards that were hidden while it was being recorded.
+    connect(m_replayControl, SIGNAL(omniscient_toggled()), this, SLOT(toggleOmniscientView()));
+}
+
+void RoomScene::toggleOmniscientView()
+{
+    if (ClientInstance == nullptr || ClientInstance->getReplayer() == nullptr)
+        return;
+
+    ClientInstance->setOmniscientView(!ClientInstance->omniscientView());
+    emit replay_omniscient_toggled();
 }
 
 void RoomScene::_getSceneSizes(QSize &minSize, QSize &maxSize)
@@ -1540,10 +1571,24 @@ void RoomScene::updateSelectedTargets()
 
 void RoomScene::keyReleaseEvent(QKeyEvent *event)
 {
-    if (!Config.EnableHotKey)
-        return;
     if (chat_edit->hasFocus())
         return;
+
+    // Switching the spectate target has to work while the input is locked.
+    // It also has to work while dead but not watching anyone yet, so the very
+    // first bracket press can enter free spectate.
+    const bool canCycleSpectate = ClientInstance->isPerspectiveActive()
+                                  || (Self != nullptr && !Self->isAlive() && !ClientInstance->isGameOver());
+    if (canCycleSpectate) {
+        if (event->key() == Qt::Key_BracketLeft || event->key() == Qt::Key_BracketRight) {
+            cycleSpectate(event->key() == Qt::Key_BracketRight ? 1 : -1);
+            return;
+        }
+    }
+
+    if (!Config.EnableHotKey)
+        return;
+
     if (m_perspectiveInputLocked)
         return;
 
@@ -2277,6 +2322,12 @@ void RoomScene::keepGetCardLog(const CardsMoveStruct &move)
         QList<int> open_ids = move.card_ids;
         open_ids.removeAll(Card::S_UNKNOWN_CARD_ID);
         int hidden_num = move.card_ids.length() - open_ids.length();
+        // A record made by a spectator keeps the ids of the hand it was watching.
+        // Without the omniscient switch the pile stays anonymous, like the hand.
+        bool replay_hides = ClientInstance->getReplayer() != nullptr && !ClientInstance->omniscientView()
+            && move.to != Self;
+        if (replay_hides)
+            hidden_num = move.card_ids.length();
         if (hidden_num == move.card_ids.length())
             log_box->appendLog("#RemoveFromGame", QString(), QStringList(), QString(), move.to_pile_name, QString::number(hidden_num));
         else if (hidden_num == 0)
@@ -2302,6 +2353,11 @@ void RoomScene::keepGetCardLog(const CardsMoveStruct &move)
     if (move.from_place == Player::DrawPile && move.to_place == Player::PlaceHand) {
         QString to_general = move.to->objectName();
         bool hidden = (move.card_ids.contains(Card::S_UNKNOWN_CARD_ID));
+        // Same reasoning as above: the recorder may have been allowed to watch this
+        // hand, so the draw is logged by its number of cards unless the omniscient
+        // switch is on.
+        if (ClientInstance->getReplayer() != nullptr && !ClientInstance->omniscientView() && move.to != Self)
+            hidden = true;
         if (!hidden)
             log_box->appendLog("$DrawCards", to_general, QStringList(), IntList2StringList(move.card_ids).join("+"), QString::number(move.card_ids.length()));
         else
@@ -2437,20 +2493,48 @@ void RoomScene::acquireSkill(const ClientPlayer *player, const QString &skill_na
         addSkillButton(Sanguosha->getSkill(skill_name), head);
 }
 
+ClientPlayer *RoomScene::skillOwner()
+{
+    if (m_perspectiveSource == PerspectiveSourceSpectate && !m_perspectiveTargetName.isEmpty()) {
+        ClientPlayer *target = ClientInstance->getPlayer(m_perspectiveTargetName);
+        if (target != nullptr)
+            return target;
+    }
+
+    return Self;
+}
+
+void RoomScene::clearSkillButtons()
+{
+    QList<QSanSkillButton *> buttons = m_skillButtons;
+    m_skillButtons.clear();
+
+    foreach (QSanSkillButton *btn, buttons) {
+        const Skill *skill = btn->getSkill();
+        if (skill != nullptr) {
+            const bool head = dashboard->getSkillDock()->getSkillButtonByName(skill->objectName()) == btn;
+            dashboard->removeSkillButton(skill->objectName(), head);
+        }
+        btn->deleteLater();
+    }
+}
+
 void RoomScene::updateSkillButtons()
 {
+    ClientPlayer *owner = skillOwner();
+
     //check duanchang?
-    foreach (const Skill *skill, Self->getHeadSkillList()) { //Self->getVisibleSkillList()
+    foreach (const Skill *skill, owner->getHeadSkillList()) { //Self->getVisibleSkillList()
         if (skill->isLordSkill()
-            && (Self->getRole() != "lord" || ServerInfo.GameMode == "03_1v2" || ServerInfo.GameMode == "06_3v3" || ServerInfo.GameMode == "06_XMode"
+            && (owner->getRole() != "lord" || ServerInfo.GameMode == "03_1v2" || ServerInfo.GameMode == "06_3v3" || ServerInfo.GameMode == "06_XMode"
                 || ServerInfo.GameMode == "02_1v1" || Config.value("WithoutLordskill", false).toBool()))
             continue;
 
         addSkillButton(skill, true);
     }
-    foreach (const Skill *skill, Self->getDeputySkillList()) {
+    foreach (const Skill *skill, owner->getDeputySkillList()) {
         if (skill->isLordSkill()
-            && (Self->getRole() != "lord" || ServerInfo.GameMode == "03_1v2" || ServerInfo.GameMode == "06_3v3" || ServerInfo.GameMode == "06_XMode"
+            && (owner->getRole() != "lord" || ServerInfo.GameMode == "03_1v2" || ServerInfo.GameMode == "06_3v3" || ServerInfo.GameMode == "06_XMode"
                 || ServerInfo.GameMode == "02_1v1" || Config.value("WithoutLordskill", false).toBool()))
             continue;
 
@@ -2460,9 +2544,9 @@ void RoomScene::updateSkillButtons()
     if (isHegemonyGameMode(ServerInfo.GameMode)) {
         foreach (QSanSkillButton *button, m_skillButtons) {
             const Skill *skill = button->getSkill();
-            button->setEnabled(skill->canPreshow() && !Self->hasShownSkill(skill));
-            if (skill->canPreshow() && Self->ownSkill(skill) && !Self->hasShownGeneral()) {
-                if (Self->hasPreshowedSkill(skill->objectName()))
+            button->setEnabled(skill->canPreshow() && !owner->hasShownSkill(skill));
+            if (skill->canPreshow() && owner->ownSkill(skill) && !owner->hasShownGeneral()) {
+                if (owner->hasPreshowedSkill(skill->objectName()))
                     button->setState(QSanButton::S_STATE_DISABLED);
                 else
                     button->setState(QSanButton::S_STATE_CANPRESHOW);
@@ -2470,6 +2554,12 @@ void RoomScene::updateSkillButtons()
         }
     } else {
         // disable all skill buttons
+        foreach (QSanSkillButton *button, m_skillButtons)
+            button->setEnabled(false);
+    }
+
+    // Spectated skills are for reading only.
+    if (owner != Self) {
         foreach (QSanSkillButton *button, m_skillButtons)
             button->setEnabled(false);
     }
@@ -3823,7 +3913,10 @@ void RoomScene::killPlayer(const QString &who)
             container->stopHuaShen();
     }
 
-    if (who == Self->objectName()) {
+    // While we borrow somebody else's dashboard our own card sits in his seat, so
+    // our death belongs there: the borrowed panel still shows a living player and
+    // has no death icon to reveal.
+    if (who == Self->objectName() && dashboardPlayer() == Self) {
         dashboard->killPlayer();
         dashboard->update();
         general = Self->getGeneral();
@@ -3869,7 +3962,9 @@ void RoomScene::revivePlayer(const QString &who)
 
 void RoomScene::setDashboardShadow(const QString &who)
 {
-    if (who != Self->objectName())
+    // Only our own panel may carry our death shade: while we watch somebody the
+    // borrowed dashboard belongs to a living player.
+    if (who != Self->objectName() || dashboardPlayer() != Self)
         return;
     dashboard->setDeathColor();
 }
@@ -5444,6 +5539,49 @@ void RoomScene::addlog(const QStringList &log)
     log_box->appendLog(log);
 }
 
+void RoomScene::onSpectateMuteConfirm(const QString &targetName)
+{
+    ClientPlayer *target = ClientInstance->getPlayer(targetName);
+    const QString name = target != nullptr ? target->screenName() : targetName;
+
+    const QMessageBox::StandardButton answer = QMessageBox::question(
+        mainWindow(), tr("Spectate"),
+        tr("%1 does not allow viewers to speak. If you keep watching, you will not be able to speak "
+           "until that player dies, the game ends, or the ban is lifted. Continue?")
+            .arg(name),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+
+    if (answer == QMessageBox::Yes) {
+        ClientInstance->requestPerspectiveSwitch(targetName, true);
+    } else {
+        QMessageBox::information(mainWindow(), tr("Spectate"),
+                                 tr("Spectating cancelled. You are not watching %1.").arg(name));
+    }
+}
+
+void RoomScene::onSpectateMuteChanged(bool muted, const QString &sourceName)
+{
+    ClientPlayer *source = ClientInstance->getPlayer(sourceName);
+    const QString name = source != nullptr ? source->screenName() : sourceName;
+
+    const QString text = muted ? tr("You are muted because %1 does not allow viewers to speak.").arg(name)
+                               : tr("%1 lifted the mute on viewers.").arg(name);
+
+    addlog(QStringList() << QString("<font color=#FFD700>%1</font>").arg(text));
+}
+
+void RoomScene::onSpectateDenied(int reason, const QString &targetName)
+{
+    ClientPlayer *target = ClientInstance->getPlayer(targetName);
+    const QString name = target != nullptr ? target->screenName() : targetName;
+
+    const QString text = (reason == 0) ? tr("%1 does not allow being spectated.").arg(name)
+                                       : tr("%1 no longer allows you to watch, so you are back to your own view.")
+                                             .arg(name);
+
+    QMessageBox::information(mainWindow(), tr("Spectate"), text);
+}
+
 void RoomScene::onPerspectiveChanged(const QString &targetName, const QList<int> &handCardIds, const QVariantMap &piles)
 {
     Q_UNUSED(handCardIds);
@@ -5485,23 +5623,26 @@ void RoomScene::enterPerspectiveView(const QString &targetName, PerspectiveSourc
 
     clearPerspectiveSensitiveAnimations();
 
-    m_originalPhotosOrder = photos;
     m_perspectiveTargetName = targetName;
     m_isPerspectiveSwitched = true;
     m_perspectiveSource = source;
-    m_perspectiveProxyPhoto = hostPhoto;
+
+    // Re-binding the dashboard wipes its hua-shen look, so remember ours before
+    // it starts showing somebody else.
+    m_selfHuashenGen = dashboard->huashenGeneralName();
+    m_selfHuashenSkill = dashboard->huashenSkillName();
+    m_selfHuashenGen2 = dashboard->huashenGeneral2Name();
+    m_selfHuashenSkill2 = dashboard->huashenSkill2Name();
 
     QString targetHuashenGen = hostPhoto->huashenGeneralName();
     QString targetHuashenSkill = hostPhoto->huashenSkillName();
     QString targetHuashenGen2 = hostPhoto->huashenGeneral2Name();
     QString targetHuashenSkill2 = hostPhoto->huashenSkill2Name();
 
-    QString selfHuashenGen = dashboard->huashenGeneralName();
-    QString selfHuashenSkill = dashboard->huashenSkillName();
-    QString selfHuashenGen2 = dashboard->huashenGeneral2Name();
-    QString selfHuashenSkill2 = dashboard->huashenSkill2Name();
-
-    // Swap players: Photo shows Self, Dashboard shows perspective target
+    // The watched player moves onto the big panel, and our own (dead) character
+    // takes his seat. Everybody else stays where he was, and no face is drawn
+    // twice: without the swap the target showed up both on the table and on the
+    // dashboard, with only the dashboard copy keeping its hand count in sync.
     name2photo.remove(targetName);
     hostPhoto->setPlayer(Self);
     hostPhoto->syncCardAreasFromPlayer();
@@ -5512,33 +5653,22 @@ void RoomScene::enterPerspectiveView(const QString &targetName, PerspectiveSourc
     name2photo[Self->objectName()] = hostPhoto;
 
     dashboard->setPlayer(target);
+    dashboard->refreshSpectateButtons();
     dashboard->syncContainerFromPlayer();
-
-    // Reorder photos so the perspective target's neighbors are correctly distributed around the Dashboard.
-    // Move the target from its original position to Self's implicit position (between ring end and start),
-    // then arrange starting from the next element after the target's original position.
-    int pivotIndex = m_originalPhotosOrder.indexOf(hostPhoto);
-    if (pivotIndex >= 0) {
-        QList<Photo *> rotated;
-        for (int i = pivotIndex + 1; i < photos.size(); i++)
-            rotated.append(photos[i]);
-        rotated.append(hostPhoto);
-        for (int i = 0; i < pivotIndex; i++)
-            rotated.append(photos[i]);
-
-        if (rotated.size() == photos.size())
-            photos = rotated;
-    }
 
     refreshItem2PlayerMap();
     updateTable();
+    clearSkillButtons();
+    updateSkillButtons();
     applyPerspectiveInputLock(lockInput);
     dashboard->revivePlayer();
     dashboard->syncRemovedVisualState();
 
+    // The seat now shows us, so it needs our hua-shen look as well.
     hostPhoto->stopHuaShen();
-    if (!selfHuashenGen.isEmpty() || !selfHuashenGen2.isEmpty())
-        hostPhoto->startHuaShen(selfHuashenGen, selfHuashenSkill, selfHuashenGen2, selfHuashenSkill2);
+    if (!m_selfHuashenGen.isEmpty() || !m_selfHuashenGen2.isEmpty())
+        hostPhoto->startHuaShen(m_selfHuashenGen, m_selfHuashenSkill, m_selfHuashenGen2, m_selfHuashenSkill2);
+
     // syncContainerFromPlayer already called stopHuaShen
     if (!targetHuashenGen.isEmpty() || !targetHuashenGen2.isEmpty())
         dashboard->startHuaShen(targetHuashenGen, targetHuashenSkill, targetHuashenGen2, targetHuashenSkill2);
@@ -5555,71 +5685,76 @@ void RoomScene::exitPerspectiveView()
     if (!m_isPerspectiveSwitched || m_perspectiveTargetName.isEmpty())
         return;
 
+    // Drop the flag before touching the scene: setPlayer() and the rebuild that
+    // follows can reach killPlayer(), which would otherwise re-enter this
+    // function while half of it has already run.
+    const QString targetName = m_perspectiveTargetName;
+    m_perspectiveTargetName.clear();
+    m_isPerspectiveSwitched = false;
+    m_perspectiveSource = PerspectiveSourceNone;
+
     clearPerspectiveSensitiveAnimations();
 
-    ClientPlayer *target = ClientInstance->getPlayer(m_perspectiveTargetName);
+    // The seat we took over already holds us; swap it back to its owner.
+    Photo *hostPhoto = name2photo.value(Self->objectName(), nullptr);
+    ClientPlayer *target = ClientInstance->getPlayer(targetName);
 
+    // Hand the target's look back to his own photo before the dashboard lets go.
     QString targetHuashenGen = dashboard->huashenGeneralName();
     QString targetHuashenSkill = dashboard->huashenSkillName();
     QString targetHuashenGen2 = dashboard->huashenGeneral2Name();
     QString targetHuashenSkill2 = dashboard->huashenSkill2Name();
 
-    QString selfHuashenGen;
-    QString selfHuashenSkill;
-    QString selfHuashenGen2;
-    QString selfHuashenSkill2;
-    if (m_perspectiveProxyPhoto != nullptr) {
-        selfHuashenGen = m_perspectiveProxyPhoto->huashenGeneralName();
-        selfHuashenSkill = m_perspectiveProxyPhoto->huashenSkillName();
-        selfHuashenGen2 = m_perspectiveProxyPhoto->huashenGeneral2Name();
-        selfHuashenSkill2 = m_perspectiveProxyPhoto->huashenSkill2Name();
-    }
-
     name2photo.remove(Self->objectName());
-    if (target != nullptr && m_perspectiveProxyPhoto != nullptr) {
-        m_perspectiveProxyPhoto->setPlayer(target);
-        m_perspectiveProxyPhoto->syncCardAreasFromPlayer();
+    if (target != nullptr && hostPhoto != nullptr) {
+        hostPhoto->setPlayer(target);
+        hostPhoto->syncCardAreasFromPlayer();
         if (target->isAlive()) {
-            m_perspectiveProxyPhoto->revivePlayer();
-            m_perspectiveProxyPhoto->syncRemovedVisualState();
-            // Restore role indicator to the target's actual role
+            hostPhoto->revivePlayer();
+            hostPhoto->syncRemovedVisualState();
+            // Restore the role indicator to the target's actual role
             if (isHegemonyGameMode(ServerInfo.GameMode))
-                m_perspectiveProxyPhoto->getHegemonyRoleComboBox()->fix(target->getRole() == "careerist" ? "careerist" : target->getRole());
+                hostPhoto->getHegemonyRoleComboBox()->fix(target->getRole() == "careerist" ? "careerist" : target->getRole());
             else
-                m_perspectiveProxyPhoto->getRoleComboBox()->fix(target->getRole());
+                hostPhoto->getRoleComboBox()->fix(target->getRole());
         } else {
-            m_perspectiveProxyPhoto->killPlayer();
-            m_perspectiveProxyPhoto->syncRemovedVisualState();
+            hostPhoto->killPlayer();
+            hostPhoto->syncRemovedVisualState();
         }
-        name2photo[target->objectName()] = m_perspectiveProxyPhoto;
+        name2photo[targetName] = hostPhoto;
     }
 
     dashboard->setPlayer(Self);
+    dashboard->refreshSpectateButtons();
     dashboard->syncContainerFromPlayer();
 
-    if (m_perspectiveProxyPhoto != nullptr) {
-        m_perspectiveProxyPhoto->stopHuaShen();
+    if (hostPhoto != nullptr) {
+        hostPhoto->stopHuaShen();
         if (!targetHuashenGen.isEmpty() || !targetHuashenGen2.isEmpty())
-            m_perspectiveProxyPhoto->startHuaShen(targetHuashenGen, targetHuashenSkill, targetHuashenGen2, targetHuashenSkill2);
+            hostPhoto->startHuaShen(targetHuashenGen, targetHuashenSkill, targetHuashenGen2, targetHuashenSkill2);
     }
     // syncContainerFromPlayer already called stopHuaShen
-    if (!selfHuashenGen.isEmpty() || !selfHuashenGen2.isEmpty())
-        dashboard->startHuaShen(selfHuashenGen, selfHuashenSkill, selfHuashenGen2, selfHuashenSkill2);
-
-    photos = m_originalPhotosOrder;
-
-    m_perspectiveProxyPhoto = nullptr;
-    m_perspectiveTargetName.clear();
-    m_isPerspectiveSwitched = false;
-    m_perspectiveSource = PerspectiveSourceNone;
-    m_originalPhotosOrder.clear();
+    if (!m_selfHuashenGen.isEmpty() || !m_selfHuashenGen2.isEmpty())
+        dashboard->startHuaShen(m_selfHuashenGen, m_selfHuashenSkill, m_selfHuashenGen2, m_selfHuashenSkill2);
+    m_selfHuashenGen.clear();
+    m_selfHuashenSkill.clear();
+    m_selfHuashenGen2.clear();
+    m_selfHuashenSkill2.clear();
 
     refreshItem2PlayerMap();
     updateTable();
+    clearSkillButtons();
+    updateSkillButtons();
     applyPerspectiveInputLock(false);
-    dashboard->killPlayer();
-    dashboard->syncRemovedVisualState();
-    dashboard->setDeathColor();
+    if (Self->isAlive()) {
+        // A replay can switch views while our own character is still alive.
+        dashboard->revivePlayer();
+        dashboard->syncRemovedVisualState();
+    } else {
+        dashboard->killPlayer();
+        dashboard->syncRemovedVisualState();
+        dashboard->setDeathColor();
+    }
 }
 
 const ClientPlayer *RoomScene::dashboardPlayer() const
@@ -5640,16 +5775,80 @@ void RoomScene::refreshItem2PlayerMap()
     }
 }
 
+void RoomScene::switchPerspective(const QString &targetName)
+{
+    // A replay has no server to answer a perspective request, so apply it here.
+    // Defer it: rebinding the dashboard and rebuilding the table while the mouse
+    // event that asked for it is still being delivered crashed when the main
+    // view was still alive.
+    if (ClientInstance->getReplayer() != nullptr) {
+        QTimer::singleShot(0, this, [this, targetName]() {
+            if (ClientInstance != nullptr && ClientInstance->getReplayer() != nullptr)
+                ClientInstance->switchPerspectiveLocally(targetName);
+        });
+        return;
+    }
+
+    ClientInstance->requestPerspectiveSwitch(targetName);
+}
+
+void RoomScene::cycleSpectate(int step)
+{
+    const QList<const ClientPlayer *> players = ClientInstance->getPlayers();
+    const QString current = m_isPerspectiveSwitched ? m_perspectiveTargetName : QString();
+    const int count = players.size();
+    if (count == 0)
+        return;
+
+    int start = 0;
+    if (current.isEmpty()) {
+        // Not watching anyone yet: start from my own seat so the first press
+        // lands on the neighbour rather than the first player of the table.
+        for (int i = 0; i < count; i++) {
+            if (players.at(i) == Self) {
+                start = i;
+                break;
+            }
+        }
+    } else {
+        for (int i = 0; i < count; i++) {
+            if (players.at(i)->objectName() == current) {
+                start = i;
+                break;
+            }
+        }
+    }
+
+    for (int offset = 1; offset <= count; offset++) {
+        int index = (start + step * offset) % count;
+        if (index < 0)
+            index += count;
+
+        const ClientPlayer *candidate = players.at(index);
+        if (candidate == Self || !candidate->isAlive())
+            continue;
+        if (candidate->objectName() == current)
+            continue;
+
+        switchPerspective(candidate->objectName());
+        return;
+    }
+}
+
 void RoomScene::applyPerspectiveInputLock(bool locked)
 {
     m_perspectiveInputLocked = locked;
     if (locked) {
-        dashboard->disableAllCards();
         foreach (QSanSkillButton *btn, m_skillButtons)
-            btn->setEnabled(false);
+            // QSanSkillButton blocks setEnabled(false) for skills that do not
+            // allow it; the base call still paints the disabled state.
+            btn->QSanButton::setEnabled(false);
         ok_button->setEnabled(false);
         cancel_button->setEnabled(false);
         discard_button->setEnabled(false);
     }
-    // On unlock, updateStatus normal flow restores widget states
+    // Cards and equip-skill buttons have to be greyed out one by one: disabling
+    // the container alone blocks clicks but keeps the bright artwork. Children
+    // keep their own flags, so unlocking lets updateStatus restore them.
+    dashboard->setPerspectiveDisabled(locked);
 }

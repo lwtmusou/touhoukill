@@ -234,6 +234,11 @@ QWidget *ServerDialog::createAdvancedTab()
     disable_chat_checkbox = new QCheckBox(tr("Disable chat"));
     disable_chat_checkbox->setChecked(Config.DisableChat);
 
+    record_omniscient_checkbox = new QCheckBox(tr("Record omniscient information"));
+    record_omniscient_checkbox->setToolTip(tr("<font color=#FFFF33>Replays will contain every player's hand cards and roles. "
+                                              "Use them for local review only and do not share them.</font>"));
+    record_omniscient_checkbox->setChecked(Config.value("RecordOmniscient", true).toBool());
+
     prevent_awaken_below3_checkbox = new QCheckBox(tr("Prevent maxhp being less than 3 for awaken skills"));
     prevent_awaken_below3_checkbox->setChecked(Config.PreventAwakenBelow3);
     prevent_awaken_below3_checkbox->setEnabled(false);
@@ -251,6 +256,7 @@ QWidget *ServerDialog::createAdvancedTab()
 
     layout->addWidget(forbid_same_ip_checkbox);
     layout->addWidget(disable_chat_checkbox);
+    layout->addWidget(record_omniscient_checkbox);
     layout->addLayout(HLay(random_seat_checkbox, assign_latest_general_checkbox));
     layout->addWidget(enable_cheat_checkbox);
     layout->addWidget(free_choose_checkbox);
@@ -902,6 +908,7 @@ bool ServerDialog::config()
     Config.FreeAssignSelf = Config.EnableCheat && free_assign_self_checkbox->isChecked() && free_assign_checkbox->isEnabled();
     Config.ForbidSIMC = forbid_same_ip_checkbox->isChecked();
     Config.DisableChat = disable_chat_checkbox->isChecked();
+    Config.setValue("RecordOmniscient", record_omniscient_checkbox->isChecked());
     if (Config.MaxHpScheme == 0) {
         Config.PreventAwakenBelow3 = false;
     } else {
@@ -1217,6 +1224,11 @@ void Server::processRequest(const char *request)
 
     ServerPlayer *player = current->addSocket(socket);
     current->signup(player, screen_name, avatar, false);
+
+    // Newer clients carry their own four spectate switches after the avatar, so
+    // each machine keeps its own preferences instead of the host's last values.
+    if (body.size() >= 7)
+        current->applySpectateDefaults(player, body.at(3).toBool(), body.at(4).toBool(), body.at(5).toBool(), body.at(6).toBool());
 }
 
 void Server::cleanupSimc()

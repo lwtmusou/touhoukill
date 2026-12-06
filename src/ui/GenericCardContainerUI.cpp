@@ -511,6 +511,18 @@ void PlayerCardContainer::showPile()
         }
         if (card_ids.isEmpty() || card_ids.contains(-1))
             return;
+        // The grain under a wooden ox is secret to everyone but its owner. A replay
+        // recorded from a spectator carries the real ids (the recorder was watching
+        // with the hand revealed), so without the omniscient switch the shown pile
+        // stays a stack of placeholders, exactly like a hidden hand.
+        if (button->objectName() == "wooden_ox" && player != Self
+            && ClientInstance->getReplayer() != nullptr && !ClientInstance->omniscientView()) {
+            QList<int> unknownIds;
+            for (int i = 0; i < card_ids.length(); i++)
+                unknownIds << Card::S_UNKNOWN_CARD_ID;
+            RoomSceneInstance->showPile(unknownIds, button->objectName(), player);
+            return;
+        }
         RoomSceneInstance->showPile(card_ids, button->objectName(), player);
     }
 }
@@ -972,6 +984,9 @@ QPixmap PlayerCardContainer::_getEquipPixmap(const EquipCard *equip)
     equipIcon.fill(Qt::transparent);
     QPainter painter(&equipIcon);
     // icon / background
+    // Broken equips use the skin's own overlay: S_SKIN_KEY_EQUIP_BROKEN_ICON maps to
+    // small-equips/blank.png, the translucent white block drawn over the equip icon.
+    // Keep the vanilla look; do not replace it with a custom dark mask.
     if (!m_player->isBrokenEquip(equip->getEffectiveId()))
         painter.drawPixmap(_m_layout->m_equipImageArea, _getPixmap(QSanRoomSkin::S_SKIN_KEY_EQUIP_ICON, equip->objectName()));
     else
@@ -1495,8 +1510,11 @@ void PlayerCardContainer::revivePlayer()
 {
     _m_votesGot = 0;
     _m_groupMain->setGraphicsEffect(nullptr);
-    Q_ASSERT(_m_deathIcon);
-    _m_deathIcon->hide();
+    // The death icon is created lazily by killPlayer(). Spectating binds a living
+    // player onto a container that was never killed (a replay, or the big panel of
+    // an alive local player), so "revive" can legitimately have nothing to hide.
+    if (_m_deathIcon != nullptr)
+        _m_deathIcon->hide();
     refresh();
 }
 

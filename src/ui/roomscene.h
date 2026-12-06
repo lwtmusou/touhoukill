@@ -113,6 +113,9 @@ public slots:
     void setTime(int secs);
     void setSpeed(qreal speed);
 
+signals:
+    void omniscient_toggled();
+
 protected:
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
     static const int S_BUTTON_GAP = 3;
@@ -167,7 +170,6 @@ protected:
 class RoomScene : public QGraphicsScene
 {
     Q_OBJECT
-
 public:
     // Perspective source types for UI layer
     enum PerspectiveSource
@@ -201,6 +203,10 @@ public:
     {
         return m_perspectiveInputLocked;
     }
+
+    // Switches this client's view to another seat. A replay has no server to
+    // answer the request, so it is handled locally there.
+    void switchPerspective(const QString &targetName);
 
     inline bool isCancelButtonEnabled() const
     {
@@ -243,6 +249,8 @@ public slots:
     void chooseRole(const QString &scheme, const QStringList &roles);
     void chooseDirection();
     void chooseTriggerOrder(const QVariantList &options, bool optional);
+
+    void toggleOmniscientView();
 
     void bringToFront(QGraphicsItem *item);
     void arrangeSeats(const QList<const ClientPlayer *> &seats);
@@ -310,6 +318,7 @@ private:
     const ClientPlayer *dashboardPlayer() const;
     void refreshItem2PlayerMap();
     void applyPerspectiveInputLock(bool locked);
+    void cycleSpectate(int step);
     QMap<int, QList<QList<CardItem *>>> _m_cardsMoveStash;
     Button *add_robot;
     Button *fill_robots;
@@ -339,12 +348,15 @@ private:
     QList<QGraphicsPixmapItem *> role_items;
     CardContainer *card_container;
     CardContainer *pileContainer;
-    Photo *m_perspectiveProxyPhoto = nullptr;
     bool m_isPerspectiveSwitched = false;
     bool m_perspectiveInputLocked = false;
     PerspectiveSource m_perspectiveSource = PerspectiveSourceNone;
-    QList<Photo *> m_originalPhotosOrder;
     QString m_perspectiveTargetName;
+    // Our own hua-shen look, saved while the dashboard shows the watched seat.
+    QString m_selfHuashenGen;
+    QString m_selfHuashenSkill;
+    QString m_selfHuashenGen2;
+    QString m_selfHuashenSkill2;
 
     QList<QSanSkillButton *> m_skillButtons;
 
@@ -480,6 +492,8 @@ private:
 private slots:
     void fillCards(const QList<int> &card_ids, const QList<int> &disabled_ids = QList<int>(), const QList<int> &shownHandcard_ids = QList<int>());
     void updateSkillButtons();
+    void clearSkillButtons();
+    ClientPlayer *skillOwner();
     void acquireSkill(const ClientPlayer *player, const QString &skill_name, const bool &head = true);
     void updateSelectedTargets();
     void updateTrustButton();
@@ -548,6 +562,9 @@ private slots:
     void skillInvalidityChange(ClientPlayer *player);
 
     void onPerspectiveChanged(const QString &targetName, const QList<int> &handCardIds, const QVariantMap &piles);
+    void onSpectateMuteConfirm(const QString &targetName);
+    void onSpectateMuteChanged(bool muted, const QString &sourceName);
+    void onSpectateDenied(int reason, const QString &targetName);
 
     // Perspective view
     void enterPerspectiveView(const QString &targetName, PerspectiveSource source, bool lockInput);
@@ -557,6 +574,9 @@ signals:
     void restart();
     void return_to_start();
     void cancel_role_box_expanding();
+    // Replaying with the omniscient switch flipped needs a fresh client: hidden
+    // cards can only be revealed while the record is being fed in again.
+    void replay_omniscient_toggled();
 };
 
 extern RoomScene *RoomSceneInstance;

@@ -151,7 +151,14 @@ enum CommandType
     S_COMMAND_PRESHOW,
     S_COMMAND_DISABLE_SHOW,
     S_COMMAND_PERSPECTIVE_REQUEST, // Client -> Server: request to switch perspective (dead players only for spectate)
-    S_COMMAND_PERSPECTIVE_SYNC // Server -> Client: full visible state snapshot of the perspective target
+    S_COMMAND_PERSPECTIVE_SYNC, // Server -> Client: full visible state snapshot of the perspective target
+    S_COMMAND_SPECTATE_SETTINGS, // Client -> Server: update my own spectate settings
+    S_COMMAND_SPECTATE_SETTINGS_SYNC, // Server -> Client: my own spectate settings
+    S_COMMAND_SPECTATE_VIEWERS, // Server -> Client: who is currently watching me
+    S_COMMAND_SPECTATE_KICK, // Client -> Server: drop one viewer watching me
+    S_COMMAND_SPECTATE_MUTE, // Server -> Client: my speaking state was changed by a spectate ban
+    S_COMMAND_OMNISCIENT_PATCH, // Server -> Client: full card ids hidden from this recording, sent right before game over
+    S_COMMAND_SPECTATE_DENIED // Server -> Client: the target refuses being watched, args are [reason, targetName]
 };
 
 enum GameEventType

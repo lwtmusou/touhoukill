@@ -3,6 +3,7 @@
 
 #include <QAtomicPointer>
 #include <QMutex>
+#include <QSet>
 #include <QStack>
 #include <QWaitCondition>
 
@@ -60,6 +61,24 @@ public:
         PerspectiveSource source;
     };
 
+    // Per-player spectate permissions. Everyone owns one entry; A's settings never
+    // touch B's.
+    struct SpectateSettings
+    {
+        SpectateSettings()
+            : handVisible(true)
+            , roleVisible(true)
+            , allowSpectate(true)
+            , allowSpeak(true)
+        {
+        }
+
+        bool handVisible;
+        bool roleVisible;
+        bool allowSpectate;
+        bool allowSpeak;
+    };
+
     friend class RoomThread;
     friend class RoomThread3v3;
     friend class RoomThreadXMode;
@@ -71,6 +90,7 @@ public:
     explicit Room(QObject *parent, const QString &mode);
     ~Room() override;
     ServerPlayer *addSocket(ClientSocket *socket);
+    void applySpectateDefaults(ServerPlayer *player, bool handVisible, bool roleVisible, bool allowSpectate, bool allowSpeak);
 
     inline int getId() const
     {
@@ -517,7 +537,11 @@ private:
         bool m_is_last_handcard;
     };
 
-    int _m_lastMovementId;
+    // One id per cards move, never reused: the omniscient patch is keyed by it.
+    // A move's lost phase opens the id and its got phase closes the same one;
+    // moves nest, so the open ids are kept on a stack.
+    int _m_moveSerial;
+    QList<int> _m_openMoveIds;
     void _fillMoveInfo(CardsMoveStruct &moves) const;
     QList<CardsMoveOneTimeStruct> _mergeMoves(const QList<CardsMoveStruct> &cards_moves);
     QList<CardsMoveStruct> _separateMoves(const QList<CardsMoveOneTimeStruct> &moveOneTimes);
@@ -584,6 +608,28 @@ private:
     void sendPerspectiveSync(ServerPlayer *viewer, ServerPlayer *target);
     void clearPerspectiveViewer(ServerPlayer *viewer);
     void clearAllPerspectiveViewersOf(ServerPlayer *target);
+
+    // Spectate permissions and speaking bans
+    QMap<ServerPlayer *, SpectateSettings> m_spectateSettings;
+    // What each seat's own client asked for at signup. Unlike m_spectateSettings
+    // this survives clearSpectateState(), so a new game starts from each player's
+    // own choice instead of a value shared by the whole machine.
+    QMap<ServerPlayer *, SpectateSettings> m_spectateDefaults;
+    QMap<ServerPlayer *, QSet<ServerPlayer *>> m_speakingBans; // viewer -> targets banning him
+    SpectateSettings &spectateSettingsOf(ServerPlayer *player);
+    void sendSpectateSettings(ServerPlayer *player);
+    void notifySpectateViewers(ServerPlayer *target);
+    void setSpeakingBanned(ServerPlayer *viewer, ServerPlayer *target, bool banned);
+    bool isSpeakingBanned(ServerPlayer *viewer, ServerPlayer *target) const;
+    bool isSpeakingBanned(ServerPlayer *viewer) const;
+    void clearSpectateState();
+    void spectateSettingsCommand(ServerPlayer *player, const QVariant &arg);
+    void spectateKickCommand(ServerPlayer *player, const QVariant &arg);
+
+    // Omniscient replay: every card id hidden from the recording, plus roles.
+    bool m_recordOmniscient;
+    QList<QPair<int, QList<int>>> m_omniscientMoves;
+    void sendOmniscientPatch();
 
     // Command proxy interface (skeleton for future Control mode)
     ServerPlayer *getCommandProxy(ServerPlayer *player) const;

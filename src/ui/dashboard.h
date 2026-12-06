@@ -17,6 +17,7 @@
 #include <QComboBox>
 #include <QGraphicsLinearLayout>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMutex>
 #include <QPropertyAnimation>
 #include <QPushButton>
@@ -90,6 +91,16 @@ public:
     void disableAllCards();
     void enableCards();
     void enableAllCards();
+    // Rebuilds the hand area from the player's handcard count and the cards we
+    // actually know. While watching someone else, the incremental add/remove
+    // path cannot work: hidden cards arrive as S_UNKNOWN_CARD_ID placeholders.
+    void rebuildHandCards();
+    // Greys out everything that belongs to the player we borrowed the dashboard
+    // from; children keep their own flags so unlocking restores them.
+    void setPerspectiveDisabled(bool disabled);
+    // Catches both mouse buttons on the "being watched" popup, because QMenu
+    // never emits customContextMenuRequested for its own items.
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
     void adjustCards(bool playAnimation = true);
 
@@ -150,6 +161,10 @@ public slots:
     void beginSorting();
     void reverseSelection();
     void cancelNullification();
+    void openSpectateSettings();
+    void openSpectateViewers();
+    void kickSpectatorAction(QAction *action);
+    void refreshSpectateButtons();
     void skillButtonActivated();
     void skillButtonDeactivated();
     void selectAll();
@@ -164,6 +179,9 @@ public slots:
 #endif
     void onCardItemHover();
     void onCardItemLeaveHover();
+
+    QSanInvokeSkillDock *getSkillDock() const { return _m_skillDock; }
+    QSanInvokeSkillDock *getRightSkillDock() const { return _m_rightSkillDock; }
 
 protected:
     void _createExtraButtons();
@@ -245,6 +263,11 @@ protected:
     QSanButton *m_btnReverseSelection;
     QSanButton *m_btnSortHandcard;
     QSanButton *m_btnNoNullification;
+    QSanButton *m_btnSpectateSettings;
+    QSanButton *m_btnSpectateViewers;
+    QMenu *m_spectateViewersMenu;
+    // Remembered so cards rebuilt while watching someone stay locked.
+    bool m_perspectiveDisabled;
     QGraphicsPixmapItem *_m_leftFrame, *_m_middleFrame, *_m_rightFrame;
     // we can not draw bg directly _m_rightFrame because then it will always be
     // under avatar (since it's avatar's parent).
@@ -259,6 +282,7 @@ protected:
 
     QSanInvokeSkillDock *_m_skillDock;
     QSanInvokeSkillDock *_m_rightSkillDock; //hegemony
+
     const QSanRoomSkin::DashboardLayout *_dlayout;
 
     //for animated effects

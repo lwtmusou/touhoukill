@@ -52,7 +52,6 @@ public:
     };
 
     explicit Client(QObject *parent, const QString &filename = QString());
-    ~Client() override;
 
     // cheat functions
     void requestCheatGetOneCard(int card_id);
@@ -64,9 +63,29 @@ public:
 
     // other client requests
     void requestSurrender();
-    void requestPerspectiveSwitch(const QString &targetName);
+    void requestPerspectiveSwitch(const QString &targetName, bool acceptMute = false);
+    // Replays have no server: apply the switch here and refresh the scene.
+    void switchPerspectiveLocally(const QString &targetName);
     QString perspectiveTargetName() const { return m_perspectiveTargetName; }
     bool isPerspectiveActive() const { return !m_perspectiveTargetName.isEmpty(); }
+    bool perspectiveHandVisible() const { return m_perspectiveHandVisible; }
+    bool hasOmniscientPatch() const { return !m_omniscientPayload.isEmpty(); }
+    QString omniscientPayload() const { return m_omniscientPayload; }
+    // Replay-only: show every card that was hidden when the record was made.
+    bool hasOmniscientData() const { return !m_omniscientSequence.isEmpty(); }
+    bool omniscientView() const { return m_omniscientView; }
+    void setOmniscientView(bool on);
+    bool isGameOver() const { return m_isGameOver; }
+
+    // Spectate permissions
+    void updateSpectateSettings(bool handVisible, bool roleVisible, bool allowSpectate, bool allowSpeak);
+    void kickSpectator(const QString &viewerName);
+    bool spectateHandVisible() const { return m_spectateHandVisible; }
+    bool spectateRoleVisible() const { return m_spectateRoleVisible; }
+    bool spectateAllowSpectate() const { return m_spectateAllowSpectate; }
+    bool spectateAllowSpeak() const { return m_spectateAllowSpeak; }
+    bool isSpectateMuted() const { return m_spectateMuted; }
+    QStringList spectateViewers() const { return m_spectateViewers; }
 
     void disconnectFromHost();
     void replyToServer(QSanProtocol::CommandType command, const QVariant &arg = QVariant());
@@ -132,6 +151,11 @@ public:
     void cardLimitation(const QVariant &limit);
     void disableShow(const QVariant &args);
     void perspectiveSync(const QVariant &arg);
+    void spectateSettingsSync(const QVariant &arg);
+    void spectateViewers(const QVariant &arg);
+    void spectateMute(const QVariant &arg);
+    void spectateDenied(const QVariant &arg);
+    void omniscientPatch(const QVariant &arg);
     void setNullification(const QVariant &str);
     void enableSurrender(const QVariant &enabled);
     void exchangeKnownCards(const QVariant &players);
@@ -284,7 +308,30 @@ private:
     // Perspective switching
     QString m_perspectiveTargetName;
     int m_lastPerspectiveSyncSerial;
+    bool m_perspectiveHandVisible; // whether the watched player's hand is shown to us
     QMap<QString, bool> m_savedPileOpenState; // true if the pile was already open before spectate sync
+
+    // Omniscient replay patch, assembled from chunked packets
+    QMap<int, QString> m_omniscientChunks;
+    int m_omniscientChunkTotal;
+    QString m_omniscientPayload;
+    bool m_omniscientView;
+    QHash<int, QList<int>> m_omniscientMoveIds;
+    // Recordings made before patches carried unique keys hold every move under
+    // id 0, so they are consumed in the order the server wrote them.
+    QList<QPair<int, QList<int>>> m_omniscientSequence;
+    bool m_omniscientSequential;
+    int m_omniscientCursor;
+    void parseOmniscientData(const QString &payload);
+    void applyOmniscientIds(int moveId, QList<CardsMoveStruct> &moves);
+
+    // Spectate permissions
+    bool m_spectateHandVisible;
+    bool m_spectateRoleVisible;
+    bool m_spectateAllowSpectate;
+    bool m_spectateAllowSpeak;
+    bool m_spectateMuted;
+    QStringList m_spectateViewers;
 
     void updatePileNum();
     QString setPromptList(const QStringList &text);
@@ -359,6 +406,13 @@ signals:
     void move_cards_got(int moveId, QList<CardsMoveStruct> moves);
 
     void perspective_changed(const QString &targetName, const QList<int> &handCardIds, const QVariantMap &piles);
+    void spectate_settings_changed();
+    void spectate_viewers_changed(const QStringList &viewers);
+    void spectate_mute_changed(bool muted, const QString &sourceName);
+    void spectate_mute_confirm(const QString &targetName);
+    // reason: 0 = the target refuses to be watched, 1 = the target just revoked
+    // the permission while we were already watching.
+    void spectate_denied(int reason, const QString &targetName);
 
     void skill_attached(const QString &skill_name, bool from_left);
     void skill_detached(const QString &skill_name, bool head = true);

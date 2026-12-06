@@ -10,6 +10,9 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QCommandLinkButton>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -71,6 +74,11 @@ Client::Client(QObject *parent, const QString &filename)
     m_callbacks[S_COMMAND_CARD_LIMITATION] = &Client::cardLimitation;
     m_callbacks[S_COMMAND_DISABLE_SHOW] = &Client::disableShow;
     m_callbacks[S_COMMAND_PERSPECTIVE_SYNC] = &Client::perspectiveSync;
+    m_callbacks[S_COMMAND_SPECTATE_SETTINGS_SYNC] = &Client::spectateSettingsSync;
+    m_callbacks[S_COMMAND_SPECTATE_VIEWERS] = &Client::spectateViewers;
+    m_callbacks[S_COMMAND_SPECTATE_MUTE] = &Client::spectateMute;
+    m_callbacks[S_COMMAND_SPECTATE_DENIED] = &Client::spectateDenied;
+    m_callbacks[S_COMMAND_OMNISCIENT_PATCH] = &Client::omniscientPatch;
     m_callbacks[S_COMMAND_NULLIFICATION_ASKED] = &Client::setNullification;
     m_callbacks[S_COMMAND_ENABLE_SURRENDER] = &Client::enableSurrender;
     m_callbacks[S_COMMAND_EXCHANGE_KNOWN_CARDS] = &Client::exchangeKnownCards;
@@ -138,6 +146,21 @@ Client::Client(QObject *parent, const QString &filename)
     m_noNullificationThisTime = false;
     m_noNullificationTrickName = ".";
     m_lastPerspectiveSyncSerial = 0;
+    m_omniscientChunkTotal = 0;
+    m_omniscientSequential = false;
+    m_omniscientCursor = 0;
+    // Only a replay can be omniscient; the switch survives the reload that the
+    // control bar triggers, which is why it lives in the config file.
+    m_omniscientView = !filename.isEmpty() && Config.value("ReplayOmniscient", false).toBool();
+    // A replay has no server to hand out the spectator's perspective, so the hands
+    // of everyone but us stay covered until the omniscient switch is turned on.
+    // Live games are told per viewer by the server.
+    m_perspectiveHandVisible = filename.isEmpty() || m_omniscientView;
+    m_spectateHandVisible = true;
+    m_spectateRoleVisible = true;
+    m_spectateAllowSpectate = true;
+    m_spectateAllowSpeak = true;
+    m_spectateMuted = false;
 
     Self = new ClientPlayer(this);
     Self->setScreenName(Config.UserName);
@@ -176,11 +199,6 @@ Client::Client(QObject *parent, const QString &filename)
 #else
     prompt_doc->setDefaultFont(QFont("SimHei"));
 #endif
-}
-
-Client::~Client()
-{
-    ClientInstance = nullptr;
 }
 
 void Client::updateCard(const QVariant &val)
@@ -309,6 +327,12 @@ void Client::signup()
         arg << QUrl(Config.HostAddress).path();
         arg << QString(Config.UserName.toUtf8().toBase64());
         arg << Config.UserAvatar;
+        // Carry this machine's own spectate switches, so joining a room starts
+        // from what the player chose here rather than from the host's values.
+        arg << Config.value("SpectateHandVisible", true).toBool();
+        arg << Config.value("SpectateRoleVisible", true).toBool();
+        arg << Config.value("SpectateAllowSpectate", true).toBool();
+        arg << Config.value("SpectateAllowSpeak", true).toBool();
         notifyServer(S_COMMAND_SIGNUP, arg);
     }
 }
@@ -394,7 +418,12 @@ void Client::setup(const QVariant &setup_json)
 
 void Client::disconnectFromHost()
 {
-    if (socket != nullptr) {
+    if (replayer != nullptr) {
+        // The counterpart of signup(): a replay client is fed by its replayer
+        // instead of a socket, so cutting it off means stopping the replayer.
+        replayer->stop();
+        replayer->wait();
+    } else if (socket != nullptr) {
         socket->disconnectFromHost();
         socket = nullptr;
     }
@@ -553,6 +582,13 @@ void Client::getCards(const QVariant &arg)
             return;
         move.from = getPlayer(move.from_player_name);
         move.to = getPlayer(move.to_player_name);
+        moves.append(move);
+    }
+
+    applyOmniscientIds(moveId, moves);
+
+    for (int i = 0; i < moves.size(); i++) {
+        CardsMoveStruct &move = moves[i];
         Player::Place dstPlace = move.to_place;
 
         if (dstPlace == Player::PlaceSpecial)
@@ -575,8 +611,6 @@ void Client::getCards(const QVariant &arg)
                 }
             }
         }
-
-        moves.append(move);
     }
     updatePileNum();
     emit move_cards_got(moveId, moves);
@@ -594,6 +628,13 @@ void Client::loseCards(const QVariant &arg)
             return;
         move.from = getPlayer(move.from_player_name);
         move.to = getPlayer(move.to_player_name);
+        moves.append(move);
+    }
+
+    applyOmniscientIds(moveId, moves);
+
+    for (int i = 0; i < moves.size(); i++) {
+        CardsMoveStruct &move = moves[i];
         Player::Place srcPlace = move.from_place;
         if (srcPlace == Player::PlaceSpecial)
             ((ClientPlayer *)move.from)->changePile(move.from_pile_name, false, move.card_ids);
@@ -610,8 +651,6 @@ void Client::loseCards(const QVariant &arg)
                     target->removeKnownHandCard(card_id);
             }
         }
-
-        moves.append(move);
     }
     updatePileNum();
     emit move_cards_lost(moveId, moves);
@@ -1333,13 +1372,199 @@ void Client::requestSurrender()
     onPlayerResponseCard(new SurrenderCard);
 }
 
-void Client::requestPerspectiveSwitch(const QString &targetName)
+void Client::requestPerspectiveSwitch(const QString &targetName, bool acceptMute)
 {
-    notifyServer(S_COMMAND_PERSPECTIVE_REQUEST, targetName);
+    JsonArray arg;
+    arg << targetName << acceptMute;
+    notifyServer(S_COMMAND_PERSPECTIVE_REQUEST, QVariant(arg));
+}
+
+void Client::switchPerspectiveLocally(const QString &targetName)
+{
+    if (m_perspectiveTargetName == targetName)
+        return;
+
+    m_perspectiveTargetName = targetName;
+    // Same signal the server-driven sync emits, so RoomScene rebuilds when needed.
+    emit perspective_changed(targetName, QList<int>(), QVariantMap());
+}
+
+void Client::updateSpectateSettings(bool handVisible, bool roleVisible, bool allowSpectate, bool allowSpeak)
+{
+    // Persist on this machine first: the next signup carries these four values.
+    Config.setValue("SpectateHandVisible", handVisible);
+    Config.setValue("SpectateRoleVisible", roleVisible);
+    Config.setValue("SpectateAllowSpectate", allowSpectate);
+    Config.setValue("SpectateAllowSpeak", allowSpeak);
+
+    JsonArray arg;
+    arg << handVisible << roleVisible << allowSpectate << allowSpeak;
+    notifyServer(S_COMMAND_SPECTATE_SETTINGS, QVariant(arg));
+}
+
+void Client::kickSpectator(const QString &viewerName)
+{
+    notifyServer(S_COMMAND_SPECTATE_KICK, viewerName);
+}
+
+void Client::omniscientPatch(const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+    if (args.size() < 3)
+        return;
+
+    const int seq = args.at(0).toInt();
+    const int total = args.at(1).toInt();
+    const QString chunk = args.at(2).toString();
+    if (total <= 0 || seq < 0 || seq >= total)
+        return;
+
+    if (m_omniscientChunkTotal != total) {
+        m_omniscientChunks.clear();
+        m_omniscientChunkTotal = total;
+    }
+
+    m_omniscientChunks[seq] = chunk;
+    if (m_omniscientChunks.size() < total)
+        return;
+
+    QString payload;
+    for (int i = 0; i < total; i++)
+        payload += m_omniscientChunks.value(i);
+    m_omniscientPayload = payload;
+    parseOmniscientData(payload);
+}
+
+void Client::setOmniscientView(bool on)
+{
+    m_omniscientView = on;
+    Config.setValue("ReplayOmniscient", on);
+}
+
+void Client::parseOmniscientData(const QString &payload)
+{
+    QJsonParseError error;
+    const QJsonDocument doc = QJsonDocument::fromJson(payload.toUtf8(), &error);
+    if (error.error != QJsonParseError::NoError || !doc.isObject())
+        return;
+
+    m_omniscientMoveIds.clear();
+    m_omniscientSequence.clear();
+    m_omniscientCursor = 0;
+    // Patches written before v2 have no usable key: every move was filed under
+    // id 0, so only the order of the list can tell them apart.
+    m_omniscientSequential = doc.object().value(QStringLiteral("v")).toInt(1) < 2;
+
+    const QJsonArray moves = doc.object().value(QStringLiteral("moves")).toArray();
+    for (int i = 0; i < moves.size(); i++) {
+        const QJsonArray pair = moves.at(i).toArray();
+        if (pair.size() != 2)
+            continue;
+
+        QList<int> ids;
+        const QJsonArray raw = pair.at(1).toArray();
+        for (int j = 0; j < raw.size(); j++)
+            ids << raw.at(j).toInt();
+        m_omniscientSequence.append(qMakePair(pair.at(0).toInt(), ids));
+        if (!m_omniscientSequential)
+            m_omniscientMoveIds.insert(pair.at(0).toInt(), ids);
+    }
+}
+
+void Client::applyOmniscientIds(int moveId, QList<CardsMoveStruct> &moves)
+{
+    if (!m_omniscientView)
+        return;
+
+    QList<int> ids;
+    if (m_omniscientSequential) {
+        while (m_omniscientCursor < m_omniscientSequence.size()
+               && m_omniscientSequence.at(m_omniscientCursor).first != moveId)
+            m_omniscientCursor++;
+        if (m_omniscientCursor >= m_omniscientSequence.size())
+            return;
+        ids = m_omniscientSequence.at(m_omniscientCursor).second;
+        m_omniscientCursor++;
+    } else {
+        if (!m_omniscientMoveIds.contains(moveId))
+            return;
+        ids = m_omniscientMoveIds.value(moveId);
+    }
+
+    int cursor = 0;
+    for (int i = 0; i < moves.size(); i++) {
+        QList<int> &card_ids = moves[i].card_ids;
+        for (int j = 0; j < card_ids.size(); j++) {
+            if (card_ids.at(j) == Card::S_UNKNOWN_CARD_ID && cursor < ids.size())
+                card_ids[j] = ids.at(cursor);
+            cursor++;
+        }
+    }
+}
+
+void Client::spectateSettingsSync(const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+    if (args.size() < 4)
+        return;
+
+    m_spectateHandVisible = args.at(0).toBool();
+    m_spectateRoleVisible = args.at(1).toBool();
+    m_spectateAllowSpectate = args.at(2).toBool();
+    m_spectateAllowSpeak = args.at(3).toBool();
+    if (args.size() > 4)
+        m_spectateMuted = args.at(4).toBool();
+
+    emit spectate_settings_changed();
+}
+
+void Client::spectateViewers(const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+
+    QStringList viewers;
+    foreach (const QVariant &viewer, args)
+        viewers << viewer.toString();
+
+    m_spectateViewers = viewers;
+    emit spectate_viewers_changed(viewers);
+}
+
+void Client::spectateMute(const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+    if (args.size() < 2)
+        return;
+
+    const int action = args.at(0).toInt();
+    const QString source = args.at(1).toString();
+
+    // 2 means the server wants the viewer to confirm before the ban is applied.
+    if (action == 2) {
+        emit spectate_mute_confirm(source);
+        return;
+    }
+
+    emit spectate_mute_changed(action == 0, source);
+}
+
+void Client::spectateDenied(const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+    if (args.size() < 2)
+        return;
+
+    emit spectate_denied(args.at(0).toInt(), args.at(1).toString());
 }
 
 void Client::perspectiveSync(const QVariant &arg)
 {
+    // A recording made by a spectator keeps the server's sync packets, and a
+    // replay has no server to arbitrate the view: replaying them would yank the
+    // local double-click choice back and forth. Replays switch locally only.
+    if (replayer != nullptr)
+        return;
+
     JsonArray args = arg.value<JsonArray>();
     if (args.size() < 5)
         return;
@@ -1350,6 +1575,9 @@ void Client::perspectiveSync(const QVariant &arg)
     m_lastPerspectiveSyncSerial = syncSerial;
 
     QString targetName = args[1].toString();
+    // The server tells us whether the watched hand is open to us; the dashboard
+    // needs it to decide between real faces and face-down placeholders.
+    m_perspectiveHandVisible = (args.size() > 5) ? args[5].toBool() : true;
 
     // Restore old perspective target's known hand cards and private piles.
     // Only reset piles that were not visible (including -1) before spectating; keep already-open piles unchanged.
@@ -1674,6 +1902,9 @@ void Client::gameOver(const QVariant &arg)
 
     if (winner == ".") {
         emit standoff();
+        // The room stays registered until the scenes have handled the notice:
+        // freezing a spectate view rebuilds card faces, and a card lookup with no
+        // room on this thread dereferences a null client (crash at game over).
         Sanguosha->unregisterRoom();
         return;
     }
@@ -1687,8 +1918,8 @@ void Client::gameOver(const QVariant &arg)
         p->setProperty("win", win);
     }
 
-    Sanguosha->unregisterRoom();
     emit game_over();
+    Sanguosha->unregisterRoom();
 }
 
 void Client::killPlayer(const QVariant &player_name)

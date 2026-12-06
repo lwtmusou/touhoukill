@@ -382,16 +382,23 @@ void Photo::playBattleArrayAnimations()
 
 void Photo::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
 {
-    if (Self != nullptr && m_player != nullptr && !Self->isAlive()) {
-        if (m_player->isAlive()) {
-            ClientInstance->requestPerspectiveSwitch(m_player->objectName());
-            return;
-        }
-        if (m_player == Self && RoomSceneInstance->isPerspectiveSwitched()) {
-            // Double-click own proxy Photo to exit perspective view
-            ClientInstance->requestPerspectiveSwitch(QString());
-            return;
-        }
+    // While we watch somebody else our own card sits in his seat; double-clicking
+    // it is the natural way back to our own view.
+    if (m_player == Self && RoomSceneInstance != nullptr && RoomSceneInstance->isPerspectiveSwitched()) {
+        RoomSceneInstance->switchPerspective(QString());
+        return;
     }
+
+    // Watching another seat: double-click it to take that view. A replay has no
+    // server and its players stay alive, so "you must be dead first" only applies
+    // to real games.
+    const bool replay = ClientInstance != nullptr && ClientInstance->getReplayer() != nullptr;
+    if (m_player != nullptr && m_player->isAlive() && m_player != Self
+        && (replay || (Self != nullptr && !Self->isAlive()))) {
+        if (RoomSceneInstance != nullptr)
+            RoomSceneInstance->switchPerspective(m_player->objectName());
+        return;
+    }
+
     PlayerCardContainer::mouseDoubleClickEvent(event);
 }

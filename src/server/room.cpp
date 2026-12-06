@@ -34,7 +34,7 @@ using namespace QSanProtocol;
 
 Room::Room(QObject *parent, const QString &mode)
     : QObject(parent)
-    , _m_lastMovementId(0)
+    , _m_moveSerial(0)
     , mode(mode)
     , current(nullptr)
     , pile1(Sanguosha->getRandomCards())
@@ -55,6 +55,7 @@ Room::Room(QObject *parent, const QString &mode)
     , provider(nullptr)
     , m_fillAGWho(nullptr)
     , m_perspectiveSyncSerial(0)
+    , m_recordOmniscient(Config.value("RecordOmniscient", true).toBool())
 {
     static int s_global_room_id = 0;
     _m_Id = s_global_room_id++;
@@ -110,6 +111,8 @@ void Room::initCallbacks()
     m_callbacks[S_COMMAND_NETWORK_DELAY_TEST] = &Room::networkDelayTestCommand;
     m_callbacks[S_COMMAND_PRESHOW] = &Room::processRequestPreshow;
     m_callbacks[S_COMMAND_PERSPECTIVE_REQUEST] = &Room::spectateCommand;
+    m_callbacks[S_COMMAND_SPECTATE_SETTINGS] = &Room::spectateSettingsCommand;
+    m_callbacks[S_COMMAND_SPECTATE_KICK] = &Room::spectateKickCommand;
 }
 
 ServerPlayer *Room::getCurrent() const
@@ -415,6 +418,13 @@ void Room::killPlayer(ServerPlayer *victim, DamageStruct *reason)
     // Clear all perspective viewers watching this dying player
     clearAllPerspectiveViewersOf(victim);
 
+    // Death also ends the mute this player imposed on everyone watching him
+    QList<ServerPlayer *> bannedViewers = m_speakingBans.keys();
+    foreach (ServerPlayer *viewer, bannedViewers) {
+        if (isSpeakingBanned(viewer, victim))
+            setSpeakingBanned(viewer, victim, false);
+    }
+
     thread->trigger(BeforeGameOverJudge, this, data);
     death = data.value<DeathStruct>();
 
@@ -549,6 +559,44 @@ QStringList Room::aliveRoles(ServerPlayer *except) const
     return roles;
 }
 
+void Room::sendOmniscientPatch()
+{
+    if (!m_recordOmniscient || m_omniscientMoves.isEmpty())
+        return;
+
+    // "v":2 marks patches whose keys are unique per move; older recordings all
+    // collapsed onto id 0 and are replayed by consuming the list in order.
+    QString payload = "{\"v\":2,\"moves\":[";
+    for (int i = 0; i < m_omniscientMoves.size(); i++) {
+        if (i > 0)
+            payload += ',';
+        payload += QString("[%1,[").arg(m_omniscientMoves.at(i).first);
+        const QList<int> &ids = m_omniscientMoves.at(i).second;
+        for (int j = 0; j < ids.size(); j++) {
+            if (j > 0)
+                payload += ',';
+            payload += QString::number(ids.at(j));
+        }
+        payload += "]]";
+    }
+    payload += "],\"roles\":[";
+    for (int i = 0; i < m_players.size(); i++) {
+        if (i > 0)
+            payload += ',';
+        payload += QString("[\"%1\",\"%2\"]").arg(m_players.at(i)->objectName()).arg(m_players.at(i)->getRole());
+    }
+    payload += "]}";
+
+    // A single packet is capped at 64 KB, so the payload travels in slices.
+    const int chunk_size = 30000;
+    const int total = (payload.size() + chunk_size - 1) / chunk_size;
+    for (int seq = 0; seq < total; seq++) {
+        JsonArray body;
+        body << seq << total << payload.mid(seq * chunk_size, chunk_size);
+        doBroadcastNotify(S_COMMAND_OMNISCIENT_PATCH, body);
+    }
+}
+
 void Room::gameOver(const QString &winner, bool isSurrender)
 {
     QStringList all_roles;
@@ -586,6 +634,11 @@ void Room::gameOver(const QString &winner, bool isSurrender)
 
     JsonArray arg;
     arg << winner << JsonUtils::toJsonArray(all_roles);
+
+    // Must precede S_COMMAND_GAME_OVER: the client disconnects as soon as it
+    // receives that packet, so anything sent afterwards never arrives.
+    sendOmniscientPatch();
+
     doBroadcastNotify(S_COMMAND_GAME_OVER, arg);
     throw GameFinished;
 }
@@ -3778,6 +3831,16 @@ void Room::speakCommand(ServerPlayer *player, const QVariant &arg)
         doNotify(player, S_COMMAND_SPEAK, nbbody); \
     } while (false)
     bool broadcast = true;
+
+    // A viewer who accepted a muted target cannot speak until every such ban is lifted.
+    if ((player != nullptr) && isSpeakingBanned(player)) {
+        JsonArray nbbody;
+        nbbody << player->objectName();
+        nbbody << QString(tr("You are muted while spectating a player who does not allow viewer speech.").toUtf8().toBase64());
+        doNotify(player, S_COMMAND_SPEAK, nbbody);
+        return;
+    }
+
     if ((player != nullptr) && Config.EnableCheat) {
         QString sentence = QString::fromUtf8(QByteArray::fromBase64(arg.toString().toLatin1()));
         if (sentence == ".BroadcastRoles") {
@@ -4566,6 +4629,12 @@ void Room::startGame()
         m_players.at(i)->setNext(m_players.at(i + 1));
     m_players.last()->setNext(m_players.first());
 
+    clearSpectateState();
+    m_omniscientMoves.clear();
+    _m_openMoveIds.clear();
+    foreach (ServerPlayer *player, m_players)
+        sendSpectateSettings(player);
+
     //step1 : player set  MaxHP and CompanionEffect
     foreach (ServerPlayer *player, m_players) {
         Q_ASSERT(player->getGeneral());
@@ -5260,11 +5329,23 @@ bool Room::notifyMoveCards(bool isLostPhase, QList<CardsMoveStruct> cards_moves,
 
     // Notify clients
     int moveId = 0;
-    if (isLostPhase)
-        moveId = _m_lastMovementId++;
-    else
-        moveId = --_m_lastMovementId;
-    Q_ASSERT(_m_lastMovementId >= 0);
+    if (isLostPhase) {
+        moveId = ++_m_moveSerial;
+        _m_openMoveIds.append(moveId);
+    } else {
+        Q_ASSERT(!_m_openMoveIds.isEmpty());
+        moveId = _m_openMoveIds.isEmpty() ? ++_m_moveSerial : _m_openMoveIds.takeLast();
+    }
+
+    // The lost and the got phase carry the same cards, so one entry per move is
+    // enough for the replay to recover the ids that were hidden from the recorder.
+    if (m_recordOmniscient && isLostPhase) {
+        QList<int> hidden;
+        foreach (const CardsMoveStruct &move, cards_moves)
+            hidden << move.card_ids;
+        m_omniscientMoves.append(qMakePair(moveId, hidden));
+    }
+
     foreach (ServerPlayer *player, players) {
         if (player->isOffline())
             continue;
@@ -5297,7 +5378,8 @@ bool Room::notifyMoveCards(bool isLostPhase, QList<CardsMoveStruct> cards_moves,
             // Perspective viewer can see all card moves involving the perspective target
             if (!isOpen) {
                 ServerPlayer *perspectiveTarget = getPerspectiveTarget(player);
-                if (perspectiveTarget != nullptr && (from == perspectiveTarget || to == perspectiveTarget))
+                if (perspectiveTarget != nullptr && (from == perspectiveTarget || to == perspectiveTarget)
+                    && spectateSettingsOf(perspectiveTarget).handVisible)
                     isOpen = true;
             }
 
@@ -5316,7 +5398,16 @@ void Room::spectateCommand(ServerPlayer *player, const QVariant &arg)
     if (player->isAlive())
         return;
 
+    // The request carries [targetName, acceptMute]; an empty name means "stop watching".
     QString targetName = arg.toString();
+    bool acceptMute = false;
+    if (arg.userType() == QMetaType::QVariantList) {
+        JsonArray args = arg.value<JsonArray>();
+        if (!args.isEmpty())
+            targetName = args.first().toString();
+        if (args.size() > 1)
+            acceptMute = args.at(1).toBool();
+    }
 
     if (targetName.isEmpty()) {
         clearPerspectiveViewer(player);
@@ -5338,6 +5429,27 @@ void Room::spectateCommand(ServerPlayer *player, const QVariant &arg)
     if (target == nullptr || !target->isAlive())
         return;
 
+    const SpectateSettings &settings = spectateSettingsOf(target);
+
+    if (!settings.allowSpectate) {
+        JsonArray body;
+        body << 0 << target->objectName();
+        doNotify(player, S_COMMAND_SPECTATE_DENIED, body);
+        return;
+    }
+
+    // Watching someone who muted his viewers locks this viewer's speech until that
+    // player lifts the ban. It is never released by switching to another target.
+    if (!settings.allowSpeak && !isSpeakingBanned(player, target)) {
+        if (!acceptMute) {
+            JsonArray body;
+            body << 2 << target->objectName();
+            doNotify(player, S_COMMAND_SPECTATE_MUTE, body);
+            return;
+        }
+        setSpeakingBanned(player, target, true);
+    }
+
     if (m_perspectiveViewers.contains(player))
         clearPerspectiveViewer(player);
 
@@ -5350,6 +5462,7 @@ void Room::addPerspectiveViewer(ServerPlayer *viewer, ServerPlayer *target, Pers
     if (viewer == nullptr || target == nullptr)
         return;
     m_perspectiveViewers[viewer] = PerspectiveEntry(target, source);
+    notifySpectateViewers(target);
 }
 
 Room::PerspectiveSource Room::getPerspectiveSource(ServerPlayer *viewer) const
@@ -5361,41 +5474,67 @@ void Room::sendPerspectiveSync(ServerPlayer *viewer, ServerPlayer *target)
 {
     m_perspectiveSyncSerial++;
 
+    const SpectateSettings &settings = spectateSettingsOf(target);
+
     JsonArray arg;
     arg << m_perspectiveSyncSerial;
     arg << target->objectName();
-    arg << JsonUtils::toJsonArray(target->handCards());
+
+    QList<int> handCards;
+    if (settings.handVisible) {
+        handCards = target->handCards();
+    } else {
+        for (int i = 0; i < target->getHandcardNum(); i++)
+            handCards << Card::S_UNKNOWN_CARD_ID;
+    }
+    arg << JsonUtils::toJsonArray(handCards);
 
     JsonObject pilesObj;
-    foreach (const QString &pileName, target->getPileNames())
-        pilesObj[pileName] = JsonUtils::toJsonArray(target->getPile(pileName));
+    foreach (const QString &pileName, target->getPileNames()) {
+        if (settings.handVisible) {
+            pilesObj[pileName] = JsonUtils::toJsonArray(target->getPile(pileName));
+        } else {
+            QList<int> unknown;
+            for (int i = 0; i < target->getPile(pileName).size(); i++)
+                unknown << Card::S_UNKNOWN_CARD_ID;
+            pilesObj[pileName] = JsonUtils::toJsonArray(unknown);
+        }
+    }
     arg << QVariant(pilesObj);
 
     // Modified card info, reusing notifyUpdateCard's serialization format
     JsonArray modifiedCards;
-    auto appendModified = [&](int cardId) {
-        Card *card = getCard(cardId);
-        if (card != nullptr && card->isModified()) {
-            JsonArray cardInfo;
-            cardInfo << cardId << card->getSuit() << card->getNumber() << card->getClassName() << card->getSkillName() << card->objectName()
-                     << JsonUtils::toJsonArray(card->getFlags());
-            modifiedCards << QVariant(cardInfo);
-        }
-    };
-    foreach (int cardId, target->handCards())
-        appendModified(cardId);
-    foreach (const QString &pileName, target->getPileNames()) {
-        foreach (int cardId, target->getPile(pileName))
+    if (settings.handVisible) {
+        auto appendModified = [&](int cardId) {
+            Card *card = getCard(cardId);
+            if (card != nullptr && card->isModified()) {
+                JsonArray cardInfo;
+                cardInfo << cardId << card->getSuit() << card->getNumber() << card->getClassName() << card->getSkillName() << card->objectName()
+                         << JsonUtils::toJsonArray(card->getFlags());
+                modifiedCards << QVariant(cardInfo);
+            }
+        };
+        foreach (int cardId, target->handCards())
             appendModified(cardId);
+        foreach (const QString &pileName, target->getPileNames()) {
+            foreach (int cardId, target->getPile(pileName))
+                appendModified(cardId);
+        }
     }
     arg << QVariant(modifiedCards);
+    // 6th field: whether this hand is open to the viewer. The client uses it to
+    // render real faces (true) or face-down placeholders (false) while watching.
+    arg << settings.handVisible;
 
+    if (settings.roleVisible)
+        notifyProperty(viewer, target, "role", target->getRole());
     notifyProperty(viewer, target, "chaoren");
     doNotify(viewer, S_COMMAND_PERSPECTIVE_SYNC, arg);
 }
 
 void Room::clearPerspectiveViewer(ServerPlayer *viewer)
 {
+    ServerPlayer *target = getPerspectiveTarget(viewer);
     m_perspectiveViewers.remove(viewer);
 
     m_perspectiveSyncSerial++;
@@ -5406,6 +5545,9 @@ void Room::clearPerspectiveViewer(ServerPlayer *viewer)
     arg << QVariant(JsonObject());
     arg << QVariant(JsonArray());
     doNotify(viewer, S_COMMAND_PERSPECTIVE_SYNC, arg);
+
+    if (target != nullptr)
+        notifySpectateViewers(target);
 }
 
 void Room::clearAllPerspectiveViewersOf(ServerPlayer *target)
@@ -5423,6 +5565,170 @@ QList<ServerPlayer *> Room::getPerspectiveViewersOf(ServerPlayer *target) const
             result << it.key();
     }
     return result;
+}
+
+void Room::applySpectateDefaults(ServerPlayer *player, bool handVisible, bool roleVisible, bool allowSpectate, bool allowSpeak)
+{
+    SpectateSettings settings;
+    settings.handVisible = handVisible;
+    settings.roleVisible = roleVisible;
+    settings.allowSpectate = allowSpectate;
+    settings.allowSpeak = allowSpeak;
+
+    m_spectateDefaults.insert(player, settings);
+    m_spectateSettings.insert(player, settings);
+}
+
+Room::SpectateSettings &Room::spectateSettingsOf(ServerPlayer *player)
+{
+    auto it = m_spectateSettings.find(player);
+    if (it != m_spectateSettings.end())
+        return it.value();
+
+    // First time this seat appears: start from what its own client remembered.
+    auto def = m_spectateDefaults.find(player);
+    if (def != m_spectateDefaults.end()) {
+        it = m_spectateSettings.insert(player, def.value());
+        return it.value();
+    }
+
+    // A client that does not carry the four switches (older build) falls back to
+    // whatever this machine stored last.
+    SpectateSettings settings;
+    settings.handVisible = Config.value("SpectateHandVisible", true).toBool();
+    settings.roleVisible = Config.value("SpectateRoleVisible", true).toBool();
+    settings.allowSpectate = Config.value("SpectateAllowSpectate", true).toBool();
+    settings.allowSpeak = Config.value("SpectateAllowSpeak", true).toBool();
+    it = m_spectateSettings.insert(player, settings);
+    return it.value();
+}
+
+void Room::sendSpectateSettings(ServerPlayer *player)
+{
+    const SpectateSettings &settings = spectateSettingsOf(player);
+
+    JsonArray arg;
+    arg << settings.handVisible << settings.roleVisible << settings.allowSpectate << settings.allowSpeak;
+    arg << isSpeakingBanned(player);
+    doNotify(player, S_COMMAND_SPECTATE_SETTINGS_SYNC, arg);
+}
+
+void Room::notifySpectateViewers(ServerPlayer *target)
+{
+    JsonArray arg;
+    foreach (ServerPlayer *viewer, getPerspectiveViewersOf(target))
+        arg << viewer->objectName();
+    doNotify(target, S_COMMAND_SPECTATE_VIEWERS, arg);
+}
+
+void Room::setSpeakingBanned(ServerPlayer *viewer, ServerPlayer *target, bool banned)
+{
+    if (banned) {
+        m_speakingBans[viewer].insert(target);
+    } else {
+        auto it = m_speakingBans.find(viewer);
+        if (it != m_speakingBans.end()) {
+            it->remove(target);
+            if (it->isEmpty())
+                m_speakingBans.erase(it);
+        }
+    }
+
+    JsonArray arg;
+    arg << (banned ? 0 : 1) << target->objectName();
+    doNotify(viewer, S_COMMAND_SPECTATE_MUTE, arg);
+
+    // The aggregate mute flag can only be judged server-side (a viewer may be banned
+    // by several players at once), so always resend the summary.
+    sendSpectateSettings(viewer);
+}
+
+bool Room::isSpeakingBanned(ServerPlayer *viewer, ServerPlayer *target) const
+{
+    return m_speakingBans.value(viewer).contains(target);
+}
+
+bool Room::isSpeakingBanned(ServerPlayer *viewer) const
+{
+    return !m_speakingBans.value(viewer).isEmpty();
+}
+
+void Room::clearSpectateState()
+{
+    // m_spectateDefaults is deliberately kept: it belongs to the seats, not to the
+    // round, and every new game has to start from each player's own switches.
+    m_spectateSettings.clear();
+    m_speakingBans.clear();
+}
+
+void Room::spectateSettingsCommand(ServerPlayer *player, const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+    if (args.size() < 4)
+        return;
+
+    SpectateSettings &settings = spectateSettingsOf(player);
+    const bool wasAllowingSpeak = settings.allowSpeak;
+
+    settings.handVisible = args.at(0).toBool();
+    settings.roleVisible = args.at(1).toBool();
+    settings.allowSpectate = args.at(2).toBool();
+    settings.allowSpeak = args.at(3).toBool();
+
+    // Remember it for the rest of this session too: restarting a game calls
+    // clearSpectateState(), which drops m_spectateSettings but keeps the defaults.
+    // The client writes its own copy as well, so the next signup carries it.
+    m_spectateDefaults.insert(player, settings);
+
+    // Lifting the ban releases every viewer this player had muted.
+    if (!wasAllowingSpeak && settings.allowSpeak) {
+        QList<ServerPlayer *> viewers = m_speakingBans.keys();
+        foreach (ServerPlayer *viewer, viewers) {
+            if (isSpeakingBanned(viewer, player))
+                setSpeakingBanned(viewer, player, false);
+        }
+    }
+
+    // Dropping the permission mutes whoever is already watching right now;
+    // otherwise a viewer who entered earlier would keep his voice.
+    if (wasAllowingSpeak && !settings.allowSpeak) {
+        foreach (ServerPlayer *viewer, getPerspectiveViewersOf(player))
+            setSpeakingBanned(viewer, player, true);
+    }
+
+    // Visibility changes apply to whoever is already watching.
+    if (!settings.allowSpectate) {
+        // Tell each dropped viewer why, so his client can raise a dialog instead
+        // of silently snapping back to his own seat.
+        QList<ServerPlayer *> viewers = getPerspectiveViewersOf(player);
+        foreach (ServerPlayer *viewer, viewers) {
+            clearPerspectiveViewer(viewer);
+
+            JsonArray body;
+            body << 1 << player->objectName();
+            doNotify(viewer, S_COMMAND_SPECTATE_DENIED, body);
+        }
+    } else {
+        foreach (ServerPlayer *viewer, getPerspectiveViewersOf(player))
+            sendPerspectiveSync(viewer, player);
+    }
+
+    sendSpectateSettings(player);
+}
+
+void Room::spectateKickCommand(ServerPlayer *player, const QVariant &arg)
+{
+    // Only dead players may spectate, so the viewer is normally not in the alive
+    // list: search every player or the kick silently does nothing.
+    ServerPlayer *viewer = findPlayerByObjectName(arg.toString(), true);
+    if (viewer == nullptr)
+        return;
+
+    // You may only drop viewers who are watching you.
+    if (getPerspectiveTarget(viewer) != player)
+        return;
+
+    clearPerspectiveViewer(viewer);
 }
 
 bool Room::isDeadPlayerRevivable(const ServerPlayer *player) const

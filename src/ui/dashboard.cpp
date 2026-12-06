@@ -12,6 +12,7 @@
 #include <QGraphicsScene>
 #include <QGraphicsSceneMouseEvent>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QParallelAnimationGroup>
 #include <QPixmapCache>
@@ -25,7 +26,9 @@
 using namespace QSanProtocol;
 
 Dashboard::Dashboard(QGraphicsItem *widget) //QGraphicsPixmapItem *widget
-    : button_widget(widget)
+    : m_spectateViewersMenu(nullptr)
+    , m_perspectiveDisabled(false)
+    , button_widget(widget)
     , selected(nullptr)
     , view_as_skill(nullptr)
     , filter(nullptr)
@@ -97,12 +100,16 @@ void Dashboard::hideControlButtons()
 {
     m_btnReverseSelection->hide();
     m_btnSortHandcard->hide();
+    m_btnSpectateSettings->hide();
+    m_btnSpectateViewers->hide();
 }
 
 void Dashboard::showControlButtons()
 {
     m_btnReverseSelection->show();
     m_btnSortHandcard->show();
+    m_btnSpectateSettings->show();
+    refreshSpectateButtons();
 }
 
 void Dashboard::showProgressBar(QSanProtocol::Countdown countdown)
@@ -356,8 +363,11 @@ void Dashboard::revivePlayer()
 {
     _m_votesGot = 0;
     setGraphicsEffect(nullptr);
-    Q_ASSERT(_m_deathIcon);
-    _m_deathIcon->hide();
+    // Same as PlayerCardContainer::revivePlayer: the icon only exists once this
+    // panel has actually been killed, and a replay may bind a living player here
+    // without ever having done that.
+    if (_m_deathIcon != nullptr)
+        _m_deathIcon->hide();
     refresh();
 }
 
@@ -393,8 +403,21 @@ bool Dashboard::_addCardItems(QList<CardItem *> &card_items, const CardsMoveStru
         addEquips(card_items);
     else if (place == Player::PlaceDelayedTrick)
         addDelayedTricks(card_items);
-    else if (place == Player::PlaceHand)
+    else if (place == Player::PlaceHand) {
+        if (m_player != Self && !ClientInstance->perspectiveHandVisible()) {
+            // A hidden hand is only a stack of placeholders: appending the real
+            // cards here would both reveal them and break the card count.
+            foreach (CardItem *card, card_items) {
+                card->setVisible(false);
+                card->deleteLater();
+            }
+            card_items.clear();
+            rebuildHandCards();
+            adjustCards(true);
+            return true;
+        }
         addHandCards(card_items);
+    }
 
     adjustCards(true);
     return false;
@@ -695,9 +718,21 @@ void Dashboard::_createExtraButtons()
     //m_btnNoNullification->setPos(m_btnReverseSelection->boundingRect().right() + m_btnSortHandcard->boundingRect().width() + G_DASHBOARD_LAYOUT.m_rswidth,
     //                             -m_btnReverseSelection->boundingRect().height());
     m_btnNoNullification->hide();
+
+    m_btnSpectateSettings = new QSanButton("handcard", "spectate-settings", this);
+    m_btnSpectateViewers = new QSanButton("handcard", "spectate-viewers", this);
+    m_btnSpectateSettings->setPos(0, -m_btnSortHandcard->boundingRect().height() * 2);
+    m_btnSpectateViewers->setPos(m_btnSpectateSettings->boundingRect().width(), m_btnSpectateSettings->y());
+    m_btnSpectateViewers->hide();
+
     connect(m_btnReverseSelection, SIGNAL(clicked()), this, SLOT(reverseSelection()));
     connect(m_btnSortHandcard, SIGNAL(clicked()), this, SLOT(sortCards()));
     connect(m_btnNoNullification, SIGNAL(clicked()), this, SLOT(cancelNullification()));
+    connect(m_btnSpectateSettings, SIGNAL(clicked()), this, SLOT(openSpectateSettings()));
+    connect(m_btnSpectateViewers, SIGNAL(clicked()), this, SLOT(openSpectateViewers()));
+
+    connect(ClientInstance, &Client::spectate_settings_changed, this, &Dashboard::refreshSpectateButtons);
+    connect(ClientInstance, &Client::spectate_viewers_changed, this, &Dashboard::refreshSpectateButtons);
 
     //_m_carditem_context_menu = new QMenu(RoomSceneInstance->mainWindow());
     //QAction *reverseSelectionAction = _m_carditem_context_menu->addAction(tr("Reverse selection"));
@@ -954,8 +989,22 @@ QList<CardItem *> Dashboard::removeHandCards(const QList<int> &card_ids)
 {
     QList<CardItem *> result;
     CardItem *card_item = nullptr;
+    bool usedPlaceholder = false;
     foreach (int card_id, card_ids) {
         card_item = CardItem::FindItem(m_handCards, card_id);
+        if (card_item == nullptr) {
+            // The hand on screen can be a stack of placeholders: while we watch
+            // somebody else his faces are only known when the recording showed
+            // them. A real id then matches no item, and dropping one placeholder
+            // per moved card keeps the row as long as the hand really is.
+            for (int i = m_handCards.size() - 1; i >= 0; i--) {
+                if (m_handCards.at(i)->getCard() == nullptr) {
+                    card_item = m_handCards.at(i);
+                    usedPlaceholder = true;
+                    break;
+                }
+            }
+        }
         if (card_item == selected)
             selected = nullptr;
         Q_ASSERT(card_item);
@@ -966,7 +1015,10 @@ QList<CardItem *> Dashboard::removeHandCards(const QList<int> &card_ids)
             result.append(card_item);
         }
     }
-    updateHandcardNum();
+    if (usedPlaceholder)
+        rebuildHandCards();
+    else
+        updateHandcardNum();
     return result;
 }
 
@@ -1160,6 +1212,137 @@ void Dashboard::cancelNullification()
     }
 }
 
+void Dashboard::openSpectateSettings()
+{
+    // While we watch someone our own seat is off screen, so this menu is the
+    // only way back. Keep it reachable and grey out everything we cannot change
+    // from a borrowed perspective; "Stop spectating" stays live.
+    const bool watching = ClientInstance->isPerspectiveActive() || (m_player != Self);
+
+    QMenu menu(RoomSceneInstance->mainWindow());
+
+    QAction *handAction = menu.addAction(tr("Hand cards visible to viewers"));
+    handAction->setCheckable(true);
+    handAction->setChecked(ClientInstance->spectateHandVisible());
+    handAction->setEnabled(!watching);
+
+    QAction *roleAction = menu.addAction(tr("Role visible to viewers"));
+    roleAction->setCheckable(true);
+    roleAction->setChecked(ClientInstance->spectateRoleVisible());
+    roleAction->setEnabled(!watching);
+
+    QAction *allowAction = menu.addAction(tr("Allow being spectated"));
+    allowAction->setCheckable(true);
+    allowAction->setChecked(ClientInstance->spectateAllowSpectate());
+    allowAction->setEnabled(!watching);
+
+    QAction *speakAction = menu.addAction(tr("Allow viewers to speak"));
+    speakAction->setCheckable(true);
+    speakAction->setChecked(ClientInstance->spectateAllowSpeak());
+    speakAction->setEnabled(!watching);
+
+    menu.addSeparator();
+    QAction *quitAction = menu.addAction(tr("Stop spectating"));
+    // Only meaningful while this client is actually watching someone.
+    quitAction->setEnabled(watching);
+
+    QAction *chosen = menu.exec(QCursor::pos());
+    if (chosen == nullptr)
+        return;
+
+    if (chosen == quitAction) {
+        if (RoomSceneInstance != nullptr)
+            RoomSceneInstance->switchPerspective(QString());
+        return;
+    }
+
+    ClientInstance->updateSpectateSettings(handAction->isChecked(), roleAction->isChecked(), allowAction->isChecked(),
+                                           speakAction->isChecked());
+}
+
+void Dashboard::openSpectateViewers()
+{
+    // This button belongs to the seat the dashboard normally sits on. While we
+    // borrow the dashboard to watch someone else, the list would be his, not ours.
+    if (m_player != Self || RoomSceneInstance == nullptr)
+        return;
+
+    const QStringList viewers = ClientInstance->spectateViewers();
+    if (viewers.isEmpty())
+        return;
+
+    if (m_spectateViewersMenu == nullptr) {
+        m_spectateViewersMenu = new QMenu(RoomSceneInstance->mainWindow());
+        m_spectateViewersMenu->installEventFilter(this);
+        connect(m_spectateViewersMenu, &QMenu::triggered, this, &Dashboard::kickSpectatorAction);
+        // The popup is parented to the main window and outlives this item, so
+        // take it down with us instead of leaving a stale menu behind.
+        connect(this, &QObject::destroyed, m_spectateViewersMenu, &QObject::deleteLater);
+    }
+
+    m_spectateViewersMenu->clear();
+
+    foreach (const QString &viewer, viewers) {
+        QAction *action = m_spectateViewersMenu->addAction(viewer);
+        action->setData(viewer);
+    }
+
+    m_spectateViewersMenu->popup(QCursor::pos());
+}
+
+void Dashboard::kickSpectatorAction(QAction *action)
+{
+    if (action == nullptr || m_spectateViewersMenu == nullptr)
+        return;
+
+    const QString viewer = action->data().toString();
+    if (viewer.isEmpty())
+        return;
+
+    // Close the popup before asking the server: dropping a viewer immediately
+    // updates the button that owns this menu, and doing that from inside the
+    // menu's own event handling is fragile.
+    m_spectateViewersMenu->close();
+    ClientInstance->kickSpectator(viewer);
+}
+
+bool Dashboard::eventFilter(QObject *watched, QEvent *event)
+{
+    // A left click on a menu entry already arrives through QMenu::triggered.
+    // Qt swallows the right click for itself, so only that one is caught here.
+    if (watched == m_spectateViewersMenu && event->type() == QEvent::MouseButtonPress) {
+        QMouseEvent *mouse = static_cast<QMouseEvent *>(event);
+        if (mouse->button() == Qt::RightButton) {
+            QAction *action = m_spectateViewersMenu->actionAt(mouse->pos());
+            if (action != nullptr)
+                kickSpectatorAction(action);
+            return true;
+        }
+    }
+
+    return PlayerCardContainer::eventFilter(watched, event);
+}
+
+void Dashboard::refreshSpectateButtons()
+{
+    if (m_btnSpectateSettings == nullptr || m_btnSpectateViewers == nullptr)
+        return;
+
+    // Watching someone borrows his dashboard, but the settings entry has to stay
+    // reachable from there: it is the only way back to our own seat. Its other
+    // entries are greyed out while watching (see openSpectateSettings).
+    const bool ownSeat = (m_player == Self);
+    const bool watching = !ownSeat || ClientInstance->isPerspectiveActive();
+
+    m_btnSpectateSettings->setVisible(true);
+    m_btnSpectateSettings->setEnabled(true);
+
+    // The viewer list belongs to our own seat, so it is only offered there and
+    // never while a borrowed dashboard is on screen.
+    m_btnSpectateViewers->setVisible(ownSeat && !watching && !ClientInstance->spectateViewers().isEmpty());
+    m_btnSpectateViewers->setEnabled(ownSeat && !watching);
+}
+
 void Dashboard::controlNullificationButton(bool show)
 {
     if (ClientInstance->getReplayer() != nullptr)
@@ -1183,8 +1366,11 @@ void Dashboard::enableCards()
         expandPileCards(pile);
     expandSpecialCard();
 
-    foreach (CardItem *card_item, m_handCards)
+    foreach (CardItem *card_item, m_handCards) {
+        if (card_item->getCard() == nullptr)
+            continue;
         card_item->setEnabled(card_item->getCard()->isAvailable(Self));
+    }
 
     m_mutexEnableCards.unlock();
 }
@@ -1195,6 +1381,78 @@ void Dashboard::enableAllCards()
     foreach (CardItem *card_item, m_handCards)
         card_item->setEnabled(true);
     m_mutexEnableCards.unlock();
+}
+
+void Dashboard::rebuildHandCards()
+{
+    foreach (CardItem *card, m_handCards) {
+        card->disconnect(this);
+        card->goBack(false, false);
+        card->setVisible(false);
+        card->deleteLater();
+    }
+    m_handCards.clear();
+
+    if (m_player == nullptr) {
+        adjustCards();
+        updateHandcardNum();
+        return;
+    }
+
+    const int count = m_player->getHandcardNum();
+    if (m_player == Self) {
+        foreach (int id, m_player->getKnownHandCardIds())
+            _addHandCard(_createCard(id));
+    } else if (ClientInstance->perspectiveHandVisible()) {
+        // The watched hand is open: draw the cards we know and pad the rest.
+        const QList<int> known = m_player->getKnownHandCardIds();
+        const int shown = qMin(known.size(), count);
+        for (int i = 0; i < shown; i++)
+            _addHandCard(_createCard(known.at(i)));
+        for (int i = shown; i < count; i++)
+            _addHandCard(_createCard(Card::S_UNKNOWN_CARD_ID));
+    } else {
+        // Hidden: the faces stay secret, but whatever its owner has shown us
+        // must stay readable, and we never draw more faces than he holds.
+        QList<int> faces = m_player->getShownHandcards();
+        while (faces.size() > count)
+            faces.removeLast();
+        for (int i = 0; i < count - faces.size(); i++)
+            _addHandCard(_createCard(Card::S_UNKNOWN_CARD_ID));
+        foreach (int id, faces)
+            _addHandCard(_createCard(id));
+    }
+
+    adjustCards();
+    updateHandcardNum();
+    updatePending();
+
+    // Cards created above start out clickable; while we sit on someone else's
+    // seat nothing of his may answer a click.
+    if (m_perspectiveDisabled)
+        setPerspectiveDisabled(true);
+}
+
+void Dashboard::setPerspectiveDisabled(bool disabled)
+{
+    m_perspectiveDisabled = disabled;
+    const bool enabled = !disabled;
+    foreach (CardItem *card, m_handCards)
+        card->setEnabled(enabled);
+    foreach (CardItem *card, _m_judgeCards)
+        card->setEnabled(enabled);
+    for (int i = 0; i < 5; i++) {
+        if (_m_equipCards[i] != nullptr)
+            _m_equipCards[i]->setEnabled(enabled);
+        // QSanSkillButton refuses to disable itself unless the skill allows it,
+        // so call the base implementation to force the grey artwork.
+        if (_m_equipSkillBtns[i] != nullptr)
+            _m_equipSkillBtns[i]->QSanButton::setEnabled(enabled);
+    }
+    // The container itself is left enabled on purpose: the pile buttons ("明牌",
+    // virtual piles) only open a read-only popup and must keep working while we
+    // watch someone. Everything that could answer a request is listed above.
+    refreshSpectateButtons();
 }
 
 void Dashboard::startPending(const ViewAsSkill *skill)
@@ -1532,6 +1790,13 @@ void Dashboard::selectWeiyi()
 
 void Dashboard::updateShown()
 {
+    // A hidden hand is a stack of placeholders: there is no real card behind the
+    // item that just got revealed, so the stack has to be rebuilt from scratch.
+    if (m_player != nullptr && m_player != Self && !ClientInstance->perspectiveHandVisible()) {
+        rebuildHandCards();
+        return;
+    }
+
     updatePending();
     adjustCards();
     update();
@@ -1573,9 +1838,15 @@ void Dashboard::onCardItemClicked()
 void Dashboard::updatePending()
 {
     foreach (CardItem *item, m_handCards) {
+        // A hand we are not allowed to see is filled with card backs, which have
+        // no card object behind them (see syncContainerFromPlayer).
+        const Card *card = item->getCard();
+        if (card == nullptr)
+            continue;
+
         if (item->getFootnote() == Sanguosha->translate("shown_card"))
             item->hideFootnote();
-        if (m_player != nullptr && m_player->isShownHandcard(item->getCard()->getEffectiveId())) {
+        if (m_player != nullptr && m_player->isShownHandcard(card->getEffectiveId())) {
             item->setFootnote(Sanguosha->translate("shown_card"));
             item->showFootnote();
         }
@@ -1591,6 +1862,9 @@ void Dashboard::updatePending()
     if (!view_as_skill->inherits("OneCardViewAsSkill"))
         pended = cards;
     foreach (CardItem *item, m_handCards) {
+        if (item->getCard() == nullptr)
+            continue;
+
         if (!item->isSelected() || pendings.isEmpty())
             item->setEnabled(view_as_skill->viewFilter(pended, item->getCard()));
         if (!item->isEnabled())
@@ -1941,11 +2215,7 @@ void Dashboard::syncContainerFromPlayer()
         return;
     }
 
-    QList<int> knownIds = m_player->getKnownHandCardIds();
-    foreach (int id, knownIds) {
-        CardItem *item = _createCard(id);
-        _addHandCard(item);
-    }
+    rebuildHandCards();
 
     QList<const Card *> equips = m_player->getEquips();
     foreach (const Card *equip, equips) {

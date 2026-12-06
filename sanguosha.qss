@@ -11,7 +11,9 @@ QProgressBar::chunk{
 }
 
 QToolTip{
+    /* 底色是纯黑，必须显式给浅色文字，否则默认深色文字与底色糊在一起 */
     background: rgb(0,0,0);
+    color: rgb(245,240,215);
     border: 2px solid darkkhaki;
     padding: 1px;
     border-radius: 3px;
