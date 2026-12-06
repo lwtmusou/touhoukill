@@ -1,5 +1,7 @@
 #include "server.h"
 #include "SkinBank.h"
+#include "aitest.h"
+#include "aitestdialog.h"
 #include "choosegeneraldialog.h"
 #include "engine.h"
 #include "nativesocket.h"
@@ -10,6 +12,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -695,6 +698,25 @@ QGroupBox *ServerDialog::createGameModeBox()
             roleBox = createRoleBox();
 
             item_list << button << roleBox;
+        } else if (key == "aitest") {
+            // 选中该模式就把上次用过的局面文件读进来，不必每次先点「设定...」
+            const QString scene = Config.value("AITest/Scene", QString()).toString();
+            if (!AITest::instance()->isLoaded() && !scene.isEmpty() && QFileInfo(scene).exists())
+                AITest::instance()->load(scene);
+
+            // 单选按钮和「设定...」放在同一行：按钮紧跟文字右侧，左边缘与其它模式平齐
+            QWidget *row = new QWidget;
+            QHBoxLayout *h = new QHBoxLayout(row);
+            h->setContentsMargins(0, 0, 0, 0);
+            h->setSpacing(8);
+            QPushButton *setup_button = new QPushButton(tr("设定..."), row);
+            setup_button->setFixedHeight(22);
+            connect(setup_button, &QPushButton::clicked, this, [this]() { AITestDialog::getInstance(this)->exec(); });
+            h->addWidget(button, 0, Qt::AlignVCenter);
+            h->addWidget(setup_button, 0, Qt::AlignVCenter);
+            h->addStretch();
+
+            item_list << row;
         } else {
             item_list << button;
         }
@@ -1073,11 +1095,20 @@ void Server::daemonize()
 
 Room *Server::createNewRoom()
 {
-    Room *new_room = new Room(this, Config.GameMode);
+    // 自定义测试：房间按局面里选的真实模式创建（身份局 / 斗地主 / 欢乐成双 / 国战），
+    // 这样角色表、胜负规则、客户端界面都走原生逻辑；是否套用局面由 tag 标记。
+    const bool ai_test = Config.GameMode == "aitest" && AITest::instance()->isLoaded();
+    QString room_mode = ai_test ? AITest::instance()->roomMode() : Config.GameMode;
+    if (room_mode == QLatin1String("aitest"))
+        room_mode = QStringLiteral("05p"); // 没载入局面就当普通 5 人身份局
+
+    Room *new_room = new Room(this, room_mode);
     if (new_room->getLuaState() == nullptr) {
         delete new_room;
         return nullptr;
     }
+    if (ai_test)
+        new_room->setTag("AITest", true);
     current = new_room;
     rooms.insert(current);
 

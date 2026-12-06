@@ -20,8 +20,11 @@ QString RoleComboBoxItem::getRole() const
 
 void RoleComboBoxItem::setRole(const QString &role)
 {
-    m_role = role;
-    if (m_number != 0 && role != "unknown")
+    // A hidden identity reaches us as an empty string (the server only pushes the
+    // real role when the owner allows it). Treat it exactly like "unknown" instead
+    // of asking Qt to load image/system/roles/-1.png, which pops a modal warning.
+    m_role = role.isEmpty() ? QString("unknown") : role;
+    if (m_number != 0 && m_role != "unknown")
         load(QString("image/system/roles/%1-%2.png").arg(m_role).arg(m_number), m_size, false);
     else
         load(QString("image/system/roles/%1.png").arg(m_role), m_size, false);

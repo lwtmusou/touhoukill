@@ -1,5 +1,6 @@
 #include "roomthread.h"
 #include "ai.h"
+#include "aitest.h"
 #include "engine.h"
 #include "gamerule.h"
 #include "protocol.h"
@@ -386,6 +387,39 @@ void RoomThread::run()
         }
 
         room->startGame();
+    } else if (room->getTag("AITest").toBool()) {
+        AITest *test = AITest::instance();
+        const QString mode = room->getMode();
+        // 没有载入局面文件就退回正常选将，避免 startGame 里 getGeneral() 断言
+        if (!test->isLoaded()) {
+            room->chooseGenerals();
+        } else if (isHegemonyGameMode(mode)) {
+            // 国战：双将、同势力限制都在原生流程里，预设武将暂不支持
+            room->chooseHegemonyGenerals();
+        } else {
+            // 配置行 → 玩家：未锁定座位时按控制列对人，别让「随机」判定落到错误的座位上
+            const QList<ServerPlayer *> players = test->playersForSeats(room);
+            QList<ServerPlayer *> pending;
+            for (int i = 0; i < players.size(); ++i) {
+                if (test->isSeatRandom(i))
+                    pending << players.at(i);
+            }
+
+            if (pending.size() == players.size()) {
+                // 全员「随机」：完整走该模式的原生选将
+                if (mode == "03_1v2")
+                    room->choose1v2Generals();
+                else if (mode == "04_2v2")
+                    room->choose2v2Generals();
+                else
+                    room->chooseGenerals();
+            } else {
+                test->applyGenerals(room); // 先把预设武将定下来
+                if (!pending.isEmpty())
+                    room->chooseGeneralsFor(pending); // 其余座位照常选将
+            }
+        }
+        room->startGame();
     } else if (isHegemonyGameMode(room->getMode())) {
         room->chooseHegemonyGenerals();
         room->startGame();
@@ -409,6 +443,9 @@ void RoomThread::run()
     addTriggerSkill(game_rule);
     foreach (const TriggerSkill *triggerSkill, Sanguosha->getGlobalTriggerSkills())
         addTriggerSkill(triggerSkill);
+
+    if (room->getTag("AITest").toBool())
+        AITest::instance()->installSkills(room);
 
     // start game
     try {

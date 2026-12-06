@@ -1,4 +1,5 @@
 #include "room.h"
+#include "aitest.h"
 #include "ai.h"
 #include "audio.h"
 #include "engine.h"
@@ -2814,8 +2815,25 @@ int Room::drawCard(bool bottom)
 
 void Room::prepareForStart()
 {
+    AITest *test = getTag("AITest").toBool() ? AITest::instance() : nullptr;
+
     if (mode == "06_3v3" || mode == "06_XMode" || mode == "02_1v1") {
         return;
+    } else if (test != nullptr && test->isLoaded()) {
+        // 座位锁定生效时按 controller 把人/机器人摆到指定座位；
+        // 没启用就随机分配座位——这时配置不能再按座位号取人（预设会落到别人身上），
+        // 由 AITest::playersForSeats 按 controller 把配置行对到玩家。
+        test->reseed();
+        if (test->isSeatLocked())
+            test->arrangeSeats(this);
+        else
+            qShuffle(m_players);
+
+        test->applyOptions();
+
+        // 国战：双将模式下势力由原生选将流程分配；非双将时照原生逻辑在这里发角色
+        if (!isHegemonyGameMode(mode) || !ServerInfo.Enable2ndGeneral)
+            assignRoles();
     } else if (isHegemonyGameMode(mode)) {
         if (!ServerInfo.Enable2ndGeneral)
             assignRoles();
@@ -3402,6 +3420,55 @@ void Room::chooseGenerals()
     Config.setValue("Banlist/Roles", ban_list);
 }
 
+void Room::chooseGeneralsFor(QList<ServerPlayer *> to_assign)
+{
+    if (to_assign.isEmpty())
+        return;
+
+    QStringList ban_list = Config.value("Banlist/Roles").toStringList();
+
+    // 主公若也在待选之列，按正常规则单独给主公候选
+    ServerPlayer *the_lord = getLord();
+    if (the_lord != nullptr && to_assign.contains(the_lord) && !Config.EnableSame) {
+        QStringList lord_list;
+        if (the_lord->getState() == "robot") {
+            int lord_num = Config.value("LordMaxChoice", 6).toInt();
+            int nonlord_num = Config.value("NonLordMaxChoice", 6).toInt();
+            int nonlord_prob = (lord_num == -1) ? 5 : 55 - qMin(lord_num, 10);
+            if (((qrand() % 100 < nonlord_prob || lord_num == 0) && nonlord_num > 0) || Sanguosha->getLords().length() == 0)
+                lord_list = Sanguosha->getRandomGenerals(1);
+            else
+                lord_list = Sanguosha->getLords();
+        } else
+            lord_list = Sanguosha->getRandomLords();
+
+        QString general = askForGeneral(the_lord, lord_list);
+        the_lord->setGeneralName(general);
+        broadcastProperty(the_lord, "general", general);
+        to_assign.removeOne(the_lord);
+    }
+
+    if (to_assign.isEmpty()) {
+        Config.setValue("Banlist/Roles", ban_list);
+        return;
+    }
+
+    assignGeneralsForPlayers(to_assign);
+    foreach (ServerPlayer *player, to_assign)
+        _setupChooseGeneralRequestArgs(player);
+
+    doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
+    foreach (ServerPlayer *player, to_assign) {
+        if (player->getGeneral() != nullptr)
+            continue;
+        QString generalName = player->getClientReply().toString();
+        if (!player->m_isClientResponseReady || !_setPlayerGeneral(player, generalName, true))
+            _setPlayerGeneral(player, _chooseDefaultGeneral(player), true);
+    }
+
+    Config.setValue("Banlist/Roles", ban_list);
+}
+
 void Room::choose1v2Generals()
 {
     QStringList ban_list = Config.value("Banlist/03_1v2").toStringList();
@@ -3586,7 +3653,8 @@ void Room::assignRoles()
     int n = m_players.count();
 
     QStringList roles = Sanguosha->getRoleList(mode);
-    if (mode != "04_2v2")
+    // 自定义测试：按座位顺序发角色，不洗牌，保证同一份配置可复现
+    if (mode != "04_2v2" && !getTag("AITest").toBool())
         qShuffle(roles);
 
     for (int i = 0; i < n; i++) {

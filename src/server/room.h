@@ -639,6 +639,8 @@ private:
     void prepareForStart();
     void assignGeneralsForPlayers(const QList<ServerPlayer *> &to_assign);
     void chooseGenerals();
+    // 只给指定玩家走正常选将（aitest 用：预设了武将的座位不弹框，标了随机的才选）
+    void chooseGeneralsFor(QList<ServerPlayer *> to_assign);
     void choose1v2Generals();
     void choose2v2Generals();
     void chooseHegemonyGenerals();

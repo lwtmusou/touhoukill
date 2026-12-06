@@ -57,6 +57,7 @@ SOURCES += \
     src/dialog/distanceviewdialog.cpp \
     src/dialog/generaloverview.cpp \
     src/dialog/updatedialog.cpp \
+    src/dialog/aitestdialog.cpp \
     src/dialog/mainwindow.cpp \
     src/dialog/roleassigndialog.cpp \
     src/package/exppattern.cpp \
@@ -89,6 +90,7 @@ SOURCES += \
     src/server/ai.cpp \
     src/server/gamerule.cpp \
     src/server/generalselector.cpp \
+    src/server/aitest.cpp \
     src/server/room.cpp \
     src/server/roomthread.cpp \
     src/server/server.cpp \
@@ -170,6 +172,8 @@ HEADERS += \
     src/dialog/distanceviewdialog.h \
     src/dialog/generaloverview.h \
     src/dialog/updatedialog.h \
+    src/dialog/aitestdialog.h \
+    src/dialog/aitestmarklist.h \
     src/dialog/mainwindow.h \
     src/dialog/roleassigndialog.h \
     src/package/exppattern.h \
@@ -202,6 +206,7 @@ HEADERS += \
     src/server/ai.h \
     src/server/gamerule.h \
     src/server/generalselector.h \
+    src/server/aitest.h \
     src/server/room.h \
     src/server/roomthread.h \
     src/server/server.h \
