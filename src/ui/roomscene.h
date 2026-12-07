@@ -513,6 +513,10 @@ private slots:
     void doAnimation(int name, const QStringList &args);
     void showOwnerButtons(bool owner);
     void showPlayerCards();
+    void showKnownHandCards(const QString &player_name);
+    // Teammate hand as cards laid out on the table, with a close button (03_1v2 / 04_2v2)
+    void showTeamHandPile(const QString &player_name);
+    void showTeamHandCards();
     void updateRolesBox();
     void updateRoles(const QString &roles);
     void addSkillButton(const Skill *skill, bool head = true); //bool from_left = false

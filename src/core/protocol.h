@@ -158,7 +158,21 @@ enum CommandType
     S_COMMAND_SPECTATE_KICK, // Client -> Server: drop one viewer watching me
     S_COMMAND_SPECTATE_MUTE, // Server -> Client: my speaking state was changed by a spectate ban
     S_COMMAND_OMNISCIENT_PATCH, // Server -> Client: full card ids hidden from this recording, sent right before game over
-    S_COMMAND_SPECTATE_DENIED // Server -> Client: the target refuses being watched, args are [reason, targetName]
+    S_COMMAND_SPECTATE_DENIED, // Server -> Client: the target refuses being watched, args are [reason, targetName]
+    S_COMMAND_TEAM_POOL, // Server -> Client: a teammate's general candidates, args are [teammateName, candidates]
+    S_COMMAND_TEAM_PICK, // Server -> Client: a teammate has made his choice, args are [teammateName, generalName]
+    S_COMMAND_TEAM_RECOMMEND, // Client -> Server: recommend a general from a teammate's candidates, args are [teammateName, generalName]
+    S_COMMAND_TEAM_RECOMMEND_SYNC // Server -> Client: a teammate recommends a general to me, args are [teammateName, generalName]
+};
+
+// Carried as the 7th field of S_COMMAND_PERSPECTIVE_SYNC. The numbers must stay in
+// step with Room::PerspectiveSource: the client branches on them to tell a teammate
+// share (cards only, own view untouched) from a spectate visit (whole view switch).
+enum PerspectiveSourceType
+{
+    PerspectiveSourceNone = 0,
+    PerspectiveSourceSpectate = 1,
+    PerspectiveSourceTeam = 2
 };
 
 enum GameEventType

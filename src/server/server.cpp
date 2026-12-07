@@ -8,6 +8,7 @@
 #include "protocol.h"
 #include "room.h"
 #include "settings.h"
+#include "teamsharedialog.h"
 
 #include <QAction>
 #include <QApplication>
@@ -1015,6 +1016,27 @@ QGroupBox *ServerDialog::createGameModeBox()
             roleBox = createRoleBox();
 
             item_list << button << roleBox;
+        } else if (key == "03_1v2" || key == "04_2v2") {
+            // Team sharing is decided before the room exists, so the switch sits
+            // next to the mode instead of inside the room panel. Same row layout
+            // as the custom test mode below: the button keeps its left edge aligned
+            // with the text of the other modes.
+            QWidget *row = new QWidget;
+            QHBoxLayout *h = new QHBoxLayout(row);
+            h->setContentsMargins(0, 0, 0, 0);
+            h->setSpacing(8);
+            QPushButton *setup_button = new QPushButton(tr("Setup..."), row);
+            setup_button->setFixedHeight(22);
+            const QString shared_mode = key;
+            connect(setup_button, &QPushButton::clicked, this, [this, shared_mode]() {
+                TeamShareDialog dialog(shared_mode, this);
+                dialog.exec();
+            });
+            h->addWidget(button, 0, Qt::AlignVCenter);
+            h->addWidget(setup_button, 0, Qt::AlignVCenter);
+            h->addStretch();
+
+            item_list << row;
         } else if (key == "aitest") {
             // Selecting this mode reads the scene file used last time, so there is no need to click "Setup..." first
             const QString scene = Config.value("AITest/Scene", QString()).toString();

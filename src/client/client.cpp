@@ -74,6 +74,9 @@ Client::Client(QObject *parent, const QString &filename)
     m_callbacks[S_COMMAND_CARD_LIMITATION] = &Client::cardLimitation;
     m_callbacks[S_COMMAND_DISABLE_SHOW] = &Client::disableShow;
     m_callbacks[S_COMMAND_PERSPECTIVE_SYNC] = &Client::perspectiveSync;
+    m_callbacks[S_COMMAND_TEAM_POOL] = &Client::teamPool;
+    m_callbacks[S_COMMAND_TEAM_PICK] = &Client::teamPick;
+    m_callbacks[S_COMMAND_TEAM_RECOMMEND_SYNC] = &Client::teamRecommend;
     m_callbacks[S_COMMAND_SPECTATE_SETTINGS_SYNC] = &Client::spectateSettingsSync;
     m_callbacks[S_COMMAND_SPECTATE_VIEWERS] = &Client::spectateViewers;
     m_callbacks[S_COMMAND_SPECTATE_MUTE] = &Client::spectateMute;
@@ -599,8 +602,9 @@ void Client::getCards(const QVariant &arg)
                 _getSingleCard(card_id, move); // DDHEJ->DDHEJ, DDH/EJ->EJ
         }
 
-        // Sync known_cards when spectate target gains hand cards
-        if (!m_perspectiveTargetName.isEmpty() && move.to != nullptr && move.to->objectName() == m_perspectiveTargetName && dstPlace == Player::PlaceHand) {
+        // Sync known_cards for whoever's hand we track: a spectate target or a
+        // teammate whose hand is shared with us in the two team modes
+        if (move.to != nullptr && dstPlace == Player::PlaceHand && isTrackedHandTarget(move.to->objectName())) {
             ClientPlayer *target = qobject_cast<ClientPlayer *>(move.to);
             if (target != nullptr) {
                 foreach (int card_id, move.card_ids) {
@@ -644,8 +648,8 @@ void Client::loseCards(const QVariant &arg)
                 _loseSingleCard(card_id, move); // DDHEJ->DDHEJ, DDH/EJ->EJ
         }
 
-        // Sync known_cards when spectate target loses hand cards
-        if (!m_perspectiveTargetName.isEmpty() && move.from != nullptr && move.from->objectName() == m_perspectiveTargetName && srcPlace == Player::PlaceHand) {
+        // Same tracking as getCards: the tracked hand loses these cards
+        if (move.from != nullptr && srcPlace == Player::PlaceHand && isTrackedHandTarget(move.from->objectName())) {
             ClientPlayer *target = qobject_cast<ClientPlayer *>(move.from);
             if (target != nullptr) {
                 foreach (int card_id, move.card_ids)
@@ -1562,6 +1566,89 @@ void Client::spectateDenied(const QVariant &arg)
     emit spectate_denied(args.at(0).toInt(), args.at(1).toString(), ban_seconds);
 }
 
+bool Client::isTrackedHandTarget(const QString &name) const
+{
+    return !name.isEmpty() && (name == m_perspectiveTargetName || m_teamTargets.contains(name));
+}
+
+void Client::recommendGeneral(const QString &mateName, const QString &generalName)
+{
+    if (mateName.isEmpty() || generalName.isEmpty())
+        return;
+
+    JsonArray arg;
+    arg << mateName;
+    arg << generalName;
+    notifyServer(S_COMMAND_TEAM_RECOMMEND, QVariant(arg));
+}
+
+void Client::teamPool(const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+    if (args.size() < 2 || !JsonUtils::isString(args[0]))
+        return;
+
+    QString mateName = args[0].toString();
+    QStringList candidates;
+    if (!JsonUtils::tryParse(args[1], candidates))
+        return;
+
+    m_teamPools[mateName] = candidates;
+    // A fresh pool means a fresh round: last round's pick must not mark this one.
+    m_teamPicks.remove(mateName);
+    emit team_pool_got(mateName, candidates);
+}
+
+void Client::teamPick(const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+    if (args.size() < 2 || !JsonUtils::isString(args[0]))
+        return;
+
+    m_teamPicks[args[0].toString()] = args[1].toString();
+    emit team_pick_got(args[0].toString(), args[1].toString());
+}
+
+void Client::teamRecommend(const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+    if (args.size() < 2 || !JsonUtils::isString(args[0]) || !JsonUtils::isString(args[1]))
+        return;
+
+    emit team_recommend_got(args[0].toString(), args[1].toString());
+}
+
+// Rebuilds the engine-side copy of every modified card the server listed, so a
+// remote hand is drawn with the faces the owner actually sees.
+void Client::applyModifiedCardInfo(const JsonArray &modifiedCards)
+{
+    foreach (const QVariant &mc, modifiedCards) {
+        JsonArray cardInfo = mc.value<JsonArray>();
+        if (cardInfo.size() < 7)
+            continue;
+
+        int cardId = cardInfo[0].toInt();
+        Card::Suit suit = static_cast<Card::Suit>(cardInfo[1].toInt());
+        int number = cardInfo[2].toInt();
+        QString cardName = cardInfo[3].toString();
+        QString skillName = cardInfo[4].toString();
+        QString objectName = cardInfo[5].toString();
+        QStringList flags;
+        JsonUtils::tryParse(cardInfo[6], flags);
+
+        Card *cloned = Sanguosha->cloneCard(cardName, suit, number, flags);
+        if (cloned == nullptr)
+            continue;
+        cloned->setId(cardId);
+        cloned->setSkillName(skillName);
+        cloned->setObjectName(objectName);
+        WrappedCard *wrapped = Sanguosha->getWrappedCard(cardId);
+        // copyEverythingFrom takes ownership of cloned, do not delete
+        if (wrapped != nullptr)
+            wrapped->copyEverythingFrom(cloned);
+    }
+}
+
 void Client::perspectiveSync(const QVariant &arg)
 {
     // A recording made by a spectator keeps the server's sync packets, and a
@@ -1580,6 +1667,34 @@ void Client::perspectiveSync(const QVariant &arg)
     m_lastPerspectiveSyncSerial = syncSerial;
 
     QString targetName = args[1].toString();
+
+    // A teammate's hand travels through this same packet with its own source marker.
+    // It only fills that seat's known cards: our own hand and dashboard stay ours.
+    const int source = (args.size() > 6) ? args[6].toInt() : QSanProtocol::PerspectiveSourceNone;
+    if (source == QSanProtocol::PerspectiveSourceTeam) {
+        // An empty name is the room telling us the round changed: forget every partner.
+        if (targetName.isEmpty()) {
+            foreach (const QString &old, m_teamTargets) {
+                ClientPlayer *player = getPlayer(old);
+                if (player != nullptr)
+                    player->setCards(QList<int>());
+            }
+            m_teamTargets.clear();
+            return;
+        }
+
+        ClientPlayer *mate = getPlayer(targetName);
+        if (mate == nullptr)
+            return;
+
+        // Each partner arrives as his own snapshot, so insert rather than replace.
+        m_teamTargets.insert(targetName);
+        applyModifiedCardInfo(args[4].value<JsonArray>());
+        QList<int> mateHand;
+        JsonUtils::tryParse(args[2], mateHand);
+        mate->setCards(mateHand);
+        return;
+    }
     // The server tells us whether the watched hand is open to us; the dashboard
     // needs it to decide between real faces and face-down placeholders.
     m_perspectiveHandVisible = (args.size() > 5) ? args[5].toBool() : true;
@@ -1615,31 +1730,7 @@ void Client::perspectiveSync(const QVariant &arg)
         return;
 
     // Apply modified card info first, reusing updateCard()'s clone + WrappedCard logic
-    JsonArray modifiedCards = args[4].value<JsonArray>();
-    foreach (const QVariant &mc, modifiedCards) {
-        JsonArray cardInfo = mc.value<JsonArray>();
-        if (cardInfo.size() >= 7) {
-            int cardId = cardInfo[0].toInt();
-            Card::Suit suit = static_cast<Card::Suit>(cardInfo[1].toInt());
-            int number = cardInfo[2].toInt();
-            QString cardName = cardInfo[3].toString();
-            QString skillName = cardInfo[4].toString();
-            QString objectName = cardInfo[5].toString();
-            QStringList flags;
-            JsonUtils::tryParse(cardInfo[6], flags);
-
-            Card *cloned = Sanguosha->cloneCard(cardName, suit, number, flags);
-            if (cloned == nullptr)
-                continue;
-            cloned->setId(cardId);
-            cloned->setSkillName(skillName);
-            cloned->setObjectName(objectName);
-            WrappedCard *wrapped = Sanguosha->getWrappedCard(cardId);
-            // copyEverythingFrom takes ownership of cloned, do not delete
-            if (wrapped != nullptr)
-                wrapped->copyEverythingFrom(cloned);
-        }
-    }
+    applyModifiedCardInfo(args[4].value<JsonArray>());
 
     QList<int> handCardIds;
     JsonUtils::tryParse(args[2], handCardIds);

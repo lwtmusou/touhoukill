@@ -9,6 +9,7 @@
 #include "socket.h"
 
 #include <QPointer>
+#include <QSet>
 
 class Recorder;
 class Replayer;
@@ -69,6 +70,20 @@ public:
     QString perspectiveTargetName() const { return m_perspectiveTargetName; }
     bool isPerspectiveActive() const { return !m_perspectiveTargetName.isEmpty(); }
     bool perspectiveHandVisible() const { return m_perspectiveHandVisible; }
+
+    // Teammate sharing (03_1v2 / 04_2v2). The teammate's hand lands in the ordinary
+    // known-card store, so the existing "view hand cards" dialog needs no changes.
+    // 03_1v2 has two peasants and 04_2v2 two per side, so the list is short but a
+    // viewer may still hold more than one partner in a future mode.
+    QStringList teamTargets() const { return m_teamTargets.values(); }
+    bool isTeamTarget(const QString &name) const { return m_teamTargets.contains(name); }
+    QStringList teamPoolNames() const { return m_teamPools.keys(); }
+    QStringList teamPoolOf(const QString &mateName) const { return m_teamPools.value(mateName); }
+    // Kept so a dialog opened after the pick still shows it: the two seats answer
+    // at the same time and either order has to work.
+    QString teamPickOf(const QString &mateName) const { return m_teamPicks.value(mateName); }
+    void recommendGeneral(const QString &mateName, const QString &generalName);
+    bool isTrackedHandTarget(const QString &name) const;
     bool hasOmniscientPatch() const { return !m_omniscientPayload.isEmpty(); }
     QString omniscientPayload() const { return m_omniscientPayload; }
     // Replay-only: show every card that was hidden when the record was made.
@@ -151,6 +166,11 @@ public:
     void cardLimitation(const QVariant &limit);
     void disableShow(const QVariant &args);
     void perspectiveSync(const QVariant &arg);
+    // JsonArray is a QVariantList, spelled out here so this header needs no json.h
+    void applyModifiedCardInfo(const QVariantList &modifiedCards);
+    void teamPool(const QVariant &arg);
+    void teamPick(const QVariant &arg);
+    void teamRecommend(const QVariant &arg);
     void spectateSettingsSync(const QVariant &arg);
     void spectateViewers(const QVariant &arg);
     void spectateMute(const QVariant &arg);
@@ -311,6 +331,12 @@ private:
     bool m_perspectiveHandVisible; // whether the watched player's hand is shown to us
     QMap<QString, bool> m_savedPileOpenState; // true if the pile was already open before spectate sync
 
+    // Teammate sharing: a separate slot, because a teammate is not a view switch and
+    // the dashboard must keep showing our own seat.
+    QSet<QString> m_teamTargets;
+    QMap<QString, QStringList> m_teamPools;
+    QMap<QString, QString> m_teamPicks;
+
     // Omniscient replay patch, assembled from chunked packets
     QMap<int, QString> m_omniscientChunks;
     int m_omniscientChunkTotal;
@@ -406,6 +432,10 @@ signals:
     void move_cards_got(int moveId, QList<CardsMoveStruct> moves);
 
     void perspective_changed(const QString &targetName, const QList<int> &handCardIds, const QVariantMap &piles);
+
+    void team_pool_got(const QString &mateName, const QStringList &candidates);
+    void team_pick_got(const QString &mateName, const QString &generalName);
+    void team_recommend_got(const QString &mateName, const QString &generalName);
     void spectate_settings_changed();
     void spectate_viewers_changed(const QStringList &viewers);
     void spectate_mute_changed(bool muted, const QString &sourceName);

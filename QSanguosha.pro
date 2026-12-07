@@ -66,6 +66,7 @@ SOURCES += \
     src/dialog/generaloverview.cpp \
     src/dialog/updatedialog.cpp \
     src/dialog/aitestdialog.cpp \
+    src/dialog/teamsharedialog.cpp \
     src/dialog/mainwindow.cpp \
     src/dialog/roleassigndialog.cpp \
     src/package/exppattern.cpp \
@@ -181,6 +182,7 @@ HEADERS += \
     src/dialog/generaloverview.h \
     src/dialog/updatedialog.h \
     src/dialog/aitestdialog.h \
+    src/dialog/teamsharedialog.h \
     src/dialog/aitestmarklist.h \
     src/dialog/mainwindow.h \
     src/dialog/roleassigndialog.h \

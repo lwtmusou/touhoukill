@@ -40,6 +40,7 @@ public:
     {
         PerspectiveNone = 0,
         PerspectiveSpectate, // Dead player watching alive player (view only, input locked)
+        PerspectiveTeam, // Teammate sharing in the two team modes: hand visible, still plays his own seat
         PerspectiveControl, // Future: controlling another player (view + interact)
         PerspectiveAssist // Future: AI substitution
     };
@@ -604,6 +605,12 @@ private:
 
     // Perspective switching base layer
     QMap<ServerPlayer *, PerspectiveEntry> m_perspectiveViewers; // viewer -> (target, source)
+    // Teammate hands are many-to-many (a seat can hold several partners), so they live
+    // beside the single-target spectate map instead of inside it.
+    QMap<ServerPlayer *, QSet<ServerPlayer *>> m_teamPartners; // viewer -> partners whose hands he sees
+    // target -> general a teammate suggested for it. Kept on the server because a robot
+    // seat has no client to receive S_COMMAND_TEAM_RECOMMEND_SYNC.
+    QMap<ServerPlayer *, QString> m_teamRecommends;
     int m_perspectiveSyncSerial;
     void addPerspectiveViewer(ServerPlayer *viewer, ServerPlayer *target, PerspectiveSource source);
     PerspectiveSource getPerspectiveSource(ServerPlayer *viewer) const;
@@ -633,6 +640,22 @@ private:
     void clearSpectateState();
     void spectateSettingsCommand(ServerPlayer *player, const QVariant &arg);
     void spectateKickCommand(ServerPlayer *player, const QVariant &arg);
+
+    // Teammate sharing (03_1v2 / 04_2v2). A player's teammates are the seats with
+    // the same role, so both modes need no extra bookkeeping.
+    bool isTeamShareMode() const;
+    bool teamHandShared() const;
+    bool teamPoolShared() const;
+    QList<ServerPlayer *> getTeammatesOf(const ServerPlayer *player) const;
+    bool isTeamMateOf(ServerPlayer *viewer, const ServerPlayer *player) const;
+    void setupTeamSharing();
+    void notifyTeamPools(const QList<ServerPlayer *> &choosers);
+    void notifyTeamPick(ServerPlayer *picker, const QString &generalName);
+    // Recommendation a teammate made for this seat, or an empty string when there is none
+    QString _teamRecommendationFor(ServerPlayer *player) const;
+    // Turns the collected replies into actual generals; robots pick after the players
+    void _settleGeneralChoices(QList<ServerPlayer *> &to_assign, bool is_first);
+    void teamRecommendCommand(ServerPlayer *player, const QVariant &arg);
 
     // Omniscient replay: every card id hidden from the recording, plus roles.
     bool m_recordOmniscient;

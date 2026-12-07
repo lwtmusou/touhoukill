@@ -1756,6 +1756,30 @@ void RoomScene::contextMenuEvent(QGraphicsSceneContextMenuEvent *event)
     QGraphicsScene::contextMenuEvent(event);
     QTransform transform;
     QGraphicsItem *item = itemAt(event->scenePos(), transform);
+
+    // Right-clicking a teammate's portrait opens his hand directly: with a shared hand
+    // there is exactly one useful thing to show there, and a one-item menu is just noise.
+    if (ServerInfo.TeamHandShare && item != nullptr) {
+        const ClientPlayer *clicked = nullptr;
+        for (QGraphicsItem *node = item; node != nullptr; node = node->parentItem()) {
+            QGraphicsObject *obj = node->toGraphicsObject();
+            if (obj == nullptr)
+                continue;
+            PlayerCardContainer *container = qobject_cast<PlayerCardContainer *>(obj);
+            if (container != nullptr && item2player.contains(container)) {
+                clicked = item2player.value(container);
+                break;
+            }
+        }
+
+        if (clicked != nullptr && clicked != Self && ClientInstance->isTeamTarget(clicked->objectName())
+            && !clicked->getHandcards().isEmpty()) {
+            event->accept();
+            showTeamHandPile(clicked->objectName());
+            return;
+        }
+    }
+
     if (item->zValue() < -99999) { // @todo_P: tableBg?
         QMenu *menu = miscellaneous_menu;
         menu->clear();
@@ -1789,6 +1813,26 @@ void RoomScene::contextMenuEvent(QGraphicsSceneContextMenuEvent *event)
         }
         private_pile->setEnabled(enabled);
         menu->addSeparator();
+
+        // Teammate hand sharing (03_1v2 / 04_2v2): his cards arrive as known cards, so
+        // the ordinary "view hand cards" dialog is all the UI this needs. The entry only
+        // exists while the room actually forwards his hand.
+        if (ServerInfo.TeamHandShare) {
+            bool added = false;
+            foreach (const QString &mate_name, ClientInstance->teamTargets()) {
+                ClientPlayer *mate = ClientInstance->getPlayer(mate_name);
+                if (mate == nullptr || mate->getHandcards().isEmpty())
+                    continue;
+
+                QAction *action = menu->addAction(
+                    QString("%1 %2").arg(ClientInstance->getPlayerName(mate_name)).arg(tr("Hand cards")));
+                action->setData(mate_name);
+                connect(action, SIGNAL(triggered()), this, SLOT(showTeamHandCards()));
+                added = true;
+            }
+            if (added)
+                menu->addSeparator();
+        }
 
         if (ServerInfo.EnableCheat) {
             QMenu *known_cards = menu->addMenu(tr("Known cards"));
@@ -4177,37 +4221,87 @@ void RoomScene::showOwnerButtons(bool owner)
 void RoomScene::showPlayerCards()
 {
     QAction *action = qobject_cast<QAction *>(sender());
-    if (action != nullptr) {
-        QStringList names = action->data().toString().split(".");
-        const QString &player_name = names.first();
+    if (action == nullptr)
+        return;
+
+    QStringList names = action->data().toString().split(".");
+    const QString &player_name = names.first();
+    if (names.length() > 1) {
         const ClientPlayer *player = ClientInstance->getPlayer(player_name);
-        if (names.length() > 1) {
-            const QString &pile_name = names.last();
-            QList<const Card *> cards;
-            foreach (int id, player->getPile(pile_name)) {
-                const Card *card = Sanguosha->getEngineCard(id);
-                if (card != nullptr)
-                    cards << card;
-            }
+        if (player == nullptr)
+            return;
 
-            CardOverview *overview = new CardOverview;
-            overview->setWindowTitle(QString("%1 %2").arg(ClientInstance->getPlayerName(player_name)).arg(Sanguosha->translate(pile_name)));
-            overview->loadFromList(cards);
-            overview->show();
-        } else {
-            QList<const Card *> cards;
-            foreach (const Card *card, player->getHandcards()) {
-                const Card *engine_card = Sanguosha->getEngineCard(card->getId());
-                if (engine_card != nullptr)
-                    cards << engine_card;
-            }
-
-            CardOverview *overview = new CardOverview;
-            overview->setWindowTitle(QString("%1 %2").arg(ClientInstance->getPlayerName(player_name)).arg(tr("Known cards")));
-            overview->loadFromList(cards);
-            overview->show();
+        const QString &pile_name = names.last();
+        QList<const Card *> cards;
+        foreach (int id, player->getPile(pile_name)) {
+            const Card *card = Sanguosha->getEngineCard(id);
+            if (card != nullptr)
+                cards << card;
         }
+
+        CardOverview *overview = new CardOverview;
+        overview->setWindowTitle(QString("%1 %2").arg(ClientInstance->getPlayerName(player_name)).arg(Sanguosha->translate(pile_name)));
+        overview->loadFromList(cards);
+        overview->show();
+    } else {
+        showKnownHandCards(player_name);
     }
+}
+
+// Shared by the miscellaneous menu and by right-clicking a teammate's portrait.
+void RoomScene::showKnownHandCards(const QString &player_name)
+{
+    const ClientPlayer *player = ClientInstance->getPlayer(player_name);
+    if (player == nullptr)
+        return;
+
+    QList<const Card *> cards;
+    foreach (const Card *card, player->getHandcards()) {
+        const Card *engine_card = Sanguosha->getEngineCard(card->getId());
+        if (engine_card != nullptr)
+            cards << engine_card;
+    }
+
+    CardOverview *overview = new CardOverview;
+    overview->setWindowTitle(QString("%1 %2").arg(ClientInstance->getPlayerName(player_name)).arg(tr("Known cards")));
+    overview->loadFromList(cards);
+    overview->show();
+}
+
+// A shared hand is worth reading card by card, so it is laid out on the table the way a
+// viewed pile is, and the container's own close button dismisses it.
+void RoomScene::showTeamHandPile(const QString &player_name)
+{
+    const ClientPlayer *player = ClientInstance->getPlayer(player_name);
+    if (player == nullptr)
+        return;
+
+    QList<int> card_ids;
+    foreach (const Card *card, player->getHandcards()) {
+        const Card *engine_card = Sanguosha->getEngineCard(card->getId());
+        if (engine_card != nullptr)
+            card_ids << engine_card->getId();
+    }
+
+    if (card_ids.isEmpty()) {
+        hidePile();
+        return;
+    }
+
+    pileContainer->clear();
+    bringToFront(pileContainer);
+    pileContainer->setObjectName("team_hand");
+    pileContainer->fillCards(card_ids);
+    pileContainer->setPos(m_tableCenterPos - QPointF(pileContainer->boundingRect().width() / 2, pileContainer->boundingRect().height() / 2));
+    pileContainer->show();
+    pileContainer->addCloseButton();
+}
+
+void RoomScene::showTeamHandCards()
+{
+    QAction *action = qobject_cast<QAction *>(sender());
+    if (action != nullptr)
+        showTeamHandPile(action->data().toString());
 }
 
 void RoomScene::showPile(const QList<int> &card_ids, const QString &name, const ClientPlayer *target)

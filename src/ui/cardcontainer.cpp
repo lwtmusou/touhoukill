@@ -271,6 +271,15 @@ void CardContainer::startGongxin(const QList<int> &enabled_ids)
 
 void CardContainer::addCloseButton()
 {
+    showCloseButton();
+}
+
+void CardContainer::showCloseButton()
+{
+    // Parked in the free margin above the first row, so it never sits on top of a card
+    const QRectF rect = boundingRect();
+    close_button->setZValue(10);
+    close_button->setPos(rect.right() - close_button->boundingRect().width() - 8, rect.top() + 8);
     close_button->show();
 }
 

@@ -29,6 +29,8 @@ struct ServerInfoStruct
     bool EnableSame;
     bool EnableAI;
     bool DisableChat;
+    bool TeamPoolShare;
+    bool TeamHandShare;
     int MaxHpScheme;
     int Scheme0Subtraction;
 

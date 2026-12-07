@@ -720,6 +720,15 @@ QString Engine::getSetupString() const
     if (Config.DisableChat)
         flags.append("M");
 
+    // Teammate sharing only exists in the two team modes; the flags tell every
+    // client whether it should keep a teammate's hand cards and candidates.
+    if (Config.GameMode == "03_1v2" || Config.GameMode == "04_2v2") {
+        if (Config.value(QString("TeamShare/%1/Pool").arg(Config.GameMode), true).toBool())
+            flags.append("P");
+        if (Config.value(QString("TeamShare/%1/Hand").arg(Config.GameMode), true).toBool())
+            flags.append("H");
+    }
+
     if (Config.MaxHpScheme == 1)
         flags.append("1");
     else if (Config.MaxHpScheme == 2)

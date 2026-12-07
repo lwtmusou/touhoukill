@@ -1621,6 +1621,51 @@
         <source>Free choose ...</source>
         <translation>自由选将 ...</translation>
     </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/choosegeneraldialog.cpp" line="236"/>
+        <source>Teammate's candidates (click to recommend)</source>
+        <translation>队友候选（点击即推荐）</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/choosegeneraldialog.cpp" line="240"/>
+        <source>You can recommend a general to %1, but the choice is still his.</source>
+        <translation>你可以向 %1 推荐人物，但选择权仍在他。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/choosegeneraldialog.cpp" line="252"/>
+        <source>Your teammate has already chosen this general</source>
+        <translation>队友已经选了这个人物</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/choosegeneraldialog.cpp" line="259"/>
+        <source>Your teammate has chosen %1.</source>
+        <translation>队友选择了 %1。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/choosegeneraldialog.cpp" line="269"/>
+        <source>Recommended by your teammate</source>
+        <translation>队友推荐</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/choosegeneraldialog.cpp" line="272"/>
+        <source>Your teammate recommends %1.</source>
+        <translation>队友推荐你选 %1。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/choosegeneraldialog.cpp" line="386"/>
+        <source>Recommended</source>
+        <translation>推荐</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/choosegeneraldialog.cpp" line="420"/>
+        <source>Picked by teammate</source>
+        <translation>队友已选</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/choosegeneraldialog.cpp" line="470"/>
+        <source>You recommended this general</source>
+        <translation>您已推荐</translation>
+    </message>
 </context>
 <context>
     <name>ChooseTriggerOrderBox</name>
@@ -2378,6 +2423,11 @@
         <location filename="../TouhouSatsu-dev/src/ui/dashboard.cpp" line="1245"/>
         <source>Stop spectating</source>
         <translation>退出观战</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/ui/dashboard.cpp" line="722"/>
+        <source>After you die, press [ or ] to spectate and switch targets, or double-click another player to watch him.</source>
+        <translation>死亡后按 [ 或 ] 键观战并切换目标，也可以双击其他玩家头像来观战。</translation>
     </message>
 </context>
 <context>
@@ -4374,6 +4424,11 @@
         <source>%1 no longer allows you to watch, so you are back to your own view.</source>
         <translation>%1 已不再允许观战，你已回到自己的视角。</translation>
     </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/ui/roomscene.cpp" line="1775"/>
+        <source>Hand cards</source>
+        <translation>手牌</translation>
+    </message>
 </context>
 <context>
     <name>ScriptExecutor</name>
@@ -5511,6 +5566,34 @@ Download pack checksum mismatch.</source>
 Cannot download the update pack.</source>
         <translation>下载更新包失败。
 无法下载更新包。</translation>
+    </message>
+</context>
+<context>
+    <name>TeamShareDialog</name>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/teamsharedialog.cpp" line="18"/>
+        <source>Team sharing</source>
+        <translation>队友共享</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/teamsharedialog.cpp" line="20"/>
+        <source>Share general candidates with teammates</source>
+        <translation>共享选将池（队友可见彼此的候选）</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/teamsharedialog.cpp" line="21"/>
+        <source>Share hand cards with teammates</source>
+        <translation>共享手牌（可查看队友手牌）</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/teamsharedialog.cpp" line="24"/>
+        <source>Only teammates of the same side are affected. Every seat still chooses from its own candidates; clicking a teammate's candidate only recommends it to him.</source>
+        <translation>共享选将池可以看见队友的选将，点击他的选将可以向他推荐。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/teamsharedialog.cpp" line="27"/>
+        <source>With hand sharing on, right-click a teammate's avatar during the game to view his hand as large cards; close that view with the X in its top-right corner.</source>
+        <translation>共享手牌可以知道队友的牌，右键队友来查看。</translation>
     </message>
 </context>
 </TS>

@@ -8,6 +8,9 @@ class General;
 #include <QButtonGroup>
 #include <QDialog>
 #include <QGroupBox>
+#include <QLabel>
+#include <QMap>
+#include <QSet>
 #include <QToolButton>
 
 class OptionButton : public QToolButton
@@ -37,11 +40,33 @@ public slots:
 protected:
     QDialog *m_freeChooseDialog;
 
+    void showEvent(QShowEvent *event) override;
+
 private:
     QSanCommandProgressBar *progress_bar;
+    // Teammate sharing: every partner gets his own strip below ours and a click only
+    // recommends. The choice itself stays with the seat that owns the pool. Each partner
+    // gets his own strip, so a mode with more partners needs no change here.
+    QStringList m_mate_names;
+    QMap<QString, QLabel *> m_mate_hints;
+    QMap<QString, OptionButton *> m_own_buttons;
+    QMap<QString, QMap<QString, OptionButton *>> m_mate_buttons;
+    // Names our partners have recommended: the mark has to survive the first layout pass
+    QSet<QString> m_recommended;
+    // Names a partner already picked, marked in both his strip and ours
+    QSet<QString> m_picked;
+    // The general we suggested to each partner, so our own suggestion stays visible on his card
+    QMap<QString, QString> m_mine_recommends;
+
+    void markRecommended(const QString &generalName);
+    void markPicked(const QString &generalName);
+    void markMineRecommend(const QString &mateName, const QString &generalName);
 
 private slots:
     void freeChoose();
+    void recommendToMate();
+    void onMatePicked(const QString &mateName, const QString &generalName);
+    void onMateRecommend(const QString &mateName, const QString &generalName);
 };
 
 class FreeChooseDialog : public QDialog

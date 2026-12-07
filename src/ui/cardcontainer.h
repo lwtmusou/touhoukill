@@ -36,6 +36,7 @@ public:
     void startChoose();
     void startGongxin(const QList<int> &enabled_ids);
     void addCloseButton();
+    void showCloseButton();
     void view(const ClientPlayer *player);
     QRectF boundingRect() const override;
     ClientPlayer *m_currentPlayer;

@@ -31,7 +31,7 @@ time_t ServerInfoStruct::getCommandTimeout(QSanProtocol::CommandType command, QS
 
 bool ServerInfoStruct::parse(const QString &str)
 {
-    QRegExp rx("(.*):(@?\\w+):(\\d+):(\\d+):([+\\w]*):([RCFSTBHAMN123a-r]*)");
+    QRegExp rx("(.*):(@?\\w+):(\\d+):(\\d+):([+\\w]*):([RCFSTBHAMNPH123a-r]*)");
     if (!rx.exactMatch(str)) {
         qWarning("%s", qPrintable("Setup string error!"));
         return false;
@@ -73,6 +73,8 @@ bool ServerInfoStruct::parse(const QString &str)
         EnableSame = flags.contains("T");
         EnableAI = flags.contains("A");
         DisableChat = flags.contains("M");
+        TeamPoolShare = flags.contains("P");
+        TeamHandShare = flags.contains("H");
 
         if (flags.contains("1"))
             MaxHpScheme = 1;

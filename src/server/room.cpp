@@ -114,6 +114,7 @@ void Room::initCallbacks()
     m_callbacks[S_COMMAND_PERSPECTIVE_REQUEST] = &Room::spectateCommand;
     m_callbacks[S_COMMAND_SPECTATE_SETTINGS] = &Room::spectateSettingsCommand;
     m_callbacks[S_COMMAND_SPECTATE_KICK] = &Room::spectateKickCommand;
+    m_callbacks[S_COMMAND_TEAM_RECOMMEND] = &Room::teamRecommendCommand;
 }
 
 ServerPlayer *Room::getCurrent() const
@@ -3428,6 +3429,10 @@ void Room::chooseGenerals()
     foreach (ServerPlayer *player, to_assign)
         _setupChooseGeneralRequestArgs(player);
 
+    // Teammates see each other's candidates before anyone answers, but every seat
+    // still picks from its own list only.
+    notifyTeamPools(to_assign);
+
     doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
     foreach (ServerPlayer *player, to_assign) {
         if (player->getGeneral() != nullptr)
@@ -3787,18 +3792,14 @@ void Room::choose1v2Generals()
 
     QList<ServerPlayer *> to_assign = m_players;
 
+    m_teamRecommends.clear();
     assignGeneralsForPlayers(to_assign);
     foreach (ServerPlayer *player, to_assign)
         _setupChooseGeneralRequestArgs(player);
 
+    notifyTeamPools(to_assign);
     doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
-    foreach (ServerPlayer *player, to_assign) {
-        if (player->getGeneral() != nullptr)
-            continue;
-        QString generalName = player->getClientReply().toString();
-        if (!player->m_isClientResponseReady || !_setPlayerGeneral(player, generalName, true))
-            _setPlayerGeneral(player, _chooseDefaultGeneral(player), true);
-    }
+    _settleGeneralChoices(to_assign, true);
 
     if (Config.Enable2ndGeneral) {
         QList<ServerPlayer *> to_assign = m_players;
@@ -3806,14 +3807,9 @@ void Room::choose1v2Generals()
         foreach (ServerPlayer *player, to_assign)
             _setupChooseGeneralRequestArgs(player);
 
-        doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
-        foreach (ServerPlayer *player, to_assign) {
-            if (player->getGeneral2() != nullptr)
-                continue;
-            QString generalName = player->getClientReply().toString();
-            if (!player->m_isClientResponseReady || !_setPlayerGeneral(player, generalName, false))
-                _setPlayerGeneral(player, _chooseDefaultGeneral(player), false);
-        }
+        notifyTeamPools(to_assign);
+    doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
+        _settleGeneralChoices(to_assign, false);
     }
 
     Config.setValue("Banlist/03_1v2", ban_list);
@@ -3826,18 +3822,14 @@ void Room::choose2v2Generals()
 
     QList<ServerPlayer *> to_assign = m_players;
 
+    m_teamRecommends.clear();
     assignGeneralsForPlayers(to_assign);
     foreach (ServerPlayer *player, to_assign)
         _setupChooseGeneralRequestArgs(player);
 
+    notifyTeamPools(to_assign);
     doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
-    foreach (ServerPlayer *player, to_assign) {
-        if (player->getGeneral() != nullptr)
-            continue;
-        QString generalName = player->getClientReply().toString();
-        if (!player->m_isClientResponseReady || !_setPlayerGeneral(player, generalName, true))
-            _setPlayerGeneral(player, _chooseDefaultGeneral(player), true);
-    }
+    _settleGeneralChoices(to_assign, true);
 
     if (Config.Enable2ndGeneral) {
         QList<ServerPlayer *> to_assign = m_players;
@@ -3845,14 +3837,9 @@ void Room::choose2v2Generals()
         foreach (ServerPlayer *player, to_assign)
             _setupChooseGeneralRequestArgs(player);
 
-        doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
-        foreach (ServerPlayer *player, to_assign) {
-            if (player->getGeneral2() != nullptr)
-                continue;
-            QString generalName = player->getClientReply().toString();
-            if (!player->m_isClientResponseReady || !_setPlayerGeneral(player, generalName, false))
-                _setPlayerGeneral(player, _chooseDefaultGeneral(player), false);
-        }
+        notifyTeamPools(to_assign);
+    doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
+        _settleGeneralChoices(to_assign, false);
     }
 
     Config.setValue("Banlist/04_2v2", ban_list);
@@ -4373,6 +4360,11 @@ void Room::processResponse(ServerPlayer *player, const Packet *packet)
             player->setClientReply(packet->getMessageBody());
             player->m_isClientResponseReady = true;
             player->releaseLock(ServerPlayer::SEMA_COMMAND_INTERACTIVE);
+
+            // A choice reaches the teammate as soon as it is made, not when the whole
+            // round is collected; that is what makes the shared view worth anything.
+            if (packet->getCommandType() == S_COMMAND_CHOOSE_GENERAL && JsonUtils::isString(packet->getMessageBody()))
+                notifyTeamPick(player, packet->getMessageBody().toString());
         }
 
         player->releaseLock(ServerPlayer::SEMA_MUTEX);
@@ -5011,6 +5003,11 @@ void Room::startGame()
     _m_openMoveIds.clear();
     foreach (ServerPlayer *player, m_players)
         sendSpectateSettings(player);
+
+    // Register the team viewers before the initial draw, so every card of the
+    // opening hand reaches the teammate as an open move and no extra snapshot
+    // is needed for the ordinary case.
+    setupTeamSharing();
 
     //step1 : player set  MaxHP and CompanionEffect
     foreach (ServerPlayer *player, m_players) {
@@ -5752,11 +5749,15 @@ bool Room::notifyMoveCards(bool isLostPhase, QList<CardsMoveStruct> cards_moves,
                 // pile open to specific players
                 || player->hasFlag("Global_GongxinOperator");
 
-            // Perspective viewer can see all card moves involving the perspective target
+            // Perspective viewer can see all card moves involving the perspective target.
+            // A teammate's hand is forwarded on the room's decision alone; the spectate
+            // switches belong to the watcher scenario and must not gate it.
             if (!isOpen) {
                 ServerPlayer *perspectiveTarget = getPerspectiveTarget(player);
                 if (perspectiveTarget != nullptr && (from == perspectiveTarget || to == perspectiveTarget)
-                    && spectateSettingsOf(perspectiveTarget).handVisible)
+                    && (getPerspectiveSource(player) == PerspectiveTeam || spectateSettingsOf(perspectiveTarget).handVisible))
+                    isOpen = true;
+                else if ((from != nullptr && isTeamMateOf(player, from)) || (to != nullptr && isTeamMateOf(player, to)))
                     isOpen = true;
             }
 
@@ -5862,13 +5863,17 @@ void Room::sendPerspectiveSync(ServerPlayer *viewer, ServerPlayer *target)
     m_perspectiveSyncSerial++;
 
     const SpectateSettings &settings = spectateSettingsOf(target);
+    // A teammate's hand is open by the room's decision, not by the target's own
+    // spectate switches: the two features answer different questions.
+    const bool isTeammate = m_teamPartners.value(viewer).contains(target);
+    const bool handOpen = settings.handVisible || isTeammate;
 
     JsonArray arg;
     arg << m_perspectiveSyncSerial;
     arg << target->objectName();
 
     QList<int> handCards;
-    if (settings.handVisible) {
+    if (handOpen) {
         handCards = target->handCards();
     } else {
         for (int i = 0; i < target->getHandcardNum(); i++)
@@ -5878,7 +5883,7 @@ void Room::sendPerspectiveSync(ServerPlayer *viewer, ServerPlayer *target)
 
     JsonObject pilesObj;
     foreach (const QString &pileName, target->getPileNames()) {
-        if (settings.handVisible) {
+        if (handOpen) {
             pilesObj[pileName] = JsonUtils::toJsonArray(target->getPile(pileName));
         } else {
             QList<int> unknown;
@@ -5891,7 +5896,7 @@ void Room::sendPerspectiveSync(ServerPlayer *viewer, ServerPlayer *target)
 
     // Modified card info, reusing notifyUpdateCard's serialization format
     JsonArray modifiedCards;
-    if (settings.handVisible) {
+    if (handOpen) {
         auto appendModified = [&](int cardId) {
             Card *card = getCard(cardId);
             if (card != nullptr && card->isModified()) {
@@ -5911,17 +5916,21 @@ void Room::sendPerspectiveSync(ServerPlayer *viewer, ServerPlayer *target)
     arg << QVariant(modifiedCards);
     // 6th field: whether this hand is open to the viewer. The client uses it to
     // render real faces (true) or face-down placeholders (false) while watching.
-    arg << settings.handVisible;
+    arg << handOpen;
 
     if (settings.roleVisible)
         notifyProperty(viewer, target, "role", target->getRole());
     notifyProperty(viewer, target, "chaoren");
+    // 7th field: why this viewer is watching. A teammate's cards land in a separate
+    // slot on the client, which never switches its own dashboard for them.
+    arg << (int)(isTeammate ? PerspectiveTeam : getPerspectiveSource(viewer));
     doNotify(viewer, S_COMMAND_PERSPECTIVE_SYNC, arg);
 }
 
 void Room::clearPerspectiveViewer(ServerPlayer *viewer)
 {
     ServerPlayer *target = getPerspectiveTarget(viewer);
+    const PerspectiveSource source = getPerspectiveSource(viewer);
     m_perspectiveViewers.remove(viewer);
 
     m_perspectiveSyncSerial++;
@@ -5931,10 +5940,175 @@ void Room::clearPerspectiveViewer(ServerPlayer *viewer)
     arg << JsonUtils::toJsonArray(QList<int>());
     arg << QVariant(JsonObject());
     arg << QVariant(JsonArray());
+    arg << false;
+    // The client keeps the teammate's cards in a slot of its own; it needs to know
+    // which one this empty snapshot is meant to clear.
+    arg << (int)source;
     doNotify(viewer, S_COMMAND_PERSPECTIVE_SYNC, arg);
 
     if (target != nullptr)
         notifySpectateViewers(target);
+}
+
+bool Room::isTeamShareMode() const
+{
+    return mode == "03_1v2" || mode == "04_2v2";
+}
+
+bool Room::teamPoolShared() const
+{
+    return isTeamShareMode() && Config.value(QString("TeamShare/%1/Pool").arg(mode), true).toBool();
+}
+
+bool Room::teamHandShared() const
+{
+    return isTeamShareMode() && Config.value(QString("TeamShare/%1/Hand").arg(mode), true).toBool();
+}
+
+QList<ServerPlayer *> Room::getTeammatesOf(const ServerPlayer *player) const
+{
+    QList<ServerPlayer *> mates;
+    if (player == nullptr || !isTeamShareMode())
+        return mates;
+
+    // In 03_1v2 the landlord (Z) stands alone and the two peasants (F) share a side;
+    // in 04_2v2 each seat has exactly one partner. Equal role is the whole test, and
+    // it is the same one the 2v2 team buff already relies on.
+    foreach (ServerPlayer *p, m_players) {
+        if (p != player && p->getRole() == player->getRole())
+            mates << p;
+    }
+    return mates;
+}
+
+bool Room::isTeamMateOf(ServerPlayer *viewer, const ServerPlayer *player) const
+{
+    return player != nullptr && m_teamPartners.value(viewer).contains(const_cast<ServerPlayer *>(player));
+}
+
+void Room::setupTeamSharing()
+{
+    m_teamPartners.clear();
+
+    foreach (ServerPlayer *viewer, m_players) {
+        // Drop whatever the previous round left in the client's team slot before the
+        // new partners are announced.
+        JsonArray empty;
+        empty << ++m_perspectiveSyncSerial;
+        empty << QString();
+        empty << JsonUtils::toJsonArray(QList<int>());
+        empty << QVariant(JsonObject());
+        empty << QVariant(JsonArray());
+        empty << false;
+        empty << (int)PerspectiveTeam;
+        doNotify(viewer, S_COMMAND_PERSPECTIVE_SYNC, empty);
+
+        if (!teamHandShared())
+            continue;
+
+        foreach (ServerPlayer *mate, getTeammatesOf(viewer)) {
+            m_teamPartners[viewer].insert(mate);
+            sendPerspectiveSync(viewer, mate);
+        }
+    }
+}
+
+void Room::notifyTeamPools(const QList<ServerPlayer *> &choosers)
+{
+    if (!teamPoolShared())
+        return;
+
+    foreach (ServerPlayer *chooser, choosers) {
+        const QList<ServerPlayer *> mates = getTeammatesOf(chooser);
+        if (mates.isEmpty() || chooser->getSelected().isEmpty())
+            continue;
+
+        JsonArray arg;
+        arg << chooser->objectName();
+        arg << JsonUtils::toJsonArray(chooser->getSelected());
+        foreach (ServerPlayer *mate, mates)
+            doNotify(mate, S_COMMAND_TEAM_POOL, arg);
+    }
+}
+
+void Room::notifyTeamPick(ServerPlayer *picker, const QString &generalName)
+{
+    if (!teamPoolShared() || picker == nullptr)
+        return;
+
+    JsonArray arg;
+    arg << picker->objectName();
+    arg << generalName;
+    foreach (ServerPlayer *mate, getTeammatesOf(picker))
+        doNotify(mate, S_COMMAND_TEAM_PICK, arg);
+}
+
+void Room::teamRecommendCommand(ServerPlayer *player, const QVariant &arg)
+{
+    if (!teamPoolShared())
+        return;
+
+    JsonArray args = arg.value<JsonArray>();
+    if (args.size() < 2 || !JsonUtils::isString(args[0]) || !JsonUtils::isString(args[1]))
+        return;
+
+    ServerPlayer *target = findPlayerByObjectName(args[0].toString(), true);
+    const QString generalName = args[1].toString();
+    if (target == nullptr || !getTeammatesOf(player).contains(target))
+        return;
+    // Only a candidate that seat was actually offered may be recommended
+    if (!target->getSelected().contains(generalName))
+        return;
+
+    // A robot seat never sees this notification, so the room keeps the suggestion itself and
+    // applies it when that seat is settled below.
+    m_teamRecommends.insert(target, generalName);
+
+    JsonArray body;
+    body << player->objectName();
+    body << generalName;
+    doNotify(target, S_COMMAND_TEAM_RECOMMEND_SYNC, body);
+}
+
+QString Room::_teamRecommendationFor(ServerPlayer *player) const
+{
+    if (!teamPoolShared() || player == nullptr)
+        return QString();
+
+    const QString recommended = m_teamRecommends.value(player);
+    if (recommended.isEmpty() || !player->getSelected().contains(recommended))
+        return QString();
+    return recommended;
+}
+
+// Every human answer is already in when this runs, so the robots decide after the players.
+// A robot, or a seat that dropped offline, takes the general its teammate suggested when
+// there is one; otherwise it falls back to the selector as before.
+void Room::_settleGeneralChoices(QList<ServerPlayer *> &to_assign, bool is_first)
+{
+    foreach (ServerPlayer *player, to_assign) {
+        if (is_first ? player->getGeneral() != nullptr : player->getGeneral2() != nullptr)
+            continue;
+
+        if (!player->isOffline()) {
+            const QString generalName = player->getClientReply().toString();
+            if (player->m_isClientResponseReady && _setPlayerGeneral(player, generalName, is_first))
+                continue;
+        }
+
+        // No usable answer: a robot never had a client to answer with, and a human may have let
+        // the countdown run out. Both mean the seat gave up its own choice, so the teammate's
+        // recommendation is the better guess than the plain picker default.
+        const QString recommended = is_first ? _teamRecommendationFor(player) : QString();
+        if (!recommended.isEmpty() && _setPlayerGeneral(player, recommended, is_first)) {
+            notifyTeamPick(player, recommended);
+            continue;
+        }
+
+        _setPlayerGeneral(player, _chooseDefaultGeneral(player), is_first);
+        if (is_first && player->getGeneral() != nullptr)
+            notifyTeamPick(player, player->getGeneralName());
+    }
 }
 
 void Room::clearAllPerspectiveViewersOf(ServerPlayer *target)
@@ -6003,9 +6177,13 @@ void Room::sendSpectateSettings(ServerPlayer *player)
 
 void Room::notifySpectateViewers(ServerPlayer *target)
 {
+    // The list drives the "who is watching me" panel and its kick buttons, so a
+    // teammate whose hand is simply shared with this seat does not belong here.
     JsonArray arg;
-    foreach (ServerPlayer *viewer, getPerspectiveViewersOf(target))
-        arg << viewer->objectName();
+    foreach (ServerPlayer *viewer, getPerspectiveViewersOf(target)) {
+        if (m_perspectiveViewers.value(viewer).source == PerspectiveSpectate)
+            arg << viewer->objectName();
+    }
     doNotify(target, S_COMMAND_SPECTATE_VIEWERS, arg);
 }
 
@@ -6049,6 +6227,11 @@ void Room::clearSpectateState()
     m_spectateSettings.clear();
     m_speakingBans.clear();
     m_spectateBans.clear();
+    m_teamPartners.clear();
+    // A new round re-registers its own viewers, so nothing may survive from the last
+    // one: a stale team entry would keep forwarding a teammate's hand after the
+    // sharing switch was turned off.
+    m_perspectiveViewers.clear();
 }
 
 int Room::spectateBanRemaining(ServerPlayer *viewer, ServerPlayer *target) const
@@ -6131,6 +6314,10 @@ void Room::spectateKickCommand(ServerPlayer *player, const QVariant &arg)
 
     // You may only drop viewers who are watching you.
     if (getPerspectiveTarget(viewer) != player)
+        return;
+
+    // A teammate's shared hand is not a spectate visit and carries no kick button
+    if (getPerspectiveSource(viewer) != PerspectiveSpectate)
         return;
 
     // Dropping him is not enough: without a ban he re-enters the borrowed view with a
