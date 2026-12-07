@@ -2671,7 +2671,12 @@ void Room::resetAI(ServerPlayer *player)
     if (smart_ai != nullptr) {
         index = ais.indexOf(smart_ai);
         ais.removeOne(smart_ai);
-        smart_ai->deleteLater();
+        // A Lua AI belongs to the script that built it: smart-ai.lua keeps the SmartAI
+        // object in sgs.ais, and its __gc deletes this wrapper. Releasing it here too
+        // frees the same object twice as soon as the collector runs again (which is why
+        // swapping a general and then leaving the room used to abort in lua_close).
+        if (qobject_cast<LuaAI *>(smart_ai) == nullptr)
+            smart_ai->deleteLater();
     }
     AI *new_ai = cloneAI(player);
     player->setAI(new_ai);
@@ -2695,7 +2700,21 @@ void Room::changeHero(ServerPlayer *player, const QString &new_general, bool ful
         changePlayerGeneral2(player, new_general);
     else
         changePlayerGeneral(player, new_general);
-    player->setMaxHp(player->getGeneralMaxHp());
+    if (isHegemonyGameMode(mode)) {
+        // Hegemony takes max hp from the two slots' own values; the general object still says
+        // "anjiang" for a slot that has never been revealed, which would give the wrong number
+        const QStringList generals = tag.value(player->objectName()).toStringList();
+        const General *head_general = generals.size() > 0 ? Sanguosha->getGeneral(generals.at(0)) : nullptr;
+        const General *deputy_general = generals.size() > 1 ? Sanguosha->getGeneral(generals.at(1)) : nullptr;
+        if (head_general != nullptr && deputy_general != nullptr) {
+            // Same rule as startGame(): half of the two slots' sum, the odd point kept in a mark
+            int max_hp = head_general->getMaxHpHead() + deputy_general->getMaxHpDeputy();
+            player->setMark("HalfMaxHpLeft", max_hp % 2);
+            player->setMaxHp(max_hp / 2);
+        } else
+            player->setMaxHp(player->getGeneralMaxHp());
+    } else
+        player->setMaxHp(player->getGeneralMaxHp());
 
     if (full_state)
         player->setHp(player->getMaxHp());
@@ -2703,7 +2722,16 @@ void Room::changeHero(ServerPlayer *player, const QString &new_general, bool ful
     broadcastProperty(player, "maxhp");
 
     bool game_start = false;
-    const General *gen = isSecondaryHero ? player->getGeneral2() : player->getGeneral();
+    // An unrevealed hegemony slot keeps "anjiang" on the player object, so the swapped-in
+    // general has to be taken from the room tag instead
+    const General *gen = nullptr;
+    if (isHegemonyGameMode(mode)) {
+        const QStringList generals = tag.value(player->objectName()).toStringList();
+        const int slot = isSecondaryHero ? 1 : 0;
+        if (generals.size() > slot)
+            gen = Sanguosha->getGeneral(generals.at(slot));
+    } else
+        gen = isSecondaryHero ? player->getGeneral2() : player->getGeneral();
     if (gen != nullptr) {
         foreach (const Skill *skill, gen->getSkillList()) {
             if (skill->inherits("TriggerSkill")) {
@@ -3832,38 +3860,45 @@ void Room::choose2v2Generals()
 
 void Room::chooseHegemonyGenerals()
 {
+    chooseHegemonyGeneralsFor(m_players);
+}
+
+void Room::chooseHegemonyGeneralsFor(const QList<ServerPlayer *> &to_assign_players)
+{
     QStringList ban_list = Config.value("Banlist/Hegemony").toStringList();
-    QList<ServerPlayer *> to_assign = m_players;
+    QList<ServerPlayer *> to_assign = to_assign_players;
 
-    assignGeneralsForPlayers(to_assign);
-    foreach (ServerPlayer *player, to_assign)
-        _setupChooseGeneralRequestArgs(player);
+    if (!to_assign.isEmpty()) {
+        assignGeneralsForPlayers(to_assign);
+        foreach (ServerPlayer *player, to_assign)
+            _setupChooseGeneralRequestArgs(player);
 
-    doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
+        doBroadcastRequest(to_assign, S_COMMAND_CHOOSE_GENERAL);
 
-    if (!ServerInfo.Enable2ndGeneral) {
-        foreach (ServerPlayer *player, to_assign) {
-            if (player->getGeneral() != nullptr)
-                continue;
-            QString generalName = player->getClientReply().toString();
-            if (!player->m_isClientResponseReady || !_setPlayerGeneral(player, generalName, true))
-                _setPlayerGeneral(player, _chooseDefaultGeneral(player), true);
-        }
-    } else {
-        foreach (ServerPlayer *player, to_assign) {
-            if (player->getGeneral() != nullptr)
-                continue;
-            const QVariant &generalName = player->getClientReply();
-            if (!player->m_isClientResponseReady || !JsonUtils::isString(generalName)) {
-                QStringList default_generals = _chooseDefaultGenerals(player);
-                _setPlayerGeneral(player, default_generals.first(), true);
-                _setPlayerGeneral(player, default_generals.last(), false);
-            } else {
-                QStringList generals = generalName.toString().split("+");
-                if (generals.length() != 2 || !_setPlayerGeneral(player, generals.first(), true) || !_setPlayerGeneral(player, generals.last(), false)) {
+        if (!ServerInfo.Enable2ndGeneral) {
+            foreach (ServerPlayer *player, to_assign) {
+                if (player->getGeneral() != nullptr)
+                    continue;
+                QString generalName = player->getClientReply().toString();
+                if (!player->m_isClientResponseReady || !_setPlayerGeneral(player, generalName, true))
+                    _setPlayerGeneral(player, _chooseDefaultGeneral(player), true);
+            }
+        } else {
+            foreach (ServerPlayer *player, to_assign) {
+                if (player->getGeneral() != nullptr)
+                    continue;
+                const QVariant &generalName = player->getClientReply();
+                if (!player->m_isClientResponseReady || !JsonUtils::isString(generalName)) {
                     QStringList default_generals = _chooseDefaultGenerals(player);
                     _setPlayerGeneral(player, default_generals.first(), true);
                     _setPlayerGeneral(player, default_generals.last(), false);
+                } else {
+                    QStringList generals = generalName.toString().split("+");
+                    if (generals.length() != 2 || !_setPlayerGeneral(player, generals.first(), true) || !_setPlayerGeneral(player, generals.last(), false)) {
+                        QStringList default_generals = _chooseDefaultGenerals(player);
+                        _setPlayerGeneral(player, default_generals.first(), true);
+                        _setPlayerGeneral(player, default_generals.last(), false);
+                    }
                 }
             }
         }
@@ -6236,25 +6271,73 @@ void Room::preparePlayers()
     }
 }
 
+// Hegemony keeps both real generals in Room::tag and leaves "anjiang" in the general object until
+// a slot is revealed, so a replacement has to rename the slot there as well as swap that slot's
+// skills; the skills of both slots are handed out at preparePlayers() time, which is why the plain
+// lose/add in changePlayerGeneral() cannot be used for it.
+void Room::changeHegemonySkills(ServerPlayer *player, const QString &new_general, bool head)
+{
+    const QString player_name = player->objectName();
+    QStringList generals = tag.value(player_name).toStringList();
+    while (generals.size() < 2)
+        generals << QString();
+
+    const int slot = head ? 0 : 1;
+    const QString old_name = generals.at(slot);
+    if (old_name == new_general)
+        return;
+
+    const General *old_general = Sanguosha->getGeneral(old_name);
+    if (old_general != nullptr) {
+        foreach (const Skill *skill, old_general->getSkillList(true, head))
+            player->loseSkill(skill->objectName(), head);
+    }
+
+    generals[slot] = new_general;
+    tag[player_name] = QVariant::fromValue(generals);
+
+    const General *new_general_obj = Sanguosha->getGeneral(new_general);
+    if (new_general_obj == nullptr)
+        return;
+    foreach (const Skill *skill, new_general_obj->getSkillList(true, head)) {
+        if (skill->isLordSkill() && !player->isLord())
+            continue;
+        player->addSkill(skill->objectName(), head);
+    }
+}
+
 void Room::changePlayerGeneral(ServerPlayer *player, const QString &new_general)
 {
     QString originalName = player->tag.value("init_general", QString()).toString();
     if (originalName != nullptr)
         player->tag["init_general"] = player->getGeneralName();
 
-    if (!isHegemonyGameMode(mode) && player->getGeneral() != nullptr) {
+    if (isHegemonyGameMode(mode))
+        changeHegemonySkills(player, new_general, true);
+    else if (player->getGeneral() != nullptr) {
         foreach (const Skill *skill, player->getGeneral()->getSkillList(true, true))
             player->loseSkill(skill->objectName());
     }
-    player->setProperty("general", new_general);
-    QList<ServerPlayer *> players = m_players;
-    if (new_general == "anjiang")
-        players.removeOne(player);
-    foreach (ServerPlayer *p, players)
-        notifyProperty(p, player, "general");
+    // A hidden hegemony slot has to stay "anjiang": showGeneral() only reveals a slot while the
+    // name is still the placeholder, so writing the real name here would leave the card face
+    // down while the engine thinks the slot can never be shown again
+    const bool keep_hidden = isHegemonyGameMode(mode) && new_general != "anjiang" && !player->hasShownGeneral();
+    if (!keep_hidden) {
+        player->setProperty("general", new_general);
+        QList<ServerPlayer *> players = m_players;
+        if (new_general == "anjiang")
+            players.removeOne(player);
+        foreach (ServerPlayer *p, players)
+            notifyProperty(p, player, "general");
+    } else {
+        // The slot stays face down for everyone else, but its owner already knows both generals
+        // (chooseHegemonyGenerals() sends the real names to the owner the same way); without this
+        // the owner keeps looking at the card art of the general that was just replaced
+        notifyProperty(player, player, "general", new_general);
+    }
     //setPlayerProperty(player, "general", new_general); //
     Q_ASSERT(player->getGeneral() != nullptr);
-    if (new_general != "anjiang")
+    if (new_general != "anjiang" && !keep_hidden)
         player->setGender(player->getGeneral()->getGender());
     if (!isHegemonyGameMode(mode)) {
         foreach (const Skill *skill, player->getGeneral()->getSkillList(true, true)) {
@@ -6274,16 +6357,25 @@ void Room::changePlayerGeneral2(ServerPlayer *player, const QString &new_general
     if (originalName2 != nullptr)
         player->tag["init_general2"] = player->getGeneral2Name();
 
-    if (!isHegemonyGameMode(mode) && player->getGeneral2() != nullptr) {
+    if (isHegemonyGameMode(mode))
+        changeHegemonySkills(player, new_general, false);
+    else if (player->getGeneral2() != nullptr) {
         foreach (const Skill *skill, player->getGeneral2()->getSkillList(true, false))
-            player->loseSkill(skill->objectName());
+            player->loseSkill(skill->objectName(), false);
     }
-    player->setProperty("general2", new_general);
-    QList<ServerPlayer *> players = m_players;
-    if (new_general == "anjiang")
-        players.removeOne(player);
-    foreach (ServerPlayer *p, players)
-        notifyProperty(p, player, "general2");
+    // Same as the head slot: an unrevealed deputy keeps the placeholder
+    const bool keep_hidden2 = isHegemonyGameMode(mode) && new_general != "anjiang" && !player->hasShownGeneral2();
+    if (!keep_hidden2) {
+        player->setProperty("general2", new_general);
+        QList<ServerPlayer *> players = m_players;
+        if (new_general == "anjiang")
+            players.removeOne(player);
+        foreach (ServerPlayer *p, players)
+            notifyProperty(p, player, "general2");
+    } else {
+        // Same as the head slot: only the owner learns the new name while the card stays face down
+        notifyProperty(player, player, "general2", new_general);
+    }
     //setPlayerProperty(player, "general2", new_general);
     Q_ASSERT(player->getGeneral2() != nullptr);
     if (!isHegemonyGameMode(mode) && (player->getGeneral2() != nullptr)) {
@@ -7399,6 +7491,10 @@ bool Room::makeCheat(ServerPlayer *player)
         if (!JsonUtils::isString(arg[1]) || !JsonUtils::isBool(arg[2]))
             return false;
         QString generalName = arg[1].toString();
+        const General *general = Sanguosha->getGeneral(generalName);
+        // A general from the other mode would drag that mode's hp and skills into this game
+        if (general == nullptr || isHegemonyPackage(general->getPackage()) != isHegemonyGameMode(mode))
+            return false;
         bool isSecondaryHero = arg[2].toBool();
         changeHero(player, generalName, false, true, isSecondaryHero);
     }

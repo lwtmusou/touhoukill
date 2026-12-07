@@ -394,8 +394,20 @@ void RoomThread::run()
         if (!test->isLoaded()) {
             room->chooseGenerals();
         } else if (isHegemonyGameMode(mode)) {
-            // Hegemony: dual generals and the faction limit live in the native flow; preset generals are not supported yet
-            room->chooseHegemonyGenerals();
+            // Hegemony runs its own dual-general flow; seats with a preset pair keep it and only
+            // the seats that are marked "random" (or miss a deputy) go through the native choosing
+            const QList<ServerPlayer *> players = test->playersForSeats(room);
+            QList<ServerPlayer *> pending;
+            for (int i = 0; i < players.size() && i < test->seatCount(); ++i) {
+                if (test->isSeatRandom(i) || test->seatGeneral2(i).isEmpty())
+                    pending << players.at(i);
+            }
+            if (pending.size() == players.size()) {
+                room->chooseHegemonyGenerals();
+            } else {
+                test->applyGenerals(room);
+                room->chooseHegemonyGeneralsFor(pending);
+            }
         } else {
             // Config row -> player: with unlocked seats map by the Control column, so "random" does not land on the wrong seat
             const QList<ServerPlayer *> players = test->playersForSeats(room);
@@ -846,7 +858,18 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, QVariant &data)
                 // if we don't insert the target in the cost and there is a preferred target, we set the preferred target as the only target of the skill
                 if (invoke->preferredTarget != nullptr && invoke->targets.isEmpty())
                     invoke->targets << invoke->preferredTarget;
-                // the show general of hegemony mode can be inserted here
+
+                // In hegemony a triggered skill belongs to a general, so invoking it has to turn
+                // that card face up. This is the spot the original author left for it; doing it
+                // here covers every skill at once instead of trusting each effect() to remember,
+                // which is what left 博览, 读心 and a lot of others face down while they worked.
+                if (isHegemonyGameMode(room->getMode())) {
+                    if (invoke->invoker != nullptr)
+                        invoke->invoker->showHiddenSkill(invoke->skill->objectName());
+                    if ((invoke->owner != nullptr) && (invoke->owner != invoke->invoker))
+                        invoke->owner->showHiddenSkill(invoke->skill->objectName());
+                }
+
                 if (invoke->skill->effect(triggerEvent, room, invoke, data)) {
                     interrupt = true;
                     break;

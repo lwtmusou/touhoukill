@@ -30,7 +30,47 @@
   </property>
   <layout class="QHBoxLayout" name="horizontalLayout_2">
    <item>
-    <widget class="QTableWidget" name="tableWidget">
+    <layout class="QVBoxLayout" name="leftLayout">
+     <item>
+      <layout class="QHBoxLayout" name="modeLayout">
+       <item>
+        <widget class="QLabel" name="modeLabel">
+         <property name="text">
+          <string>Mode</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QRadioButton" name="normalModeRadio">
+         <property name="text">
+          <string>Identity mode</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QRadioButton" name="hegemonyModeRadio">
+         <property name="text">
+          <string>Hegemony mode</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="modeSpacer">
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>40</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </item>
+     <item>
+      <widget class="QTableWidget" name="tableWidget">
      <property name="minimumSize">
       <size>
        <width>460</width>
@@ -74,7 +114,9 @@
        <string>Package</string>
       </property>
      </column>
-    </widget>
+     </widget>
+    </item>
+    </layout>
    </item>
    <item>
     <layout class="QHBoxLayout" name="horizontalLayout">

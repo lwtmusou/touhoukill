@@ -137,3 +137,8 @@ bool isHegemonyGameMode(const QString &mode)
 {
     return mode.startsWith("hegemony");
 }
+
+bool isHegemonyPackage(const QString &package)
+{
+    return package.startsWith("hegemony", Qt::CaseInsensitive);
+}

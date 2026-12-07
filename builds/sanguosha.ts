@@ -1437,6 +1437,124 @@
         <source>These packages don't contain this card</source>
         <translation>此牌所在卡牌包已禁用</translation>
     </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.ui" line="24"/>
+        <source>Mode</source>
+        <translation>模式</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="28"/>
+        <source>Identity mode</source>
+        <translation>身份模式</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="29"/>
+        <source>Hegemony mode</source>
+        <translation>国战模式</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="204"/>
+        <source>This card belongs to the other mode and cannot be used here</source>
+        <translation>该卡牌属于另一模式，无法在当前模式使用</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.ui" line="43"/>
+        <source>Filter</source>
+        <translation>筛选</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.ui" line="50"/>
+        <source>Search</source>
+        <translation>搜索</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="169"/>
+        <source>Basic card</source>
+        <translation>基本牌</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="170"/>
+        <source>Trick card</source>
+        <translation>锦囊牌</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="171"/>
+        <source>Equip card</source>
+        <translation>装备牌</translation>
+    </message>
+</context>
+<context>
+    <name>CardSearch</name>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="62"/>
+        <source>Search card</source>
+        <translation>搜索卡牌</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="69"/>
+        <source>Card name, suit, type, point or package</source>
+        <translation>牌名、花色、类型、点数或卡包</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="72"/>
+        <source>&lt;font color=#000000&gt;Part of a card name, suit, type, point or package is enough. '?' and '*' are available as wildcards.&lt;/font&gt;</source>
+        <translation>&lt;font color=#000000&gt;输入牌名、花色、类型、点数或卡包的一部分即可，可使用'?'与'*'通配符&lt;/font&gt;</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="82"/>
+        <source>Clear</source>
+        <translation>清除</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="84"/>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="129"/>
+        <source>Search results: %1</source>
+        <translation>共 %1 张牌</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="120"/>
+        <source>Type</source>
+        <translation>类型</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="120"/>
+        <source>Suit</source>
+        <translation>花色</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="120"/>
+        <source>Color</source>
+        <translation>颜色</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="120"/>
+        <source>Point</source>
+        <translation>点数</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="120"/>
+        <source>Package</source>
+        <translation>包</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="120"/>
+        <source>Any</source>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="120"/>
+        <source>Black</source>
+        <translation>黑色</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="120"/>
+        <source>Red</source>
+        <translation>红色</translation>
+    </message>
 </context>
 <context>
     <name>ChooseGeneralBox</name>
@@ -2647,6 +2765,51 @@
         <source>No generals are found</source>
         <translation>未找到符合要求的人物</translation>
     </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.ui" line="39"/>
+        <source>Mode</source>
+        <translation>模式</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="267"/>
+        <source>Identity mode</source>
+        <translation>身份模式</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="268"/>
+        <source>Hegemony mode</source>
+        <translation>国战模式</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="690"/>
+        <source>Transfigure</source>
+        <translation>变身</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="691"/>
+        <source>Replace the head general or the deputy general?</source>
+        <translation>要替换主将还是副将？</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="692"/>
+        <source>Head general</source>
+        <translation>主将</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="693"/>
+        <source>Deputy general</source>
+        <translation>副将</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="697"/>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="724"/>
+        <source>This general belongs to the other mode and cannot be used here</source>
+        <translation>该武将属于另一模式，无法在当前模式使用</translation>
+    </message>
 </context>
 <context>
     <name>GeneralSearch</name>
@@ -2760,6 +2923,51 @@
         <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="187"/>
         <source>OK</source>
         <translation>确定</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="47"/>
+        <source>Search general</source>
+        <translation>搜索武将</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="70"/>
+        <source>Keyword</source>
+        <translation>关键词</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="71"/>
+        <source>&lt;font color=#FFFF33&gt;Part of a name, title, romaji, alias or pinyin is enough. '?' and '*' are available as wildcards.&lt;/font&gt;</source>
+        <translation>&lt;font color=#FFFF33&gt;输入名称、称号、罗马字、别名或拼音的一部分即可，可使用'?'与'*'通配符&lt;/font&gt;</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="75"/>
+        <source>Name, title, romaji, alias or pinyin</source>
+        <translation>名称、称号、罗马字、别名或拼音</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="79"/>
+        <source>More options</source>
+        <translation>更多条件</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="138"/>
+        <source>MaxHp</source>
+        <translation>体力上限</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="143"/>
+        <source>0 means unlimited</source>
+        <translation>0 表示不限</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="328"/>
+        <source>Search results: %1</source>
+        <translation>共 %1 名武将</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/generaloverview.cpp" line="1189"/>
+        <source>Search results</source>
+        <translation>筛选结果</translation>
     </message>
 </context>
 <context>

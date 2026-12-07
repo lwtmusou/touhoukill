@@ -303,6 +303,7 @@ public:
     void preparePlayers();
     void changePlayerGeneral(ServerPlayer *player, const QString &new_general);
     void changePlayerGeneral2(ServerPlayer *player, const QString &new_general);
+    void changeHegemonySkills(ServerPlayer *player, const QString &new_general, bool head);
     void filterCards(ServerPlayer *player, QList<const Card *> cards, bool refilter); //bool notifyall
 
     void acquireSkill(ServerPlayer *player, const Skill *skill, bool open = true, bool head = true);
@@ -661,6 +662,8 @@ private:
     void choose1v2Generals();
     void choose2v2Generals();
     void chooseHegemonyGenerals();
+    // Same flow, but only the given seats are asked to choose; a fully preset table passes nothing
+    void chooseHegemonyGeneralsFor(const QList<ServerPlayer *> &to_assign);
     AI *cloneAI(ServerPlayer *player);
     void broadcast(const QString &message, ServerPlayer *except = nullptr);
     void initCallbacks();

@@ -15,6 +15,60 @@
 </property>
 <layout class="QHBoxLayout" name="horizontalLayout_2">
 <item>
+<layout class="QVBoxLayout" name="leftLayout">
+<item>
+<layout class="QHBoxLayout" name="modeLayout">
+<item>
+<widget class="QLabel" name="modeLabel">
+<property name="text">
+<string>Mode</string>
+</property>
+</widget>
+</item>
+<item>
+<widget class="QRadioButton" name="normalModeRadio">
+<property name="text">
+<string>Identity mode</string>
+</property>
+</widget>
+</item>
+<item>
+<widget class="QRadioButton" name="hegemonyModeRadio">
+<property name="text">
+<string>Hegemony mode</string>
+</property>
+</widget>
+</item>
+<item>
+<widget class="QPushButton" name="filterButton">
+<property name="text">
+<string>Filter</string>
+</property>
+</widget>
+</item>
+<item>
+<widget class="QPushButton" name="searchButton">
+<property name="text">
+<string>Search</string>
+</property>
+</widget>
+</item>
+<item>
+<spacer name="modeSpacer">
+<property name="orientation">
+<enum>Qt::Horizontal</enum>
+</property>
+<property name="sizeHint" stdset="0">
+<size>
+<width>40</width>
+<height>20</height>
+</size>
+</property>
+</spacer>
+</item>
+</layout>
+</item>
+<item>
 <widget class="QTableWidget" name="tableWidget">
 <property name="maximumSize">
 <size>
@@ -65,6 +119,8 @@
 </property>
 </column>
 </widget>
+</item>
+</layout>
 </item>
 <item>
 <widget class="QFrame" name="frame">

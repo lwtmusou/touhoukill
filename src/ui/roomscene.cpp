@@ -613,6 +613,14 @@ void RoomScene::handleGameEvent(const QVariant &args)
             setLordBGM(newHeroName);
             setLordBackdrop(newHeroName);
         }
+        // Hegemony has no lord, so the owner's own seat is the one that drives the table art and
+        // the theme; a start-of-game hegemony table plays the title theme until a slot is turned
+        // face up, and that switch is the audible part of a reveal
+        if ((player == Self) && isHegemonyGameMode(ServerInfo.GameMode)) {
+            setLordBGM(newHeroName);
+            if (!isSecondaryHero)
+                setLordBackdrop(newHeroName);
+        }
 
         if (player != Self)
             break;

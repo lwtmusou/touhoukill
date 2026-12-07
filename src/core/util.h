@@ -35,6 +35,9 @@ QList<int> VariantList2IntList(const QVariantList &variantlist);
 bool isNormalGameMode(const QString &mode);
 bool isHegemonyGameMode(const QString &mode);
 
+// Packages named hegemony* hold the hegemony (national war) variants of generals and cards
+bool isHegemonyPackage(const QString &package);
+
 // cannot use do...while false here......
 #define DELETE_OVER_SCOPE(type, var)                \
     QScopedPointer<type> _qsgs_##var##_scoped(var); \
