@@ -720,6 +720,8 @@ void Dashboard::_createExtraButtons()
     m_btnNoNullification->hide();
 
     m_btnSpectateSettings = new QSanButton("handcard", "spectate-settings", this);
+    m_btnSpectateSettings->setToolTip(tr("After you die, press [ or ] to spectate and switch targets, or double-click "
+                                        "another player to watch him."));
     m_btnSpectateViewers = new QSanButton("handcard", "spectate-viewers", this);
     m_btnSpectateSettings->setPos(0, -m_btnSortHandcard->boundingRect().height() * 2);
     m_btnSpectateViewers->setPos(m_btnSpectateSettings->boundingRect().width(), m_btnSpectateSettings->y());
