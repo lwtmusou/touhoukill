@@ -5582,14 +5582,20 @@ void RoomScene::onSpectateMuteChanged(bool muted, const QString &sourceName)
     addlog(QStringList() << QString("<font color=#FFD700>%1</font>").arg(text));
 }
 
-void RoomScene::onSpectateDenied(int reason, const QString &targetName)
+void RoomScene::onSpectateDenied(int reason, const QString &targetName, int banSeconds)
 {
     ClientPlayer *target = ClientInstance->getPlayer(targetName);
     const QString name = target != nullptr ? target->screenName() : targetName;
 
-    const QString text = (reason == 0) ? tr("%1 does not allow being spectated.").arg(name)
-                                       : tr("%1 no longer allows you to watch, so you are back to your own view.")
-                                             .arg(name);
+    QString text;
+    if (reason == 0)
+        text = tr("%1 does not allow being spectated.").arg(name);
+    else if (reason == 3) {
+        // Rounded up: telling a player "0 minutes" while still locked out reads as a bug
+        const int minutes = (banSeconds + 59) / 60;
+        text = tr("%1 asked you to stop watching, so you cannot watch again for %2 more minute(s).").arg(name).arg(minutes);
+    } else
+        text = tr("%1 no longer allows you to watch, so you are back to your own view.").arg(name);
 
     QMessageBox::information(mainWindow(), tr("Spectate"), text);
 }

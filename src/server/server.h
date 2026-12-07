@@ -172,6 +172,10 @@ private:
     QCheckBox *record_omniscient_checkbox;
     QCheckBox *second_general_checkbox;
     QPushButton *second_general_button;
+    // Hegemony forces the second-general box on. What the player had chosen himself is kept
+    // here and restored when he switches to a mode where the box is his own decision again.
+    bool second_general_forced;
+    bool user_second_general;
     int second_general_max_hp_scheme;
     int second_general_scheme0_subtraction;
     bool second_general_prevent_awaken_below3;

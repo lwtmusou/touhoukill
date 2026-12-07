@@ -565,7 +565,7 @@ private slots:
     void onPerspectiveChanged(const QString &targetName, const QList<int> &handCardIds, const QVariantMap &piles);
     void onSpectateMuteConfirm(const QString &targetName);
     void onSpectateMuteChanged(bool muted, const QString &sourceName);
-    void onSpectateDenied(int reason, const QString &targetName);
+    void onSpectateDenied(int reason, const QString &targetName, int banSeconds);
 
     // Perspective view
     void enterPerspectiveView(const QString &targetName, PerspectiveSource source, bool lockInput);

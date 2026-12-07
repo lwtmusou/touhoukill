@@ -5806,6 +5806,16 @@ void Room::spectateCommand(ServerPlayer *player, const QVariant &arg)
     if (target == nullptr || !target->isAlive())
         return;
 
+    // He was asked to leave this seat recently; the ban outranks any setting, so he
+    // has to wait it out even if that seat has meanwhile opened its hand.
+    const int ban_left = spectateBanRemaining(player, target);
+    if (ban_left > 0) {
+        JsonArray body;
+        body << 3 << target->objectName() << ban_left;
+        doNotify(player, S_COMMAND_SPECTATE_DENIED, body);
+        return;
+    }
+
     const SpectateSettings &settings = spectateSettingsOf(target);
 
     if (!settings.allowSpectate) {
@@ -5970,10 +5980,11 @@ Room::SpectateSettings &Room::spectateSettingsOf(ServerPlayer *player)
     }
 
     // A client that does not carry the four switches (older build) falls back to
-    // whatever this machine stored last.
+    // this machine's stored values. Hand and role default to false even here, so an old config
+    // that never held these keys cannot open a seat; only an explicit choice by the owner does.
     SpectateSettings settings;
-    settings.handVisible = Config.value("SpectateHandVisible", true).toBool();
-    settings.roleVisible = Config.value("SpectateRoleVisible", true).toBool();
+    settings.handVisible = Config.value("SpectateHandVisible", false).toBool();
+    settings.roleVisible = Config.value("SpectateRoleVisible", false).toBool();
     settings.allowSpectate = Config.value("SpectateAllowSpectate", true).toBool();
     settings.allowSpeak = Config.value("SpectateAllowSpeak", true).toBool();
     it = m_spectateSettings.insert(player, settings);
@@ -6032,10 +6043,24 @@ bool Room::isSpeakingBanned(ServerPlayer *viewer) const
 
 void Room::clearSpectateState()
 {
-    // m_spectateDefaults is deliberately kept: it belongs to the seats, not to the
-    // round, and every new game has to start from each player's own switches.
+    // m_spectateDefaults is deliberately kept: it belongs to the seats, not to the round, and
+    // every new game has to start from each player's own switches -- including whether he let
+    // viewers see his hand and role in the previous game.
     m_spectateSettings.clear();
     m_speakingBans.clear();
+    m_spectateBans.clear();
+}
+
+int Room::spectateBanRemaining(ServerPlayer *viewer, ServerPlayer *target) const
+{
+    const QMap<ServerPlayer *, QDateTime> &bans = m_spectateBans.value(target);
+    auto it = bans.find(viewer);
+    if (it == bans.end())
+        return 0;
+
+    const int seconds = static_cast<int>(QDateTime::currentDateTime().secsTo(it.value()));
+    // An expired entry is simply ignored; it is dropped the next time the seat kicks someone
+    return (seconds > 0) ? seconds : 0;
 }
 
 void Room::spectateSettingsCommand(ServerPlayer *player, const QVariant &arg)
@@ -6052,10 +6077,13 @@ void Room::spectateSettingsCommand(ServerPlayer *player, const QVariant &arg)
     settings.allowSpectate = args.at(2).toBool();
     settings.allowSpeak = args.at(3).toBool();
 
-    // Remember it for the rest of this session too: restarting a game calls
-    // clearSpectateState(), which drops m_spectateSettings but keeps the defaults.
-    // The client writes its own copy as well, so the next signup carries it.
-    m_spectateDefaults.insert(player, settings);
+    // Keep the whole set for the rest of the session: restarting a game calls
+    // clearSpectateState(), which drops m_spectateSettings and re-creates it from here, so the
+    // next game opens with whatever the player picked in the previous one. Nothing here starts
+    // open on its own -- the struct defaults to hand and role hidden, so a seat only ever opens
+    // because its owner asked for it.
+    SpectateSettings &remembered = m_spectateDefaults[player];
+    remembered = settings;
 
     // Lifting the ban releases every viewer this player had muted.
     if (!wasAllowingSpeak && settings.allowSpeak) {
@@ -6104,6 +6132,11 @@ void Room::spectateKickCommand(ServerPlayer *player, const QVariant &arg)
     // You may only drop viewers who are watching you.
     if (getPerspectiveTarget(viewer) != player)
         return;
+
+    // Dropping him is not enough: without a ban he re-enters the borrowed view with a
+    // single click, which makes the kick meaningless. Fifteen minutes, this game only.
+    static const int ban_seconds = 15 * 60;
+    m_spectateBans[player][viewer] = QDateTime::currentDateTime().addSecs(ban_seconds);
 
     clearPerspectiveViewer(viewer);
 }

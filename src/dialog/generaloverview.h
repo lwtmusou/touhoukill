@@ -125,6 +125,7 @@ private:
     void applyTransfiguration(bool isSecondaryHero, bool slot_known);
     bool askGeneralSlot(bool &isSecondaryHero);
     void updateChangeButtons(const General *general);
+    void updateCheatButtons();
 
 protected:
     void showEvent(QShowEvent *event) override;

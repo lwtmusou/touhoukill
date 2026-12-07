@@ -4360,12 +4360,17 @@
         <translation>%1 已解除对观战者的禁言。</translation>
     </message>
     <message>
-        <location filename="../TouhouSatsu-dev/src/ui/roomscene.cpp" line="5579"/>
+        <location filename="../TouhouSatsu-dev/src/ui/roomscene.cpp" line="5592"/>
         <source>%1 does not allow being spectated.</source>
         <translation>%1 不允许被观战。</translation>
     </message>
     <message>
-        <location filename="../TouhouSatsu-dev/src/ui/roomscene.cpp" line="5580"/>
+        <location filename="../TouhouSatsu-dev/src/ui/roomscene.cpp" line="5596"/>
+        <source>%1 asked you to stop watching, so you cannot watch again for %2 more minute(s).</source>
+        <translation>%1 已请你离开观战，你在 %2 分钟内不能再观看该玩家。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/ui/roomscene.cpp" line="5598"/>
         <source>%1 no longer allows you to watch, so you are back to your own view.</source>
         <translation>%1 已不再允许观战，你已回到自己的视角。</translation>
     </message>

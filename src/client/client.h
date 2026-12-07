@@ -412,7 +412,7 @@ signals:
     void spectate_mute_confirm(const QString &targetName);
     // reason: 0 = the target refuses to be watched, 1 = the target just revoked
     // the permission while we were already watching.
-    void spectate_denied(int reason, const QString &targetName);
+    void spectate_denied(int reason, const QString &targetName, int banSeconds);
 
     void skill_attached(const QString &skill_name, bool from_left);
     void skill_detached(const QString &skill_name, bool head = true);

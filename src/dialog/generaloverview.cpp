@@ -438,17 +438,11 @@ GeneralOverview::GeneralOverview(QWidget *parent)
     group_box->setLayout(button_layout);
     ui->scrollArea->setWidget(group_box);
     ui->skillTextEdit->setProperty("description", true);
-    if (ServerInfo.DuringGame && ServerInfo.EnableCheat) {
-        // A deputy slot exists in hegemony no matter what, and in identity mode once dual
-        // generals are switched on; both are replaced from the same two buttons
-        ui->changeGeneralButton->show();
-        ui->changeGeneral2Button->setVisible(hasDeputySlot());
-        connect(ui->changeGeneralButton, SIGNAL(clicked()), this, SLOT(askTransfiguration()));
-        connect(ui->changeGeneral2Button, SIGNAL(clicked()), this, SLOT(askTransfiguration()));
-    } else {
-        ui->changeGeneralButton->hide();
-        ui->changeGeneral2Button->hide();
-    }
+    // Whether the two buttons may be shown depends on the room we are looking at, so the wiring
+    // is unconditional and only the visibility is decided per show (see updateCheatButtons)
+    connect(ui->changeGeneralButton, SIGNAL(clicked()), this, SLOT(askTransfiguration()));
+    connect(ui->changeGeneral2Button, SIGNAL(clicked()), this, SLOT(askTransfiguration()));
+    updateCheatButtons();
     connect(ui->changeHeroSkinButton, SIGNAL(clicked()), this, SLOT(askChangeSkin()));
 
     general_search = new GeneralSearch(this);
@@ -834,6 +828,16 @@ void GeneralOverview::on_tableWidget_itemSelectionChanged()
     updateChangeButtons(general);
 }
 
+void GeneralOverview::updateCheatButtons()
+{
+    // The dialog is a singleton, so it can be built from the main menu before any room exists.
+    // Deciding this once in the constructor left the buttons hidden for the rest of the run;
+    // it has to be re-asked every time the dialog comes up.
+    const bool available = ServerInfo.DuringGame && ServerInfo.EnableCheat;
+    ui->changeGeneralButton->setVisible(available);
+    ui->changeGeneral2Button->setVisible(available && hasDeputySlot());
+}
+
 void GeneralOverview::updateChangeButtons(const General *general)
 {
     if (general == nullptr) {
@@ -851,6 +855,7 @@ void GeneralOverview::updateChangeButtons(const General *general)
 void GeneralOverview::showEvent(QShowEvent *event)
 {
     QDialog::showEvent(event);
+    updateCheatButtons();
     // Reopening the overview is a fresh start, so a button left disabled by the last replacement
     // must be usable again
     const General *general = nullptr;

@@ -156,8 +156,8 @@ Client::Client(QObject *parent, const QString &filename)
     // of everyone but us stay covered until the omniscient switch is turned on.
     // Live games are told per viewer by the server.
     m_perspectiveHandVisible = filename.isEmpty() || m_omniscientView;
-    m_spectateHandVisible = true;
-    m_spectateRoleVisible = true;
+    m_spectateHandVisible = false;
+    m_spectateRoleVisible = false;
     m_spectateAllowSpectate = true;
     m_spectateAllowSpeak = true;
     m_spectateMuted = false;
@@ -327,10 +327,11 @@ void Client::signup()
         arg << QUrl(Config.HostAddress).path();
         arg << QString(Config.UserName.toUtf8().toBase64());
         arg << Config.UserAvatar;
-        // Carry this machine's own spectate switches, so joining a room starts
-        // from what the player chose here rather than from the host's values.
-        arg << Config.value("SpectateHandVisible", true).toBool();
-        arg << Config.value("SpectateRoleVisible", true).toBool();
+        // Carry this machine's own four spectate switches, so joining a room starts from what
+        // the player chose here. Hand and role have no key on a fresh installation and fall back
+        // to false, which is the only way a seat starts closed.
+        arg << Config.value("SpectateHandVisible", false).toBool();
+        arg << Config.value("SpectateRoleVisible", false).toBool();
         arg << Config.value("SpectateAllowSpectate", true).toBool();
         arg << Config.value("SpectateAllowSpeak", true).toBool();
         notifyServer(S_COMMAND_SIGNUP, arg);
@@ -1391,7 +1392,9 @@ void Client::switchPerspectiveLocally(const QString &targetName)
 
 void Client::updateSpectateSettings(bool handVisible, bool roleVisible, bool allowSpectate, bool allowSpeak)
 {
-    // Persist on this machine first: the next signup carries these four values.
+    // All four are remembered, so the next game starts from the choice this player made in the
+    // last one. An untouched installation has no keys at all, which is why hand and role read
+    // back as false there: closed until the owner opens them.
     Config.setValue("SpectateHandVisible", handVisible);
     Config.setValue("SpectateRoleVisible", roleVisible);
     Config.setValue("SpectateAllowSpectate", allowSpectate);
@@ -1554,7 +1557,9 @@ void Client::spectateDenied(const QVariant &arg)
     if (args.size() < 2)
         return;
 
-    emit spectate_denied(args.at(0).toInt(), args.at(1).toString());
+    // The third field only comes with a kick ban (reason 3) and carries the seconds left
+    const int ban_seconds = (args.size() > 2) ? args.at(2).toInt() : 0;
+    emit spectate_denied(args.at(0).toInt(), args.at(1).toString(), ban_seconds);
 }
 
 void Client::perspectiveSync(const QVariant &arg)

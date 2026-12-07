@@ -2,6 +2,7 @@
 #define _ROOM_H
 
 #include <QAtomicPointer>
+#include <QDateTime>
 #include <QMap>
 #include <QMutex>
 #include <QSet>
@@ -67,8 +68,8 @@ public:
     struct SpectateSettings
     {
         SpectateSettings()
-            : handVisible(true)
-            , roleVisible(true)
+            : handVisible(false)
+            , roleVisible(false)
             , allowSpectate(true)
             , allowSpeak(true)
         {
@@ -613,17 +614,22 @@ private:
 
     // Spectate permissions and speaking bans
     QMap<ServerPlayer *, SpectateSettings> m_spectateSettings;
-    // What each seat's own client asked for at signup. Unlike m_spectateSettings
-    // this survives clearSpectateState(), so a new game starts from each player's
-    // own choice instead of a value shared by the whole machine.
+    // What each seat's own client asked for, refreshed on every switch change. Unlike
+    // m_spectateSettings this survives clearSpectateState(), so a new game starts from the
+    // choices that seat made in the previous one instead of a value shared by the machine.
     QMap<ServerPlayer *, SpectateSettings> m_spectateDefaults;
     QMap<ServerPlayer *, QSet<ServerPlayer *>> m_speakingBans; // viewer -> targets banning him
+    // target -> viewer -> moment the viewer may watch that seat again; set when the seat
+    // kicks him out, so a kicked viewer cannot simply walk straight back in
+    QMap<ServerPlayer *, QMap<ServerPlayer *, QDateTime>> m_spectateBans;
     SpectateSettings &spectateSettingsOf(ServerPlayer *player);
     void sendSpectateSettings(ServerPlayer *player);
     void notifySpectateViewers(ServerPlayer *target);
     void setSpeakingBanned(ServerPlayer *viewer, ServerPlayer *target, bool banned);
     bool isSpeakingBanned(ServerPlayer *viewer, ServerPlayer *target) const;
     bool isSpeakingBanned(ServerPlayer *viewer) const;
+    // Seconds left before this viewer may watch that seat again, 0 when he was never kicked
+    int spectateBanRemaining(ServerPlayer *viewer, ServerPlayer *target) const;
     void clearSpectateState();
     void spectateSettingsCommand(ServerPlayer *player, const QVariant &arg);
     void spectateKickCommand(ServerPlayer *player, const QVariant &arg);

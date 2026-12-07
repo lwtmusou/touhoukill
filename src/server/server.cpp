@@ -40,6 +40,8 @@ static QLayout *HLay(QWidget *left, QWidget *right)
 
 ServerDialog::ServerDialog(QWidget *parent)
     : QDialog(parent)
+    , second_general_forced(false)
+    , user_second_general(false)
 {
     setWindowTitle(tr("Start server"));
 
@@ -383,7 +385,11 @@ QWidget *ServerDialog::createAdvancedTab()
 
     // Hegemony always fields two generals, so the switch is locked on there. Its max HP
     // rule is fixed at sum minus 3, so the settings dialog is locked too.
-    if (isHegemonyGameMode(Config.GameMode)) {
+    // Starting in hegemony means the stored value is the forced one, not the player's own
+    // choice, so it is not carried over as his preference.
+    second_general_forced = isHegemonyGameMode(Config.GameMode);
+    user_second_general = second_general_forced ? false : Config.Enable2ndGeneral;
+    if (second_general_forced) {
         second_general_checkbox->setChecked(true);
         second_general_checkbox->setEnabled(false);
         second_general_button->setEnabled(false);
@@ -1248,8 +1254,19 @@ void ServerDialog::checkCurrentBtnIsHegemonyMode(bool v)
         // Two generals are mandatory in hegemony and optional everywhere else
         if (second_general_checkbox != nullptr) {
             second_general_checkbox->setEnabled(!hegemony);
-            if (hegemony)
+            if (hegemony) {
+                // Remember the player's own choice once, then force the box on. Coming back to
+                // another mode has to restore that choice instead of leaving hegemony's value
+                // behind, which used to hand him two generals he never asked for.
+                if (!second_general_forced) {
+                    user_second_general = second_general_checkbox->isChecked();
+                    second_general_forced = true;
+                }
                 second_general_checkbox->setChecked(true);
+            } else if (second_general_forced) {
+                second_general_forced = false;
+                second_general_checkbox->setChecked(user_second_general);
+            }
         }
 
         // The hegemony max HP rule is fixed, so its settings cannot be edited
