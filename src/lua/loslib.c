@@ -10,6 +10,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <stdio.h>
+
+#if defined(LUA_UPDATER)
+#include <windows.h>
+#endif
 
 #define loslib_c
 #define LUA_LIB
@@ -78,11 +83,69 @@
 
 
 static int os_execute (lua_State *L) {
+#if defined(LUA_UPDATER)
+  /*
+  ** The updater interpreter is the only build that may run a command: it has
+  ** to hand the update pack to 7zr and start the game again. The game's own
+  ** interpreter keeps the empty stub, because its scripts never need a shell
+  ** and the sandbox there is not trusted anyway.
+  */
+  const char *cmd = luaL_optstring(L, 1, NULL);
+  int stat = system(cmd);
+  if (stat == -1)
+    return luaL_fileresult(L, 0, cmd);
+  lua_pushboolean(L, stat == 0);
+  lua_pushliteral(L, "exit");
+  lua_pushinteger(L, stat);
+  return 3;
+#else
   //Fs: remove the realization of this function because of the unsafe environment
   luaL_optstring(L, 1, NULL);
   lua_pushboolean(L, 1);  /* true if there is a shell */
   return 1;
+#endif
 }
+
+
+#if defined(LUA_UPDATER)
+/*
+** os.waitprocess(pid [, timeout_ms])
+**
+** Blocks until the process behind pid is gone. Returns true when it is gone,
+** false when the timeout expired first. A pid that no longer exists counts as
+** gone: the game usually exits before the script gets this far, and treating
+** that as a failure would freeze the update.
+*/
+static int os_waitprocess (lua_State *L) {
+  DWORD pid = (DWORD)luaL_checkinteger(L, 1);
+  DWORD timeout = (DWORD)luaL_optinteger(L, 2, (lua_Integer)INFINITE);
+  HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, pid);
+  DWORD result;
+
+  if (process == NULL) {
+    DWORD err = GetLastError();
+    if (err == ERROR_INVALID_PARAMETER) {  /* no such process */
+      lua_pushboolean(L, 1);
+      return 1;
+    }
+    return luaL_error(L, "waitprocess: OpenProcess failed (%d)", (int)err);
+  }
+
+  result = WaitForSingleObject(process, timeout);
+  CloseHandle(process);
+
+  if (result == WAIT_OBJECT_0 || result == WAIT_ABANDONED) {
+    lua_pushboolean(L, 1);
+    return 1;
+  }
+  if (result == WAIT_TIMEOUT) {
+    lua_pushboolean(L, 0);
+    return 1;
+  }
+  return luaL_error(L, "waitprocess: WaitForSingleObject failed (%d)", (int)GetLastError());
+}
+#endif
+
 
 
 static int os_remove (lua_State *L) {
@@ -311,6 +374,9 @@ static const luaL_Reg syslib[] = {
   {"setlocale", os_setlocale},
   {"time",      os_time},
   {"tmpname",   os_tmpname},
+#if defined(LUA_UPDATER)
+  {"waitprocess", os_waitprocess},
+#endif
   {NULL, NULL}
 };
 

@@ -55,6 +55,8 @@ SOURCES += \
     src/core/settings.cpp \
     src/core/skill.cpp \
     src/core/structs.cpp \
+    src/core/updateverifier.cpp \
+    src/core/crypto/p256.c \
     src/core/util.cpp \
     src/core/WrappedCard.cpp \
     src/dialog/AboutUs.cpp \
@@ -171,6 +173,7 @@ HEADERS += \
     src/core/settings.h \
     src/core/skill.h \
     src/core/structs.h \
+    src/core/updateverifier.h \
     src/core/util.h \
     src/core/WrappedCard.h \
     src/dialog/AboutUs.h \

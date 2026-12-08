@@ -5567,6 +5567,52 @@ Cannot download the update pack.</source>
         <translation>下载更新包失败。
 无法下载更新包。</translation>
     </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/updatedialog.cpp" line="223"/>
+        <source>An error occurred when downloading packages.
+Cannot download %1.</source>
+        <translation>下载更新包失败。
+无法下载%1。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/updatedialog.cpp" line="232"/>
+        <source>%1 has no signature file, so it cannot be trusted.</source>
+        <translation>%1 没有签名文件，无法确认其可信，已放弃。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/updatedialog.cpp" line="242"/>
+        <source>%1 failed signature verification and was discarded.</source>
+        <translation>%1 签名校验失败，已丢弃。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/updatedialog.cpp" line="404"/>
+        <source>An error occurred when downloading packages.
+Cannot write the update script.</source>
+        <translation>下载更新包失败。
+无法写入更新脚本。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/updatedialog.cpp" line="417"/>
+        <source>An error occurred when downloading packages.
+Cannot write the update pack.</source>
+        <translation>下载更新包失败。
+无法写入更新包。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/updatedialog.cpp" line="438"/>
+        <source>Cannot start lua.exe, so the update cannot be installed.</source>
+        <translation>无法启动 lua.exe，更新无法安装。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/updatedialog.cpp" line="203"/>
+        <source>the update script</source>
+        <translation>更新脚本</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/updatedialog.cpp" line="204"/>
+        <source>the update pack</source>
+        <translation>更新包</translation>
+    </message>
 </context>
 <context>
     <name>TeamShareDialog</name>

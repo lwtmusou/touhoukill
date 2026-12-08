@@ -1,9 +1,11 @@
 #ifndef UPDATE_DIALOG_H_
 #define UPDATE_DIALOG_H_
 
+#include <QByteArray>
 #include <QDialog>
 #include <QJsonObject>
 #include <QNetworkReply>
+#include <QUrl>
 
 class QWidget;
 class QString;
@@ -26,7 +28,6 @@ private:
     {
         QString updateScript;
         QString updatePack;
-        QJsonObject updateHash;
     };
 
     enum UpdateItem
@@ -38,16 +39,37 @@ private:
         UiMax,
     };
 
+    // One download together with the .sig that has to arrive beside it.
+    struct Fetch
+    {
+        Fetch()
+            : reply(nullptr)
+            , done(false)
+            , ok(false)
+        {
+        }
+
+        QUrl url;
+        QByteArray data;
+        QNetworkReply *reply;
+        bool done;
+        bool ok;
+    };
+
+    enum Stage
+    {
+        StageIdle,
+        StageJson,
+        StagePack,
+    };
+
 public:
     explicit UpdateDialog(QWidget *parent = nullptr);
-    void setInfo(const QString &v, const QVersionNumber &vn, const QString &updatePackOrAddress, const QJsonObject &updateHash, const QString &updateScript);
 
 private:
     QProgressBar *bar;
     QLabel *lbl;
     QNetworkAccessManager *downloadManager;
-    QNetworkReply *scriptReply;
-    QNetworkReply *packReply;
     QPushButton *changelogBtn;
 
     QLabel *currentVersion[UiMax];
@@ -64,15 +86,23 @@ private:
 
     QString m_updateScript;
     QString m_updatePack;
-    QJsonObject m_updateHash;
 
-    bool m_finishedScript;
-    bool m_finishedPack;
+    Fetch m_json;
+    Fetch m_jsonSig;
+    Fetch m_script;
+    Fetch m_scriptSig;
+    Fetch m_pack;
+    Fetch m_packSig;
 
+    Stage m_stage;
     bool m_busy;
 
     void startUpdate();
-    bool packHashVerify(const QByteArray &arr);
+    void beginFetch(Fetch &fetch);
+    void onFetchFinished();
+    bool verifyArtefact(const Fetch &payload, const Fetch &signature, const QString &what);
+    void writeDownloads();
+    void parseUpdateJson(const QByteArray &raw);
 
     void parseVersionInfo(UpdateItem item, const QJsonObject &ob);
     void parsePackageInfo(UpdateItem item, const QJsonObject &ob);
@@ -85,13 +115,6 @@ private slots:
     void updateClicked();
     void startDownload();
     void downloadProgress(quint64 downloaded, quint64 total);
-    void finishedScript();
-    void errScript();
-    void finishedPack();
-    void errPack();
-
-    void updateError(QNetworkReply::NetworkError e);
-    void updateInfoReceived();
 
 public slots:
     void accept() override;
