@@ -6146,6 +6146,17 @@ Room::SpectateSettings &Room::spectateSettingsOf(ServerPlayer *player)
     if (it != m_spectateSettings.end())
         return it.value();
 
+    // A robot has no client of its own, so no switches ever arrive for that seat: open its
+    // hand and its role by default. Watching a local game against robots is the main use of
+    // this view, and a robot has no secret to keep from the only human left in the room.
+    if (player->getState() == "robot") {
+        SpectateSettings settings;
+        settings.handVisible = true;
+        settings.roleVisible = true;
+        it = m_spectateSettings.insert(player, settings);
+        return it.value();
+    }
+
     // First time this seat appears: start from what its own client remembered.
     auto def = m_spectateDefaults.find(player);
     if (def != m_spectateDefaults.end()) {
