@@ -2186,6 +2186,78 @@
         <source>Audio files (*.wav *.mp3 *.ogg)</source>
         <translation>音频文件 (*.wav *.mp3 *.ogg)</translation>
     </message>
+    <message>
+        <source>Shortcut</source>
+        <translation>快捷键</translation>
+    </message>
+    <message>
+        <source>Hotkey</source>
+        <translation>热键</translation>
+    </message>
+    <message>
+        <source>Phrase</source>
+        <translation>短语</translation>
+    </message>
+    <message>
+        <source>Enable in-game hotkeys</source>
+        <translation>启用游戏快捷键</translation>
+    </message>
+    <message>
+        <source>Click a key field and press the new combination.</source>
+        <translation>点击键位后按下新的组合键。</translation>
+    </message>
+    <message>
+        <source>Action</source>
+        <translation>功能</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>默认</translation>
+    </message>
+    <message>
+        <source>Restore default shortcuts</source>
+        <translation>恢复默认键位</translation>
+    </message>
+    <message>
+        <source>These entries are shown on the quick-chat panel of the chat box. Double-click an entry, or select it and click Edit, to change it.</source>
+        <translation>这些短语显示在聊天框的快捷发送面板中，双击条目或选中后点击「修改」即可编辑。</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>修改</translation>
+    </message>
+    <message>
+        <source>When there are more than 10 entries the panel keeps its height and the rest can be scrolled.</source>
+        <translation>超过 10 条时面板高度不变，其余条目通过滚动查看。</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>添加</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>上移</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>下移</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>恢复默认</translation>
+    </message>
+    <message>
+        <source>Conflicting shortcuts</source>
+        <translation>快捷键冲突</translation>
+    </message>
+    <message>
+        <source>%1 and %2 are both assigned to %3.</source>
+        <translation>%1 与 %2 都绑定到了 %3。</translation>
+    </message>
 </context>
 <context>
     <name>ConnectionDialog</name>
@@ -5640,6 +5712,229 @@ Cannot write the update pack.</source>
         <location filename="../TouhouSatsu-dev/src/dialog/teamsharedialog.cpp" line="27"/>
         <source>With hand sharing on, right-click a teammate's avatar during the game to view his hand as large cards; close that view with the X in its top-right corner.</source>
         <translation>共享手牌可以知道队友的牌，右键队友来查看。</translation>
+    </message>
+</context>
+<context>
+    <name>Hotkeys</name>
+    <message>
+        <source>Play pane</source>
+        <translation>出牌操作</translation>
+    </message>
+    <message>
+        <source>Quick card selection</source>
+        <translation>快速选牌</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>界面</translation>
+    </message>
+    <message>
+        <source>Seat targeting</source>
+        <translation>选择目标</translation>
+    </message>
+    <message>
+        <source>Equipment slots</source>
+        <translation>装备栏</translation>
+    </message>
+    <message>
+        <source>Spectating</source>
+        <translation>观战</translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>弃牌</translation>
+    </message>
+    <message>
+        <source>Previous card</source>
+        <translation>上一张牌</translation>
+    </message>
+    <message>
+        <source>Next card</source>
+        <translation>下一张牌</translation>
+    </message>
+    <message>
+        <source>Previous card quickly</source>
+        <translation>快速上一张牌</translation>
+    </message>
+    <message>
+        <source>Next card quickly</source>
+        <translation>快速下一张牌</translation>
+    </message>
+    <message>
+        <source>Show distance</source>
+        <translation>显示距离</translation>
+    </message>
+    <message>
+        <source>Select Slash</source>
+        <translation>选择杀</translation>
+    </message>
+    <message>
+        <source>Select Jink</source>
+        <translation>选择闪</translation>
+    </message>
+    <message>
+        <source>Select Peach</source>
+        <translation>选择桃</translation>
+    </message>
+    <message>
+        <source>Select Analeptic</source>
+        <translation>选择酒</translation>
+    </message>
+    <message>
+        <source>Select Equipments</source>
+        <translation>选择装备</translation>
+    </message>
+    <message>
+        <source>Select Weapon</source>
+        <translation>选择武器</translation>
+    </message>
+    <message>
+        <source>Select Armor</source>
+        <translation>选择防具</translation>
+    </message>
+    <message>
+        <source>Select Horses</source>
+        <translation>选择坐骑</translation>
+    </message>
+    <message>
+        <source>Select Tricks</source>
+        <translation>选择锦囊</translation>
+    </message>
+    <message>
+        <source>Select AOE Tricks</source>
+        <translation>选择群体锦囊</translation>
+    </message>
+    <message>
+        <source>Select Nullification</source>
+        <translation>选择无懈可击</translation>
+    </message>
+    <message>
+        <source>Select Snatch</source>
+        <translation>选择顺手牵羊</translation>
+    </message>
+    <message>
+        <source>Select Dismantlement</source>
+        <translation>选择过河拆桥</translation>
+    </message>
+    <message>
+        <source>Select Duel</source>
+        <translation>选择决斗</translation>
+    </message>
+    <message>
+        <source>Select Lightning</source>
+        <translation>选择闪电</translation>
+    </message>
+    <message>
+        <source>Select Indulgence</source>
+        <translation>选择乐不思蜀</translation>
+    </message>
+    <message>
+        <source>Select Supply Shortage</source>
+        <translation>选择兵粮寸断</translation>
+    </message>
+    <message>
+        <source>Choose skill</source>
+        <translation>选择技能</translation>
+    </message>
+    <message>
+        <source>Start sorting</source>
+        <translation>开始整理</translation>
+    </message>
+    <message>
+        <source>Reverse selection</source>
+        <translation>反选</translation>
+    </message>
+    <message>
+        <source>Arrange items</source>
+        <translation>排列卡牌</translation>
+    </message>
+    <message>
+        <source>Pause game</source>
+        <translation>暂停游戏</translation>
+    </message>
+    <message>
+        <source>Add a robot</source>
+        <translation>添加机器人</translation>
+    </message>
+    <message>
+        <source>Fill with robots</source>
+        <translation>补满机器人</translation>
+    </message>
+    <message>
+        <source>Toggle chat box</source>
+        <translation>显示/隐藏聊天框</translation>
+    </message>
+    <message>
+        <source>Select the local player</source>
+        <translation>选择自己</translation>
+    </message>
+    <message>
+        <source>Previous spectate target</source>
+        <translation>上一个观战目标</translation>
+    </message>
+    <message>
+        <source>Next spectate target</source>
+        <translation>下一个观战目标</translation>
+    </message>
+    <message>
+        <source>Select seat 1</source>
+        <translation>选择座位 1</translation>
+    </message>
+    <message>
+        <source>Select seat 2</source>
+        <translation>选择座位 2</translation>
+    </message>
+    <message>
+        <source>Select seat 3</source>
+        <translation>选择座位 3</translation>
+    </message>
+    <message>
+        <source>Select seat 4</source>
+        <translation>选择座位 4</translation>
+    </message>
+    <message>
+        <source>Select seat 5</source>
+        <translation>选择座位 5</translation>
+    </message>
+    <message>
+        <source>Select seat 6</source>
+        <translation>选择座位 6</translation>
+    </message>
+    <message>
+        <source>Select seat 7</source>
+        <translation>选择座位 7</translation>
+    </message>
+    <message>
+        <source>Select seat 8</source>
+        <translation>选择座位 8</translation>
+    </message>
+    <message>
+        <source>Select seat 9</source>
+        <translation>选择座位 9</translation>
+    </message>
+    <message>
+        <source>Select equipment 1</source>
+        <translation>选择装备 1</translation>
+    </message>
+    <message>
+        <source>Select equipment 2</source>
+        <translation>选择装备 2</translation>
+    </message>
+    <message>
+        <source>Select equipment 3</source>
+        <translation>选择装备 3</translation>
+    </message>
+    <message>
+        <source>Select equipment 4</source>
+        <translation>选择装备 4</translation>
     </message>
 </context>
 </TS>

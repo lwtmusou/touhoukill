@@ -694,6 +694,16 @@ QColor Engine::getKingdomColor(const QString &kingdom) const
 
 QStringList Engine::getChattingEasyTexts() const
 {
+    // Entries edited in the configuration dialog are stored in the game
+    // settings; lua/config.lua provides the defaults until then.
+    if (Config.contains("EasyText"))
+        return Config.value("EasyText").toStringList();
+
+    return getDefaultChattingEasyTexts();
+}
+
+QStringList Engine::getDefaultChattingEasyTexts() const
+{
     static QStringList easy_texts;
     if (easy_texts.isEmpty())
         easy_texts = GetConfigFromLuaState(lua, "easy_text").toStringList();

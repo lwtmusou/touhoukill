@@ -6,8 +6,11 @@
 #include <QGraphicsProxyWidget>
 #include <QIcon>
 #include <QObject>
+#include <QPainterPath>
 #include <QPixmap>
 #include <QPushButton>
+
+class QGraphicsSceneWheelEvent;
 
 class MyPixmapItem
     : public QObject
@@ -21,21 +24,38 @@ public:
 
 public:
     QRectF boundingRect() const override;
+    QPainterPath shape() const override;
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget = nullptr) override;
     void setSize(int x, int y);
+    QSize easyTextPanelSize() const;
+    void resetEasyTextScroll();
     QString itemName;
 
 private:
     void mousePressEvent(QGraphicsSceneMouseEvent *event) override;
+    void mouseMoveEvent(QGraphicsSceneMouseEvent *event) override;
+    void mouseReleaseEvent(QGraphicsSceneMouseEvent *event) override;
+    void wheelEvent(QGraphicsSceneWheelEvent *event) override;
     void hoverMoveEvent(QGraphicsSceneHoverEvent *event) override;
     void initFaceBoardPos();
     void initEasyTextPos();
+    void paintEasyTextBoard(QPainter *painter);
+    QRect easyTextScrollTrack() const;
+    QRect easyTextScrollThumb() const;
+    void scrollEasyTextBy(int delta);
     int mouseCanClick(int x, int y);
     int mouseOnIcon(int x, int y);
     int mouseOnText(int x, int y);
 
     int sizex;
     int sizey;
+    int easytext_width;
+    int easytext_height;
+    int easytext_scroll;
+    int easytext_scroll_max;
+    bool dragging_scrollbar;
+    int drag_origin_y;
+    int drag_origin_scroll;
     QList<QRect> faceboardPos;
     QList<QRect> easytextPos;
     QList<QString> easytext;

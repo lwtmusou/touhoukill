@@ -1,13 +1,86 @@
 #include "configdialog.h"
 #include "audio.h"
 #include "engine.h"
+#include "hotkeys.h"
 #include "settings.h"
 #include "ui_configdialog.h"
 
+#include <QCheckBox>
 #include <QColorDialog>
 #include <QDesktopServices>
 #include <QFileDialog>
 #include <QFontDialog>
+#include <QHBoxLayout>
+#include <QHash>
+#include <QHeaderView>
+#include <QKeySequenceEdit>
+#include <QLabel>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QPainter>
+#include <QPushButton>
+#include <QStyleOption>
+#include <QTableWidget>
+#include <QVBoxLayout>
+
+namespace {
+
+// QKeySequenceEdit keeps the key name inside an internal QLineEdit, and that
+// line edit likes to leave its text caret behind: a thin vertical bar glued to
+// the shortcut that reads like an extra character. The caret belongs to the
+// line edit and cannot be switched off from outside, so this subclass hides the
+// line edit and paints the field itself, with the same style primitive the line
+// edit would use. The result looks identical, minus the caret.
+class KeySequenceField : public QKeySequenceEdit
+{
+public:
+    explicit KeySequenceField(const QKeySequence &sequence, QWidget *parent)
+        : QKeySequenceEdit(sequence, parent)
+    {
+        QLineEdit *source = findChild<QLineEdit *>();
+        if (source != nullptr) {
+            setFont(source->font());
+            source->hide();
+        }
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        // The line edit sits one pixel inside the widget; keep that inset so the
+        // painted field lands exactly where the original one did.
+        const QRect area = rect().adjusted(1, 1, -1, -1);
+
+        QStyleOptionFrame option;
+        option.initFrom(this);
+        option.rect = area;
+        option.state |= QStyle::State_Sunken;
+        option.lineWidth = style()->pixelMetric(QStyle::PM_DefaultFrameWidth, &option, this);
+        option.midLineWidth = 0;
+
+        QPainter painter(this);
+        style()->drawPrimitive(QStyle::PE_PanelLineEdit, &option, &painter, this);
+
+        const QRect contents = style()->subElementRect(QStyle::SE_LineEditContents, &option, this);
+        painter.setPen(palette().color(QPalette::Text));
+        painter.drawText(contents.adjusted(2, 0, -2, 0), Qt::AlignLeft | Qt::AlignVCenter,
+                         keySequence().toString(QKeySequence::NativeText));
+    }
+
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        QKeySequenceEdit::keyPressEvent(event);
+        update();
+    }
+
+    void keyReleaseEvent(QKeyEvent *event) override
+    {
+        QKeySequenceEdit::keyReleaseEvent(event);
+        update();
+    }
+};
+
+} // namespace
 
 ConfigDialog::ConfigDialog(QWidget *parent)
     : QDialog(parent)
@@ -82,6 +155,9 @@ ConfigDialog::ConfigDialog(QWidget *parent)
     connect(ui->enableAutoSaveCheckBox, &QCheckBox::toggled, ui->resetRecordPathButton, &QPushButton::setEnabled);
 
     ui->recordPathSetupLineEdit->setText(Config.RecordSavePath);
+
+    buildHotkeyTab();
+    buildPhraseTab();
 }
 
 void ConfigDialog::showFont(QLineEdit *lineedit, const QFont &font)
@@ -233,6 +309,8 @@ void ConfigDialog::saveConfig()
 
     Config.setValue("EnableAutoUpdate", ui->autoUpdateCheckBox->isChecked());
     Config.EnableAutoUpdate = ui->autoUpdateCheckBox->isChecked();
+
+    saveShortcutSettings();
 }
 
 void ConfigDialog::on_browseBgMusicButton_clicked()
@@ -289,4 +367,260 @@ void ConfigDialog::on_setTextEditColorButton_clicked()
         palette.setColor(QPalette::Base, aver >= 208 ? Qt::black : Qt::white);
         ui->textEditFontLineEdit->setPalette(palette);
     }
+}
+
+void ConfigDialog::buildHotkeyTab()
+{
+    QWidget *tab = new QWidget(this);
+    QVBoxLayout *layout = new QVBoxLayout(tab);
+
+    enableHotkeyCheckBox = new QCheckBox(tr("Enable in-game hotkeys"), tab);
+    enableHotkeyCheckBox->setChecked(Config.EnableHotKey);
+    layout->addWidget(enableHotkeyCheckBox);
+
+    QLabel *hint = new QLabel(tr("Click a key field and press the new combination."), tab);
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+
+    hotkeyTable = new QTableWidget(tab);
+    hotkeyTable->setColumnCount(3);
+    QStringList headers;
+    headers << tr("Action") << tr("Shortcut") << tr("Default");
+    hotkeyTable->setHorizontalHeaderLabels(headers);
+    hotkeyTable->verticalHeader()->setVisible(false);
+    hotkeyTable->verticalHeader()->setDefaultSectionSize(24);
+    hotkeyTable->setSelectionMode(QAbstractItemView::NoSelection);
+    hotkeyTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    hotkeyTable->setAlternatingRowColors(true);
+    hotkeyTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    hotkeyTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Fixed);
+    hotkeyTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
+    hotkeyTable->setColumnWidth(1, 150);
+    hotkeyTable->setColumnWidth(2, 110);
+    hotkeyTable->setMinimumHeight(200);
+
+    int row = 0;
+    for (int group = 0; group < Hotkeys::groupCount(); ++group) {
+        hotkeyTable->insertRow(row);
+        QTableWidgetItem *title = new QTableWidgetItem(Hotkeys::groupName(group));
+        QFont titleFont = title->font();
+        titleFont.setBold(true);
+        title->setFont(titleFont);
+        title->setFlags(Qt::ItemIsEnabled);
+        title->setBackground(QBrush(QColor(228, 228, 228)));
+        hotkeyTable->setItem(row, 0, title);
+        hotkeyTable->setSpan(row, 0, 1, 3);
+        ++row;
+
+        const QList<Hotkeys::Action> actions = Hotkeys::groupActions(group);
+        for (int i = 0; i < actions.size(); ++i) {
+            const Hotkeys::Action action = actions.at(i);
+            hotkeyTable->insertRow(row);
+
+            QTableWidgetItem *name = new QTableWidgetItem(Hotkeys::actionName(action));
+            name->setFlags(Qt::ItemIsEnabled);
+            hotkeyTable->setItem(row, 0, name);
+
+            KeySequenceField *editor = new KeySequenceField(Hotkeys::key(action), hotkeyTable);
+            editor->setFixedHeight(22);
+            editor->setProperty("hotkeyAction", int(action));
+            hotkeyTable->setCellWidget(row, 1, editor);
+
+            const QKeySequence fallback = Hotkeys::defaultKey(action);
+            QTableWidgetItem *defaultItem = new QTableWidgetItem(fallback.toString(QKeySequence::NativeText));
+            defaultItem->setFlags(Qt::ItemIsEnabled);
+            defaultItem->setForeground(QBrush(QColor(128, 128, 128)));
+            hotkeyTable->setItem(row, 2, defaultItem);
+            ++row;
+        }
+    }
+    layout->addWidget(hotkeyTable, 1);
+
+    QHBoxLayout *keyButtons = new QHBoxLayout;
+    QPushButton *resetKeys = new QPushButton(tr("Restore default shortcuts"), tab);
+    connect(resetKeys, SIGNAL(clicked()), this, SLOT(resetHotkeyTable()));
+    keyButtons->addWidget(resetKeys);
+    keyButtons->addStretch();
+    layout->addLayout(keyButtons);
+
+    ui->tabWidget->addTab(tab, tr("Hotkey"));
+}
+
+void ConfigDialog::buildPhraseTab()
+{
+    QWidget *tab = new QWidget(this);
+    QVBoxLayout *layout = new QVBoxLayout(tab);
+
+    QLabel *hint = new QLabel(tr("These entries are shown on the quick-chat panel of the chat box. Double-click an entry, or select it and click Edit, to change it."), tab);
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+
+    QLabel *scrollHint = new QLabel(tr("When there are more than 10 entries the panel keeps its height and the rest can be scrolled."), tab);
+    scrollHint->setWordWrap(true);
+    layout->addWidget(scrollHint);
+
+    easyTextList = new QListWidget(tab);
+    easyTextList->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::SelectedClicked
+                                  | QAbstractItemView::EditKeyPressed);
+    easyTextList->setMinimumHeight(240);
+    initialEasyTexts = Sanguosha->getChattingEasyTexts();
+    easyTextList->addItems(initialEasyTexts);
+    for (int i = 0; i < easyTextList->count(); ++i)
+        easyTextList->item(i)->setFlags(easyTextList->item(i)->flags() | Qt::ItemIsEditable);
+    layout->addWidget(easyTextList, 1);
+
+    QHBoxLayout *easyButtons = new QHBoxLayout;
+    QPushButton *addButton = new QPushButton(tr("Add"), tab);
+    QPushButton *editButton = new QPushButton(tr("Edit"), tab);
+    QPushButton *removeButton = new QPushButton(tr("Remove"), tab);
+    QPushButton *upButton = new QPushButton(tr("Move up"), tab);
+    QPushButton *downButton = new QPushButton(tr("Move down"), tab);
+    QPushButton *resetTexts = new QPushButton(tr("Restore defaults"), tab);
+    connect(addButton, SIGNAL(clicked()), this, SLOT(addEasyText()));
+    connect(editButton, SIGNAL(clicked()), this, SLOT(editEasyText()));
+    connect(removeButton, SIGNAL(clicked()), this, SLOT(removeEasyText()));
+    connect(upButton, SIGNAL(clicked()), this, SLOT(moveEasyTextUp()));
+    connect(downButton, SIGNAL(clicked()), this, SLOT(moveEasyTextDown()));
+    connect(resetTexts, SIGNAL(clicked()), this, SLOT(resetEasyTexts()));
+    easyButtons->addWidget(addButton);
+    easyButtons->addWidget(editButton);
+    easyButtons->addWidget(removeButton);
+    easyButtons->addWidget(upButton);
+    easyButtons->addWidget(downButton);
+    easyButtons->addWidget(resetTexts);
+    easyButtons->addStretch();
+    layout->addLayout(easyButtons);
+
+    ui->tabWidget->addTab(tab, tr("Phrase"));
+
+    // The two extra pages need more room than the two original ones.
+    resize(qMax(width(), 560), qMax(height(), 660));
+}
+
+void ConfigDialog::resetHotkeyTable()
+{
+    for (int row = 0; row < hotkeyTable->rowCount(); ++row) {
+        QKeySequenceEdit *editor = qobject_cast<QKeySequenceEdit *>(hotkeyTable->cellWidget(row, 1));
+        if (editor == nullptr)
+            continue;
+        const Hotkeys::Action action = static_cast<Hotkeys::Action>(editor->property("hotkeyAction").toInt());
+        editor->setKeySequence(Hotkeys::defaultKey(action));
+    }
+}
+
+void ConfigDialog::addEasyText()
+{
+    QListWidgetItem *item = new QListWidgetItem(QString(), easyTextList);
+    item->setFlags(item->flags() | Qt::ItemIsEditable);
+    easyTextList->setCurrentItem(item);
+    easyTextList->editItem(item);
+}
+
+void ConfigDialog::editEasyText()
+{
+    if (easyTextList->count() == 0)
+        return;
+    if (easyTextList->currentItem() == nullptr)
+        easyTextList->setCurrentRow(0);
+    easyTextList->editItem(easyTextList->currentItem());
+}
+
+void ConfigDialog::removeEasyText()
+{
+    const int row = easyTextList->currentRow();
+    if (row < 0)
+        return;
+    delete easyTextList->takeItem(row);
+}
+
+void ConfigDialog::moveEasyText(int delta)
+{
+    const int row = easyTextList->currentRow();
+    const int target = row + delta;
+    if (row < 0 || target < 0 || target >= easyTextList->count())
+        return;
+
+    QListWidgetItem *item = easyTextList->takeItem(row);
+    easyTextList->insertItem(target, item);
+    easyTextList->setCurrentRow(target);
+}
+
+void ConfigDialog::moveEasyTextUp()
+{
+    moveEasyText(-1);
+}
+
+void ConfigDialog::moveEasyTextDown()
+{
+    moveEasyText(1);
+}
+
+void ConfigDialog::resetEasyTexts()
+{
+    easyTextList->clear();
+    easyTextList->addItems(Sanguosha->getDefaultChattingEasyTexts());
+}
+
+bool ConfigDialog::validateHotkeys()
+{
+    QHash<int, QString> used;
+    for (int row = 0; row < hotkeyTable->rowCount(); ++row) {
+        QKeySequenceEdit *editor = qobject_cast<QKeySequenceEdit *>(hotkeyTable->cellWidget(row, 1));
+        if (editor == nullptr)
+            continue;
+
+        const QKeySequence sequence = editor->keySequence();
+        if (sequence.isEmpty())
+            continue;
+
+        const int combined = sequence[0];
+        const Hotkeys::Action action = static_cast<Hotkeys::Action>(editor->property("hotkeyAction").toInt());
+        if (used.contains(combined)) {
+            QMessageBox::warning(this, tr("Conflicting shortcuts"),
+                                 tr("%1 and %2 are both assigned to %3.")
+                                     .arg(used.value(combined),
+                                          Hotkeys::actionName(action),
+                                          sequence.toString(QKeySequence::NativeText)));
+            return false;
+        }
+        used.insert(combined, Hotkeys::actionName(action));
+    }
+    return true;
+}
+
+void ConfigDialog::saveShortcutSettings()
+{
+    Config.EnableHotKey = enableHotkeyCheckBox->isChecked();
+    Config.setValue("EnableHotKey", Config.EnableHotKey);
+
+    for (int row = 0; row < hotkeyTable->rowCount(); ++row) {
+        QKeySequenceEdit *editor = qobject_cast<QKeySequenceEdit *>(hotkeyTable->cellWidget(row, 1));
+        if (editor == nullptr)
+            continue;
+        const Hotkeys::Action action = static_cast<Hotkeys::Action>(editor->property("hotkeyAction").toInt());
+        Hotkeys::setKey(action, editor->keySequence());
+    }
+    Hotkeys::save();
+
+    QStringList entries;
+    for (int i = 0; i < easyTextList->count(); ++i) {
+        const QString text = easyTextList->item(i)->text();
+        if (!text.trimmed().isEmpty())
+            entries << text;
+    }
+
+    // Only persist the list once it differs from the lua defaults, so a future
+    // change of lua/config.lua still reaches players who never edited it.
+    if (Config.contains("EasyText") || entries != initialEasyTexts) {
+        Config.setValue("EasyText", entries);
+        Config.sync();
+    }
+}
+
+void ConfigDialog::accept()
+{
+    if (!validateHotkeys())
+        return;
+
+    QDialog::accept();
 }

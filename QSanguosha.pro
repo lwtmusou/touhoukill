@@ -53,6 +53,7 @@ SOURCES += \
     src/core/recordconverter.cpp \
     src/core/RoomState.cpp \
     src/core/settings.cpp \
+    src/core/hotkeys.cpp \
     src/core/skill.cpp \
     src/core/structs.cpp \
     src/core/updateverifier.cpp \
@@ -171,6 +172,7 @@ HEADERS += \
     src/core/recordconverter.h \
     src/core/RoomState.h \
     src/core/settings.h \
+    src/core/hotkeys.h \
     src/core/skill.h \
     src/core/structs.h \
     src/core/updateverifier.h \

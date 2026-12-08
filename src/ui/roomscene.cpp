@@ -13,6 +13,7 @@
 #include "distanceviewdialog.h"
 #include "engine.h"
 #include "generaloverview.h"
+#include "hotkeys.h"
 #include "indicatoritem.h"
 #include "lightboxanimation.h"
 #include "pixmapanimation.h"
@@ -1582,6 +1583,8 @@ void RoomScene::keyReleaseEvent(QKeyEvent *event)
     if (chat_edit->hasFocus())
         return;
 
+    const Hotkeys::Action action = Hotkeys::actionForKey(event->key(), event->modifiers());
+
     // Switching the spectate target has to work while the input is locked.
     // It also has to work while dead but not watching anyone yet, so the very
     // first bracket press can enter free spectate.
@@ -1589,8 +1592,8 @@ void RoomScene::keyReleaseEvent(QKeyEvent *event)
                                   || (Self != nullptr && !Self->isAlive() && !ClientInstance->isGameOver()
                                       && !Self->hasSkill("huanhun"));
     if (canCycleSpectate) {
-        if (event->key() == Qt::Key_BracketLeft || event->key() == Qt::Key_BracketRight) {
-            cycleSpectate(event->key() == Qt::Key_BracketRight ? 1 : -1);
+        if (action == Hotkeys::SpectatePrev || action == Hotkeys::SpectateNext) {
+            cycleSpectate(action == Hotkeys::SpectateNext ? 1 : -1);
             return;
         }
     }
@@ -1601,27 +1604,113 @@ void RoomScene::keyReleaseEvent(QKeyEvent *event)
     if (m_perspectiveInputLocked)
         return;
 
-    bool control_is_down = ((event->modifiers() & Qt::ControlModifier) != 0u);
-    bool alt_is_down = ((event->modifiers() & Qt::AltModifier) != 0u);
+    const bool control_is_down = ((event->modifiers() & Qt::ControlModifier) != 0u);
 
-    switch (event->key()) {
-    case Qt::Key_F1:
+    switch (action) {
+    case Hotkeys::PaneOk:
+        if (ok_button->isEnabled())
+            doOkButton();
         break;
-    case Qt::Key_F2:
-        chooseSkillButton();
+    case Hotkeys::PaneCancel:
+        if (ClientInstance->getStatus() == Client::Playing) {
+            dashboard->unselectAll();
+            enableTargets(nullptr);
+        } else
+            dashboard->unselectAll();
         break;
-    case Qt::Key_F3:
-        dashboard->beginSorting();
+    case Hotkeys::PaneDiscard:
+        if (cancel_button->isEnabled())
+            doCancelButton();
+        else if (discard_button->isEnabled())
+            doDiscardButton();
         break;
-    case Qt::Key_F4:
-        dashboard->reverseSelection();
+    case Hotkeys::CardPrev:
+        dashboard->selectCard(".", false);
         break;
-    case Qt::Key_F5: {
-        adjustItems();
+    case Hotkeys::CardNext:
+        dashboard->selectCard(".", true);
+        break;
+    case Hotkeys::CardPrevFast:
+        dashboard->selectCard(".", false, true);
+        break;
+    case Hotkeys::CardNextFast:
+        dashboard->selectCard(".", true, true);
+        break;
+    case Hotkeys::ShowDistance: {
+        if (Self == nullptr)
+            return;
+        foreach (Photo *photo, photos) {
+            if ((photo->getPlayer() != nullptr) && photo->getPlayer()->isAlive())
+                photo->showDistance();
+        }
         break;
     }
-    case Qt::Key_F6: {
-        if ((Self == nullptr) || !Self->isOwner() || ClientInstance->getPlayers().length() < Sanguosha->getPlayerCount(ServerInfo.GameMode))
+    case Hotkeys::SelectSlash:
+        dashboard->selectCard("slash");
+        break;
+    case Hotkeys::SelectJink:
+        dashboard->selectCard("jink");
+        break;
+    case Hotkeys::SelectPeach:
+        dashboard->selectCard("peach");
+        break;
+    case Hotkeys::SelectAnaleptic:
+        dashboard->selectCard("analeptic");
+        break;
+    case Hotkeys::SelectEquip:
+        dashboard->selectCard("equip");
+        break;
+    case Hotkeys::SelectWeapon:
+        dashboard->selectCard("weapon");
+        break;
+    case Hotkeys::SelectArmor:
+        dashboard->selectCard("armor");
+        break;
+    case Hotkeys::SelectHorse:
+        dashboard->selectCard("defensive_horse+offensive_horse");
+        break;
+    case Hotkeys::SelectTrick:
+        dashboard->selectCard("trick");
+        break;
+    case Hotkeys::SelectAoe:
+        dashboard->selectCard("aoe");
+        break;
+    case Hotkeys::SelectNullification:
+        dashboard->selectCard("nullification");
+        break;
+    case Hotkeys::SelectSnatch:
+        dashboard->selectCard("snatch");
+        break;
+    case Hotkeys::SelectDismantlement:
+        dashboard->selectCard("dismantlement");
+        break;
+    case Hotkeys::SelectDuel:
+        dashboard->selectCard("duel");
+        break;
+    case Hotkeys::SelectLightning:
+        dashboard->selectCard("lightning");
+        break;
+    case Hotkeys::SelectIndulgence:
+        dashboard->selectCard("indulgence");
+        break;
+    case Hotkeys::SelectSupplyShortage:
+        dashboard->selectCard("supply_shortage");
+        break;
+    case Hotkeys::ChooseSkill:
+        chooseSkillButton();
+        break;
+    case Hotkeys::SortCards:
+        dashboard->beginSorting();
+        break;
+    case Hotkeys::ReverseSelection:
+        dashboard->reverseSelection();
+        break;
+    case Hotkeys::AdjustItems:
+        adjustItems();
+        break;
+    case Hotkeys::PauseGame: {
+        if ((Self == nullptr) || !Self->isOwner()
+            || ClientInstance->getPlayers().length() < Sanguosha->getPlayerCount(ServerInfo.GameMode))
             break;
         foreach (const ClientPlayer *p, ClientInstance->getPlayers()) {
             if (p != Self && p->isAlive() && p->getState() != "robot")
@@ -1631,125 +1720,40 @@ void RoomScene::keyReleaseEvent(QKeyEvent *event)
         ClientInstance->notifyServer(S_COMMAND_PAUSE, !paused);
         break;
     }
-    case Qt::Key_F7: {
-        if (control_is_down) {
-            if ((add_robot != nullptr) && add_robot->isVisible())
-                ClientInstance->addRobot();
-        } else if ((fill_robots != nullptr) && fill_robots->isVisible())
+    case Hotkeys::AddRobot:
+        if ((add_robot != nullptr) && add_robot->isVisible())
+            ClientInstance->addRobot();
+        break;
+    case Hotkeys::FillRobots:
+        if ((fill_robots != nullptr) && fill_robots->isVisible())
             ClientInstance->fillRobots();
         break;
-    }
-    case Qt::Key_F8: {
+    case Hotkeys::ToggleChat:
         setChatBoxVisible(!chat_box_widget->isVisible());
         break;
-    }
-    case Qt::Key_S:
-        dashboard->selectCard("slash");
+    case Hotkeys::Target0:
+    case Hotkeys::Target1:
+    case Hotkeys::Target2:
+    case Hotkeys::Target3:
+    case Hotkeys::Target4:
+    case Hotkeys::Target5:
+    case Hotkeys::Target6:
+    case Hotkeys::Target7:
+    case Hotkeys::Target8:
+    case Hotkeys::Target9:
+        selectTarget(int(action) - int(Hotkeys::Target0), control_is_down);
         break;
-    case Qt::Key_J:
-        dashboard->selectCard("jink");
+    case Hotkeys::Equip1:
+    case Hotkeys::Equip2:
+    case Hotkeys::Equip3:
+    case Hotkeys::Equip4:
+        dashboard->selectEquip(int(action) - int(Hotkeys::Equip1) + 1);
         break;
-    case Qt::Key_P:
-        dashboard->selectCard("peach");
+    default:
         break;
-    case Qt::Key_O:
-        dashboard->selectCard("analeptic");
-        break;
-    case Qt::Key_E:
-        dashboard->selectCard("equip");
-        break;
-    case Qt::Key_W:
-        dashboard->selectCard("weapon");
-        break;
-    case Qt::Key_F:
-        dashboard->selectCard("armor");
-        break;
-    case Qt::Key_H:
-        dashboard->selectCard("defensive_horse+offensive_horse");
-        break;
-    case Qt::Key_T:
-        dashboard->selectCard("trick");
-        break;
-    case Qt::Key_A:
-        dashboard->selectCard("aoe");
-        break;
-    case Qt::Key_N:
-        dashboard->selectCard("nullification");
-        break;
-    case Qt::Key_Q:
-        dashboard->selectCard("snatch");
-        break;
-    case Qt::Key_C:
-        dashboard->selectCard("dismantlement");
-        break;
-    case Qt::Key_U:
-        dashboard->selectCard("duel");
-        break;
-    case Qt::Key_L:
-        dashboard->selectCard("lightning");
-        break;
-    case Qt::Key_I:
-        dashboard->selectCard("indulgence");
-        break;
-    case Qt::Key_B:
-        dashboard->selectCard("supply_shortage");
-        break;
-    case Qt::Key_Left:
-        dashboard->selectCard(".", false, control_is_down);
-        break;
-    case Qt::Key_Right:
-        dashboard->selectCard(".", true, control_is_down);
-        break; // iterate all cards
-    case Qt::Key_Return: {
-        if (ok_button->isEnabled())
-            doOkButton();
-        break;
-    }
-    case Qt::Key_Escape: {
-        if (ClientInstance->getStatus() == Client::Playing) {
-            dashboard->unselectAll();
-            enableTargets(nullptr);
-        } else
-            dashboard->unselectAll();
-        break;
-    }
-    case Qt::Key_Space: {
-        if (cancel_button->isEnabled())
-            doCancelButton();
-        else if (discard_button->isEnabled())
-            doDiscardButton();
-    }
-    case Qt::Key_0:
-    case Qt::Key_1:
-    case Qt::Key_2:
-    case Qt::Key_3:
-    case Qt::Key_4: {
-        int position = event->key() - Qt::Key_0;
-        if (position != 0 && alt_is_down) {
-            dashboard->selectEquip(position);
-            break;
-        }
-    }
-    case Qt::Key_5:
-    case Qt::Key_6:
-    case Qt::Key_7:
-    case Qt::Key_8:
-    case Qt::Key_9: {
-        int order = event->key() - Qt::Key_0;
-        selectTarget(order, control_is_down);
-        break;
-    }
-    case Qt::Key_D: {
-        if (Self == nullptr)
-            return;
-        foreach (Photo *photo, photos) {
-            if ((photo->getPlayer() != nullptr) && photo->getPlayer()->isAlive())
-                photo->showDistance();
-        }
-        break;
-    }
     }
 }
+
 
 void RoomScene::contextMenuEvent(QGraphicsSceneContextMenuEvent *event)
 {

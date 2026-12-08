@@ -58,6 +58,7 @@ public:
     QStringList getHegemonyKingdoms() const;
     QColor getKingdomColor(const QString &kingdom) const;
     QStringList getChattingEasyTexts() const;
+    QStringList getDefaultChattingEasyTexts() const;
     QString getSetupString() const;
 
     QMap<QString, QString> getAvailableModes() const;
