@@ -2996,10 +2996,6 @@ public:
 
     bool effect(TriggerEvent /*triggerEvent*/, Room *room, QSharedPointer<SkillInvokeDetail> invoke, QVariant & /*data*/) const override
     {
-        // A triggered skill belongs to a general, so using it has to turn that general face up;
-        // this was the one place that logged the invocation and left the card face down
-        invoke->invoker->showHiddenSkill(objectName());
-
         QStringList list = room->getTag(invoke->targets.first()->objectName()).toStringList();
         //list.removeAt(choice == "showhead" ? 1 : 0);
         list.removeAt(0); //remove head
