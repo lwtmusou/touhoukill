@@ -69,6 +69,9 @@ public:
     void switchPerspectiveLocally(const QString &targetName);
     QString perspectiveTargetName() const { return m_perspectiveTargetName; }
     bool isPerspectiveActive() const { return !m_perspectiveTargetName.isEmpty(); }
+    // A general this client has seen on the given seat, even if the card is face down
+    // again. Empty when we never got a look at it.
+    QString knownGeneral(const QString &playerName, bool head) const;
     bool perspectiveHandVisible() const { return m_perspectiveHandVisible; }
 
     // Teammate sharing (03_1v2 / 04_2v2). The teammate's hand lands in the ordinary
@@ -308,6 +311,29 @@ protected:
     RoomState _m_roomState;
 
 private:
+    // Hidden generals and skills the room lets us see while watching one seat. They
+    // are applied to that seat's ClientPlayer and taken back when the visit ends, so
+    // the rest of the UI (avatar, name, kingdom, tooltips, skill bar) needs no
+    // special case.
+    void restorePerspectiveDisclosure();
+    void applyPerspectiveDisclosure(const QString &targetName, const QString &headGeneral,
+                                    const QString &deputyGeneral, const QStringList &headSkills,
+                                    const QStringList &deputySkills);
+    // Put a borrowed face back after the room turned the slot down again (a seal, or the
+    // owner hiding himself): the seat still lets us look, so the face must not stay dark.
+    void reapplyBorrowedHead(ClientPlayer *target);
+    void reapplyBorrowedDeputy(ClientPlayer *target);
+    // A face the client already knew, covered again by the room. A seat we are entitled
+    // to look at (our own, the one we watch, or any seat during an omniscient replay)
+    // keeps that face and gets the "still hidden" ribbon instead of turning dark.
+    void recallHiddenGeneral(ClientPlayer *target, const QString &name, bool head);
+    // The room turned the slot face up for real: the ribbon and any borrowed face note
+    // are over, and the general we just received stays as it is.
+    void clearBorrowedGeneral(ClientPlayer *target, bool head);
+    // Every face we lent from a hidden slot goes back behind the placeholder when the
+    // visit ends: the table must look the same no matter which seat we are watching.
+    void restoreBorrowedFaces();
+
     ClientSocket *socket;
     bool m_isGameOver;
     QHash<QSanProtocol::CommandType, Callback> m_interactions;
@@ -331,6 +357,24 @@ private:
     bool m_perspectiveHandVisible; // whether the watched player's hand is shown to us
     QMap<QString, bool> m_savedPileOpenState; // true if the pile was already open before spectate sync
 
+    // Disclosure of hidden generals/skills granted by the watched seat's "allow
+    // watching my identity" switch. The old values are remembered so leaving puts
+    // the "anjiang" placeholders back exactly as the seat had them.
+    QString m_disclosedPlayer;
+    QString m_disclosedHeadName;
+    QString m_disclosedDeputyName;
+    QString m_disclosedHeadOldName;
+    QString m_disclosedDeputyOldName;
+    // Borrowing the head general forces its faction onto the seat; the hidden seat's own
+    // faction has to come back with the placeholder, or the table keeps leaking it.
+    QString m_disclosedOldKingdom;
+    bool m_disclosedHeadOldShown;
+    bool m_disclosedDeputyOldShown;
+    bool m_disclosedHeadGenuine;   // the room revealed this slot for real meanwhile
+    bool m_disclosedDeputyGenuine;
+    QStringList m_disclosedHeadSkills;
+    QStringList m_disclosedDeputySkills;
+
     // Teammate sharing: a separate slot, because a teammate is not a view switch and
     // the dashboard must keep showing our own seat.
     QSet<QString> m_teamTargets;
@@ -348,6 +392,16 @@ private:
     QList<QPair<int, QList<int>>> m_omniscientSequence;
     bool m_omniscientSequential;
     int m_omniscientCursor;
+    // Recording-side copy of who each seat really is, so an omniscient replay can show
+    // generals the room never published while they were face down.
+    QHash<QString, QStringList> m_omniscientGenerals;
+    // Faces this client has actually seen, kept after the room covers them again so the
+    // card art and the skill dock do not go blank on a seat we are entitled to know.
+    QHash<QString, QStringList> m_knownGenerals;
+    // Kingdom each seat had before a borrowed face changed it. "anjiang" carries the
+    // unknown-faction colour, and putting the placeholder back must bring that colour
+    // back too, or the table card leaks the faction we were allowed to peek at.
+    QHash<QString, QString> m_borrowedKingdoms;
     void parseOmniscientData(const QString &payload);
     void applyOmniscientIds(int moveId, QList<CardsMoveStruct> &moves);
 
@@ -432,6 +486,9 @@ signals:
     void move_cards_got(int moveId, QList<CardsMoveStruct> moves);
 
     void perspective_changed(const QString &targetName, const QList<int> &handCardIds, const QVariantMap &piles);
+    // A watched seat may be allowed to show its hidden generals to us. The dashboard
+    // has to rebuild the skill bar when that disclosure starts or stops.
+    void perspective_disclosure_changed();
 
     void team_pool_got(const QString &mateName, const QStringList &candidates);
     void team_pick_got(const QString &mateName, const QString &generalName);

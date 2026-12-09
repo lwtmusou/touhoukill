@@ -850,10 +850,16 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, QVariant &data)
             // if effect returned true, exit the whole loop.
             bool do_cost = true;
 
+            // A "#" helper rides along with a real skill and reacts to internal events
+            // (the 凭依 handler listens to GeneralHidden, for one). Letting one reveal its
+            // owner would turn a card face up for bookkeeping nobody chose to use.
+            const QString invoked_skill = invoke->skill->objectName();
+            const bool revealing_trigger = !invoked_skill.startsWith('#');
+
             if (do_cost && invoke->skill->cost(triggerEvent, room, invoke, data)) {
                 // show hidden skill firstly
-                if (invoke->owner != nullptr && !invoke->showHidden)
-                    invoke->owner->showHiddenSkill(invoke->skill->objectName());
+                if (revealing_trigger && invoke->owner != nullptr && !invoke->showHidden)
+                    invoke->owner->showHiddenSkill(invoked_skill);
 
                 // if we don't insert the target in the cost and there is a preferred target, we set the preferred target as the only target of the skill
                 if (invoke->preferredTarget != nullptr && invoke->targets.isEmpty())
@@ -863,11 +869,11 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, QVariant &data)
                 // that card face up. This is the spot the original author left for it; doing it
                 // here covers every skill at once instead of trusting each effect() to remember,
                 // which is what left 博览, 读心 and a lot of others face down while they worked.
-                if (isHegemonyGameMode(room->getMode())) {
+                if (revealing_trigger && isHegemonyGameMode(room->getMode())) {
                     if (invoke->invoker != nullptr)
-                        invoke->invoker->showHiddenSkill(invoke->skill->objectName());
+                        invoke->invoker->showHiddenSkill(invoked_skill);
                     if ((invoke->owner != nullptr) && (invoke->owner != invoke->invoker))
-                        invoke->owner->showHiddenSkill(invoke->skill->objectName());
+                        invoke->owner->showHiddenSkill(invoked_skill);
                 }
 
                 if (invoke->skill->effect(triggerEvent, room, invoke, data)) {

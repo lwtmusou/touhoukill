@@ -10,6 +10,7 @@
 #include <QGraphicsSceneMouseEvent>
 #include <QLabel>
 #include <QMenu>
+#include <QPainter>
 #include <QParallelAnimationGroup>
 #include <QPropertyAnimation>
 #include <QPushButton>
@@ -206,6 +207,11 @@ void PlayerCardContainer::showProgressBar(Countdown countdown)
     _m_progressBar->show();
 }
 
+bool PlayerCardContainer::useHeadGeneralNameArea() const
+{
+    return ServerInfo.Enable2ndGeneral && getPlayer() == Self;
+}
+
 void PlayerCardContainer::updateAvatar()
 {
     if (_m_avatarIcon == nullptr) {
@@ -264,7 +270,7 @@ void PlayerCardContainer::updateAvatar()
             QString name = Sanguosha->translate("&" + general->objectName());
             if (name.startsWith("&"))
                 name = Sanguosha->translate(general->objectName());
-            if (ServerInfo.Enable2ndGeneral && getPlayer() == Self)
+            if (useHeadGeneralNameArea())
                 _m_layout->m_avatarNameFont.paintText(_m_avatarNameItem, _m_layout->m_headAvatarNameArea, Qt::AlignLeft | Qt::AlignJustify, name);
             else
                 _m_layout->m_avatarNameFont.paintText(_m_avatarNameItem, _m_layout->m_avatarNameArea, Qt::AlignLeft | Qt::AlignJustify, name);
@@ -622,10 +628,13 @@ void PlayerCardContainer::refresh()
             _m_actionIcon->setVisible(m_player->hasFlag("actioned"));
         if ((_m_deathIcon != nullptr) && !(ServerInfo.GameMode == "04_1v3" && m_player->getGeneralName() != "yuyuko_1v32"))
             _m_deathIcon->setVisible(m_player->isDead());
+        // The lock means "this slot may not be revealed right now", which is a fact about
+        // the card, not about who is allowed to read its face: a borrowed face keeps it too.
         if (leftDisableShowLock != nullptr)
             leftDisableShowLock->setVisible(!m_player->hasShownGeneral() && !m_player->disableShow(true).isEmpty());
         if (rightDisableShowLock != nullptr)
-            rightDisableShowLock->setVisible((m_player->getGeneral2() != nullptr) && !m_player->hasShownGeneral2() && !m_player->disableShow(false).isEmpty());
+            rightDisableShowLock->setVisible((m_player->getGeneral2() != nullptr) && !m_player->hasShownGeneral2()
+                                             && !m_player->disableShow(false).isEmpty());
     }
     updateHandcardNum();
     _adjustComponentZValues();
@@ -651,7 +660,9 @@ void PlayerCardContainer::repaintAll()
     updateDelayedTricks();
     //_updatePrivatePilesGeometry();
 
-    if (_m_huashenAnimation != nullptr) {
+    // Keyed on the cached names rather than the animation: a concealed slot draws a static
+    // placeholder (no animation) and still has to be rebuilt after a resize or state change.
+    if (!_m_huashenGeneralName.isEmpty() || !_m_huashenGeneral2Name.isEmpty()) {
         startHuaShen(_m_huashenGeneralName, _m_huashenSkillName, _m_huashenGeneral2Name, _m_huashenSkill2Name);
     }
 
@@ -743,6 +754,8 @@ void PlayerCardContainer::setPlayer(ClientPlayer *player)
         disconnect(m_player, &ClientPlayer::hp_changed, this, &PlayerCardContainer::updateHp);
         disconnect(m_player, &ClientPlayer::removedChanged, this, &PlayerCardContainer::onRemovedChanged);
         disconnect(m_player, &ClientPlayer::disable_show_changed, this, &PlayerCardContainer::refresh);
+        disconnect(m_player, &ClientPlayer::head_state_changed, this, &PlayerCardContainer::refresh);
+        disconnect(m_player, &ClientPlayer::deputy_state_changed, this, &PlayerCardContainer::refresh);
 
         QTextDocument *oldTextDoc = m_player->getMarkDoc();
         disconnect(oldTextDoc, SIGNAL(contentsChanged()), this, SLOT(updateMarks()));
@@ -770,6 +783,10 @@ void PlayerCardContainer::setPlayer(ClientPlayer *player)
         connect(player, &ClientPlayer::hp_changed, this, &PlayerCardContainer::updateHp);
         connect(player, &ClientPlayer::removedChanged, this, &PlayerCardContainer::onRemovedChanged);
         connect(player, &ClientPlayer::disable_show_changed, this, &PlayerCardContainer::refresh);
+        // Flipping a general on or off changes which locks are due, so the card has to be
+        // re-evaluated; the shadow layers alone were not enough to keep the padlocks honest.
+        connect(player, &ClientPlayer::head_state_changed, this, &PlayerCardContainer::refresh);
+        connect(player, &ClientPlayer::deputy_state_changed, this, &PlayerCardContainer::refresh);
 
         QTextDocument *textDoc = m_player->getMarkDoc();
         Q_ASSERT(_m_markItem);
@@ -1155,25 +1172,64 @@ void PlayerCardContainer::startHuaShen(QString generalName, QString skillName, Q
     } else
         huashen_size = _m_layout->m_smallAvatarSize; //4 or 1;
 
-    QPixmap pixmap = G_ROOM_SKIN.getGeneralPixmap((!generalName.isEmpty()) ? generalName : general2Name,
+    // A transformed general is still a face of that seat. While the slot is covered for us
+    // the apparition may only be the placeholder: drawing the borrowed general would hand
+    // the table a free look at a card nobody has revealed, and the cycling fade would keep
+    // leaking it every few seconds. Our own seat and a slot we may peek at keep the real art.
+    const bool headSlot = !generalName.isEmpty();
+    bool concealed = false;
+    if (m_player != Self) {
+        const bool slotShown = headSlot ? m_player->hasShownGeneral() : m_player->hasShownGeneral2();
+        const bool peeked = m_player->property(headSlot ? "perspective_hidden_head" : "perspective_hidden_deputy").toBool();
+        concealed = !slotShown && !peeked;
+    }
+
+    QPixmap pixmap = G_ROOM_SKIN.getGeneralPixmap(concealed ? "anjiang" : (headSlot ? generalName : general2Name),
                                                   (QSanRoomSkin::GeneralIconSize)huashen_size); //(QSanRoomSkin::GeneralIconSize)_m_layout->m_avatarSize
 
-    QRect animRect = (!generalName.isEmpty()) ? _m_layout->m_avatarArea : _m_layout->m_smallAvatarArea;
+    QRect animRect = headSlot ? _m_layout->m_avatarArea : _m_layout->m_smallAvatarArea;
     if (pixmap.size() != animRect.size())
         pixmap = pixmap.scaled(animRect.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
     stopHuaShen();
 
-    _m_huashenAnimation = G_ROOM_SKIN.createHuaShenAnimation(pixmap, animRect.topLeft(), _getAvatarParent(), (!generalName.isEmpty()) ? _m_huashenItem : _m_huashenItem2);
-    _m_huashenAnimation->start();
-    _paintPixmap(_m_extraSkillBg, _m_layout->m_extraSkillArea, QSanRoomSkin::S_SKIN_KEY_EXTRA_SKILL_BG, _getAvatarParent());
-    if (!skillName.isEmpty() || !skill2Name.isEmpty())
-        _m_extraSkillBg->show();
+    // stopHuaShen() wipes the cached names; restore them or a later repaintAll() would
+    // replay the apparition with empty arguments and lose it entirely.
+    _m_huashenGeneralName = generalName;
+    _m_huashenSkillName = skillName;
+    _m_huashenGeneral2Name = general2Name;
+    _m_huashenSkill2Name = skill2Name;
 
-    QString skill_name = (!skillName.isEmpty()) ? skillName : skill2Name;
-    _m_layout->m_extraSkillFont.paintText(_m_extraSkillText, _m_layout->m_extraSkillTextArea, Qt::AlignCenter, Sanguosha->translate(skill_name).left(2));
-    if (!skill_name.isEmpty()) {
+    if (concealed) {
+        // Face down for us: one static placeholder, no animation, no fade - the slot must
+        // look exactly like any other covered general and never flash another face.
+        QGraphicsPixmapItem *item = new QGraphicsPixmapItem(pixmap, _getAvatarParent());
+        item->setPos(animRect.topLeft());
+        if (headSlot)
+            _m_huashenItem = item;
+        else
+            _m_huashenItem2 = item;
+        _m_huashenAnimation = nullptr;
+    } else {
+        _m_huashenAnimation = G_ROOM_SKIN.createHuaShenAnimation(pixmap, animRect.topLeft(), _getAvatarParent(),
+                                                                headSlot ? _m_huashenItem : _m_huashenItem2);
+        _m_huashenAnimation->start();
+    }
+
+    _paintPixmap(_m_extraSkillBg, _m_layout->m_extraSkillArea, QSanRoomSkin::S_SKIN_KEY_EXTRA_SKILL_BG, _getAvatarParent());
+
+    // The skill label is part of the same disclosure: a covered slot must not name the
+    // borrowed skill either, tooltip included.
+    const QString skill_name = headSlot ? skillName : skill2Name;
+    if (concealed || skill_name.isEmpty()) {
+        _m_extraSkillText->hide();
+        _m_extraSkillBg->hide();
+        _m_extraSkillBg->setToolTip(QString());
+    } else {
+        _m_layout->m_extraSkillFont.paintText(_m_extraSkillText, _m_layout->m_extraSkillTextArea, Qt::AlignCenter,
+                                              Sanguosha->translate(skill_name).left(2));
         _m_extraSkillText->show();
+        _m_extraSkillBg->show();
         _m_extraSkillBg->setToolTip(Sanguosha->getSkill(skill_name)->getDescription(true, isHegemonyGameMode(ServerInfo.GameMode)));
     }
     _adjustComponentZValues();
@@ -1181,12 +1237,16 @@ void PlayerCardContainer::startHuaShen(QString generalName, QString skillName, Q
 
 void PlayerCardContainer::stopHuaShen()
 {
-    if (_m_huashenAnimation != nullptr) {
-        _m_huashenAnimation->stop();
-        _m_huashenAnimation->deleteLater();
+    // A covered slot holds a static placeholder instead of an animation, so the item
+    // pointers decide this as much as the animation does.
+    if (_m_huashenAnimation != nullptr || _m_huashenItem != nullptr || _m_huashenItem2 != nullptr) {
+        if (_m_huashenAnimation != nullptr) {
+            _m_huashenAnimation->stop();
+            _m_huashenAnimation->deleteLater();
+            _m_huashenAnimation = nullptr;
+        }
         delete _m_huashenItem;
         delete _m_huashenItem2;
-        _m_huashenAnimation = nullptr;
         _m_huashenItem = nullptr;
         _m_huashenItem2 = nullptr;
         _m_huashenGeneralName.clear();
@@ -1510,6 +1570,12 @@ void PlayerCardContainer::revivePlayer()
 {
     _m_votesGot = 0;
     _m_groupMain->setGraphicsEffect(nullptr);
+    // killPlayer() closes the role picker; binding a living player again has to open it,
+    // or a container that once showed a dead seat keeps that seat's greyed box.
+    if (isHegemonyGameMode(ServerInfo.GameMode))
+        _m_hegemonyroleComboBox->setEnabled(true);
+    else
+        _m_roleComboBox->setEnabled(true);
     // The death icon is created lazily by killPlayer(). Spectating binds a living
     // player onto a container that was never killed (a replay, or the big panel of
     // an alive local player), so "revive" can legitimately have nothing to hide.

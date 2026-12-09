@@ -68,6 +68,7 @@ RoomScene::RoomScene(QMainWindow *main_window)
     , main_window(main_window)
 {
     m_choiceDialog = nullptr;
+    m_spectateHostPhoto = nullptr;
     RoomSceneInstance = this;
     _m_last_front_item = nullptr;
     _m_last_front_ZValue = 0;
@@ -165,6 +166,7 @@ RoomScene::RoomScene(QMainWindow *main_window)
     connect(ClientInstance, SIGNAL(emotion_set(QString, QString)), this, SLOT(setEmotion(QString, QString)));
     connect(ClientInstance, SIGNAL(skill_invoked(QString, QString)), this, SLOT(showSkillInvocation(QString, QString)));
     connect(ClientInstance, &Client::skill_acquired, this, &RoomScene::acquireSkill);
+    connect(ClientInstance, &Client::perspective_disclosure_changed, this, &RoomScene::refreshPerspectiveSkills);
     connect(ClientInstance, SIGNAL(animated(int, QStringList)), this, SLOT(doAnimation(int, QStringList)));
     connect(ClientInstance, SIGNAL(role_state_changed(QString)), this, SLOT(updateRoles(QString)));
     connect(ClientInstance, SIGNAL(event_received(const QVariant)), this, SLOT(handleGameEvent(const QVariant)));
@@ -533,6 +535,14 @@ void RoomScene::handleGameEvent(const QVariant &args)
             if (skill_name == "banling")
                 container->updateHp();
         }
+        // A watched seat may reveal a general while we look at it. Its skills arrive
+        // one by one as ordinary add-skill events, so rebuild the borrowed dashboard's
+        // dock here instead of waiting for the next perspective switch. Our own seat
+        // takes the same path when a seal is lifted and the room hands the skills back.
+        if ((player != nullptr) && (player == skillOwner())) {
+            clearSkillButtons();
+            updateSkillButtons();
+        }
         dashboard->expandSpecialCard(); //for chaoren
         break;
     }
@@ -548,6 +558,13 @@ void RoomScene::handleGameEvent(const QVariant &args)
             container->updateAvatarTooltip();
             if (skill_name == "banling")
                 container->updateHp();
+        }
+        // Losing a general's skills reshapes the dock for the owner too: hiding a
+        // general through a seal strips them, and the buttons must fall back to the
+        // greyed-out "known face" set instead of disappearing or going dead.
+        if ((player != nullptr) && (player == skillOwner())) {
+            clearSkillButtons();
+            updateSkillButtons();
         }
         dashboard->expandSpecialCard(); //for chaoren
         break;
@@ -571,6 +588,10 @@ void RoomScene::handleGameEvent(const QVariant &args)
             dashboard->updateHiddenMark();
             dashboard->updateRightHiddenMark();
         }
+        // The values just changed under the buttons: a covered seat gets its dock rebuilt
+        // when the room lowers a flag, but the pre-declare frame also has to follow a
+        // plain toggle, or the next click lands on a dead button.
+        updateSkillButtons();
         break;
     }
 
@@ -1333,6 +1354,9 @@ void RoomScene::arrangeSeats(const QList<const ClientPlayer *> &seats)
 {
     // rearrange the photos
     Q_ASSERT(seats.length() == photos.length());
+
+    // A freshly dealt table has no borrowed view to come back to.
+    m_photosBeforeSpectate.clear();
 
     for (int i = 0; i < seats.length(); i++) {
         const Player *player = seats.at(i);
@@ -2564,6 +2588,39 @@ ClientPlayer *RoomScene::skillOwner()
     return Self;
 }
 
+// Whether a view-as skill can be used for the request the room is currently asking.
+// Shared by updateStatus() and by the dock rebuild, which used to leave freshly created
+// buttons disabled until the next status change.
+bool RoomScene::viewAsSkillAvailable(const ViewAsSkill *skill, Client::Status status) const
+{
+    if (skill == nullptr)
+        return false;
+
+    const QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
+    static const QRegExp rx("@@?([_A-Za-z]+)(\\d+)?!?");
+    CardUseStruct::CardUseReason reason = CardUseStruct::CARD_USE_REASON_UNKNOWN;
+    if ((status & Client::ClientStatusBasicMask) == Client::Responding) {
+        if (status == Client::RespondingUse)
+            reason = CardUseStruct::CARD_USE_REASON_RESPONSE_USE;
+        else if (status == Client::Responding || rx.exactMatch(pattern))
+            reason = CardUseStruct::CARD_USE_REASON_RESPONSE;
+    } else if (status == Client::Playing)
+        reason = CardUseStruct::CARD_USE_REASON_PLAY;
+
+    return skill->isAvailable(Self, reason, pattern) && !pattern.endsWith("!");
+}
+
+void RoomScene::refreshPerspectiveSkills()
+{
+    // The disclosure changed under our feet (the watched seat let us see its hidden
+    // generals, or took that back). Rebuild the dock so the buttons match the cards.
+    // Our own seat changes the same way when a seal covers a general we already saw.
+    // The shadow over the dashboard follows the same flag, so repaint it first.
+    dashboard->refresh();
+    clearSkillButtons();
+    updateSkillButtons();
+}
+
 void RoomScene::clearSkillButtons()
 {
     QList<QSanSkillButton *> buttons = m_skillButtons;
@@ -2579,12 +2636,55 @@ void RoomScene::clearSkillButtons()
     }
 }
 
+// A skill the room handed to a seat instead of writing it on a general: 神宝's 装备 menu,
+// a transformation's skills, anything acquired at runtime. They never take part in the
+// pre-declaration dance and ownSkill() does not know them, so the dock rules below have
+// to treat them apart from the general's own skills.
+static bool is_attached_skill(const Player *owner, const QString &skill_name)
+{
+    if (owner == nullptr)
+        return false;
+    if (skill_name == "shenbao_attach")
+        return true;
+    return !owner->ownSkill(skill_name) && owner->getAcquiredSkills().contains(skill_name);
+}
+
 void RoomScene::updateSkillButtons()
 {
     ClientPlayer *owner = skillOwner();
 
+    // A slot the room covered again after we had already seen it: the general is gone
+    // from the model (its skills were stripped), but we still know whose card it is, so
+    // the dock keeps showing those skills as a reminder. They are disabled below.
+    const bool headHidden = owner->property("perspective_hidden_head").toBool();
+    const bool deputyHidden = owner->property("perspective_hidden_deputy").toBool();
+
+    // Attached skills are part of the card too: 神宝's 装备 button lives in
+    // acquired_skills only, and rebuilding the dock from the generals alone used to drop
+    // it for good, leaving the passive 神宝 icon and no way to reach the equipment menu.
+    QList<const Skill *> headSkills = owner->getHeadSkillList(true, true);
+    QList<const Skill *> deputySkills = owner->getDeputySkillList(true, true);
+
+    // The attach notification is sent once per game. If it arrived before this dock
+    // existed (or was lost with a rebuild), put the menu back for as long as the card
+    // carries 神宝 itself.
+    const Skill *shenbaoAttach = Sanguosha->getSkill("shenbao_attach");
+    if ((shenbaoAttach != nullptr) && (owner->ownSkill("shenbao") || owner->hasSkill("shenbao", true))
+        && !headSkills.contains(shenbaoAttach))
+        headSkills << shenbaoAttach;
+    const QString knownHeadName = headHidden ? ClientInstance->knownGeneral(owner->objectName(), true) : QString();
+    const QString knownDeputyName = deputyHidden ? ClientInstance->knownGeneral(owner->objectName(), false) : QString();
+    const General *knownHead = knownHeadName.isEmpty() ? nullptr : Sanguosha->getGeneral(knownHeadName);
+    const General *knownDeputy = knownDeputyName.isEmpty() ? nullptr : Sanguosha->getGeneral(knownDeputyName);
+    // Only stand in when the room really took the skills away; an ordinary list (with
+    // acquired skills and the like) is left exactly as it is.
+    if (knownHead != nullptr && headSkills.isEmpty())
+        headSkills = knownHead->getVisibleSkillList(true, true);
+    if (knownDeputy != nullptr && deputySkills.isEmpty())
+        deputySkills = knownDeputy->getVisibleSkillList(true, false);
+
     //check duanchang?
-    foreach (const Skill *skill, owner->getHeadSkillList()) { //Self->getVisibleSkillList()
+    foreach (const Skill *skill, headSkills) { //Self->getVisibleSkillList()
         if (skill->isLordSkill()
             && (owner->getRole() != "lord" || ServerInfo.GameMode == "03_1v2" || ServerInfo.GameMode == "06_3v3" || ServerInfo.GameMode == "06_XMode"
                 || ServerInfo.GameMode == "02_1v1" || Config.value("WithoutLordskill", false).toBool()))
@@ -2592,7 +2692,7 @@ void RoomScene::updateSkillButtons()
 
         addSkillButton(skill, true);
     }
-    foreach (const Skill *skill, owner->getDeputySkillList()) {
+    foreach (const Skill *skill, deputySkills) {
         if (skill->isLordSkill()
             && (owner->getRole() != "lord" || ServerInfo.GameMode == "03_1v2" || ServerInfo.GameMode == "06_3v3" || ServerInfo.GameMode == "06_XMode"
                 || ServerInfo.GameMode == "02_1v1" || Config.value("WithoutLordskill", false).toBool()))
@@ -2604,8 +2704,22 @@ void RoomScene::updateSkillButtons()
     if (isHegemonyGameMode(ServerInfo.GameMode)) {
         foreach (QSanSkillButton *button, m_skillButtons) {
             const Skill *skill = button->getSkill();
-            button->setEnabled(skill->canPreshow() && !owner->hasShownSkill(skill));
-            if (skill->canPreshow() && owner->ownSkill(skill) && !owner->hasShownGeneral()) {
+            if (skill == nullptr)
+                continue;
+            // An attached skill is not a general's skill: there is nothing to declare,
+            // and hasShownSkill() always reports it as shown (it lives in acquired).
+            // Its availability is answered by the view-as skill itself, further down.
+            if (is_attached_skill(owner, skill->objectName()))
+                continue;
+            // hasShownSkill() answers per slot (head or deputy) and also covers skills
+            // acquired from elsewhere, which never need a pre-declaration.
+            const bool skillShown = owner->hasShownSkill(skill);
+            button->setEnabled(skill->canPreshow() && !skillShown);
+            // A watched seat's dock is for reading only: giving it a pre-declare frame
+            // would make somebody else's skills look like ours to switch. A replay has no
+            // room listening, so it never offers a declaration of its own either.
+            if (owner == Self && skill->canPreshow() && owner->ownSkill(skill) && !skillShown
+                && (ClientInstance->getReplayer() == nullptr)) {
                 if (owner->hasPreshowedSkill(skill->objectName()))
                     button->setState(QSanButton::S_STATE_DISABLED);
                 else
@@ -2618,10 +2732,35 @@ void RoomScene::updateSkillButtons()
             button->setEnabled(false);
     }
 
+    // A skill shown only because we remember the face is not ours to press: the room
+    // has already taken it off this seat.
+    foreach (QSanSkillButton *button, m_skillButtons) {
+        const Skill *skill = button->getSkill();
+        if ((skill != nullptr) && !is_attached_skill(owner, skill->objectName())
+            && !owner->ownSkill(skill->objectName()))
+            button->setEnabled(false);
+    }
+
     // Spectated skills are for reading only.
     if (owner != Self) {
-        foreach (QSanSkillButton *button, m_skillButtons)
+        foreach (QSanSkillButton *button, m_skillButtons) {
             button->setEnabled(false);
+            button->setState(QSanButton::S_STATE_DISABLED);
+        }
+    } else if (!m_perspectiveInputLocked && (Sanguosha->currentRoomObject() != nullptr)) {
+        // The dock was just rebuilt, and a fresh button starts disabled: ask the request
+        // in flight whether an attached skill may be used right now, exactly like
+        // updateStatus() does for every other view-as button. The room object is only
+        // handed to the client once the game really starts, and asking before that reads
+        // a pointer that does not exist yet; the status change that follows enables the
+        // button anyway.
+        const Client::Status status = ClientInstance->getStatus();
+        foreach (QSanSkillButton *button, m_skillButtons) {
+            const Skill *skill = button->getSkill();
+            if ((skill == nullptr) || !is_attached_skill(owner, skill->objectName()))
+                continue;
+            button->setEnabled(viewAsSkillAvailable(button->getViewAsSkill(), status));
+        }
     }
 }
 
@@ -2899,17 +3038,7 @@ void RoomScene::updateStatus(Client::Status oldStatus, Client::Status newStatus)
         Q_ASSERT(button != nullptr);
         const ViewAsSkill *vsSkill = button->getViewAsSkill();
         if (vsSkill != nullptr) {
-            QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
-            QRegExp rx("@@?([_A-Za-z]+)(\\d+)?!?");
-            CardUseStruct::CardUseReason reason = CardUseStruct::CARD_USE_REASON_UNKNOWN;
-            if ((newStatus & Client::ClientStatusBasicMask) == Client::Responding) {
-                if (newStatus == Client::RespondingUse)
-                    reason = CardUseStruct::CARD_USE_REASON_RESPONSE_USE;
-                else if (newStatus == Client::Responding || rx.exactMatch(pattern))
-                    reason = CardUseStruct::CARD_USE_REASON_RESPONSE;
-            } else if (newStatus == Client::Playing)
-                reason = CardUseStruct::CARD_USE_REASON_PLAY;
-            button->setEnabled(vsSkill->isAvailable(Self, reason, pattern) && !pattern.endsWith("!"));
+            button->setEnabled(viewAsSkillAvailable(vsSkill, newStatus));
         } else {
             const Skill *skill = button->getSkill();
             if (skill->isWake()) {
@@ -3962,9 +4091,10 @@ void RoomScene::killPlayer(const QString &who)
     const General *general = nullptr;
     m_roomMutex.lock();
 
-    // Exit perspective view when spectate target dies (only for spectate mode)
-    if (m_perspectiveSource == PerspectiveSourceSpectate && who == m_perspectiveTargetName)
-        exitPerspectiveView();
+    // A watched seat stays watched after death: his generals are face up by now, and
+    // the panel is exactly what a spectator wants to read. Paint the death on the
+    // dashboard instead of dropping back to our own seat.
+    const bool watchingVictim = (m_perspectiveSource == PerspectiveSourceSpectate && who == m_perspectiveTargetName);
 
     ClientPlayer *player = ClientInstance->getPlayer(who);
     if (player != nullptr) {
@@ -3976,7 +4106,14 @@ void RoomScene::killPlayer(const QString &who)
     // While we borrow somebody else's dashboard our own card sits in his seat, so
     // our death belongs there: the borrowed panel still shows a living player and
     // has no death icon to reveal.
-    if (who == Self->objectName() && dashboardPlayer() == Self) {
+    if (watchingVictim) {
+        dashboard->killPlayer();
+        // Dashboard::killPlayer does not shade the panel (only the base class does), so a
+        // watched seat used to stay bright after death while every other card went grey.
+        dashboard->setDeathColor();
+        dashboard->update();
+        general = dashboardPlayer() != nullptr ? dashboardPlayer()->getGeneral() : nullptr;
+    } else if (who == Self->objectName() && dashboardPlayer() == Self) {
         dashboard->killPlayer();
         dashboard->update();
         general = Self->getGeneral();
@@ -4022,9 +4159,9 @@ void RoomScene::revivePlayer(const QString &who)
 
 void RoomScene::setDashboardShadow(const QString &who)
 {
-    // Only our own panel may carry our death shade: while we watch somebody the
-    // borrowed dashboard belongs to a living player.
-    if (who != Self->objectName() || dashboardPlayer() != Self)
+    // The panel we are looking at carries that player's death shade, borrowed or not:
+    // while watching a dead seat the card has to read as dead instead of alive.
+    if (dashboardPlayer() == nullptr || dashboardPlayer()->objectName() != who)
         return;
     dashboard->setDeathColor();
 }
@@ -5727,10 +5864,46 @@ void RoomScene::onPerspectiveChanged(const QString &targetName, const QList<int>
     enterPerspectiveView(targetName, PerspectiveSourceSpectate, true);
 }
 
+void RoomScene::rotatePhotosForTarget(Photo *targetPhoto)
+{
+    // The pk modes pick their seat table from the dashboard player's own seat number, so
+    // they already turn with the new view; turning the list on top of that would turn twice.
+    if (ServerInfo.GameMode == "04_1v3" || ServerInfo.GameMode == "06_3v3"
+        || ServerInfo.GameMode == "03_1v2" || ServerInfo.GameMode == "04_2v2")
+        return;
+
+    // photos always runs clockwise from the seat after the one on the dashboard, and
+    // updateTable() derives every region from that order alone: index 0 is the card on the
+    // bottom-right, the last index is the one on the bottom-left. Turning the list is
+    // therefore the whole seat rotation, and no photo has to be recognised by its seat.
+    const int n = photos.length();
+    if (targetPhoto == nullptr || n < 2)
+        return;
+
+    const int targetIndex = photos.indexOf(targetPhoto);
+    if (targetIndex < 0)
+        return;
+
+    QList<Photo *> ordered;
+    for (int i = 1; i <= n; i++)
+        ordered << photos.at((targetIndex + i) % n);
+
+    // The watched player leaves the ring for the dashboard, so his own card is the spare
+    // one: it carries our face now, and our seat is the step right before his in the ring.
+    // Rotation parked it at the tail, which reads as his upper neighbour; move it home.
+    const int selfSlot = (n - targetIndex - 1) % n;
+    ordered.removeOne(targetPhoto);
+    ordered.insert(selfSlot, targetPhoto);
+
+    photos = ordered;
+}
+
 void RoomScene::enterPerspectiveView(const QString &targetName, PerspectiveSource source, bool lockInput)
 {
     ClientPlayer *target = ClientInstance->getPlayer(targetName);
-    if (target == nullptr || !target->isAlive())
+    // Dead seats can be watched too: their generals are face up already, and reading
+    // them afterwards is the whole point of switching there.
+    if (target == nullptr)
         return;
 
     Photo *hostPhoto = name2photo.value(targetName, nullptr);
@@ -5742,6 +5915,14 @@ void RoomScene::enterPerspectiveView(const QString &targetName, PerspectiveSourc
     m_perspectiveTargetName = targetName;
     m_isPerspectiveSwitched = true;
     m_perspectiveSource = source;
+
+    // Watching someone is a change of viewpoint, not just a change of face: turn the whole
+    // table so the target sits at the bottom. The order is kept, so leaving can undo it.
+    if (source == PerspectiveSourceSpectate) {
+        if (m_photosBeforeSpectate.isEmpty())
+            m_photosBeforeSpectate = photos;
+        rotatePhotosForTarget(hostPhoto);
+    }
 
     // Re-binding the dashboard wipes its hua-shen look, so remember ours before
     // it starts showing somebody else.
@@ -5755,11 +5936,12 @@ void RoomScene::enterPerspectiveView(const QString &targetName, PerspectiveSourc
     QString targetHuashenGen2 = hostPhoto->huashenGeneral2Name();
     QString targetHuashenSkill2 = hostPhoto->huashenSkill2Name();
 
-    // The watched player moves onto the big panel, and our own (dead) character
-    // takes his seat. Everybody else stays where he was, and no face is drawn
-    // twice: without the swap the target showed up both on the table and on the
-    // dashboard, with only the dashboard copy keeping its hand count in sync.
+    // The watched player moves onto the big panel, and our own (dead) character takes the
+    // seat that is now free. No face is drawn twice: without the swap the target showed up
+    // both on the table and on the dashboard, with only the dashboard copy keeping its hand
+    // count in sync.
     name2photo.remove(targetName);
+    m_spectateHostPhoto = hostPhoto;
     hostPhoto->setPlayer(Self);
     hostPhoto->syncCardAreasFromPlayer();
     if (Self->isAlive())
@@ -5772,13 +5954,37 @@ void RoomScene::enterPerspectiveView(const QString &targetName, PerspectiveSourc
     dashboard->refreshSpectateButtons();
     dashboard->syncContainerFromPlayer();
 
+    // Hegemony paints the absolute seat number on every card, and the two swapped
+    // cards still carry the other one's badge. Repaint them, or the big panel would
+    // keep announcing our seat while showing the watched player.
+    if (isHegemonyGameMode(ServerInfo.GameMode)) {
+        dashboard->showSeat();
+        hostPhoto->showSeat();
+    }
+
+    // setPlayer() repaints the primary general only. With two generals on screen the
+    // deputy would otherwise keep the face of whoever owned this card before the swap.
+    if (ServerInfo.Enable2ndGeneral) {
+        dashboard->updateSmallAvatar();
+        hostPhoto->updateSmallAvatar();
+    }
+
     refreshItem2PlayerMap();
     updateTable();
     clearSkillButtons();
     updateSkillButtons();
     applyPerspectiveInputLock(lockInput);
-    dashboard->revivePlayer();
-    dashboard->syncRemovedVisualState();
+    // A dead seat keeps its death look. Reviving the panel here handed a spectator the
+    // bright face of somebody already out of the game: his card in the ring was grey
+    // while the big copy was not.
+    if (target->isAlive()) {
+        dashboard->revivePlayer();
+        dashboard->syncRemovedVisualState();
+    } else {
+        dashboard->killPlayer();
+        dashboard->syncRemovedVisualState();
+        dashboard->setDeathColor();
+    }
 
     // The seat now shows us, so it needs our hua-shen look as well.
     hostPhoto->stopHuaShen();
@@ -5805,14 +6011,28 @@ void RoomScene::exitPerspectiveView()
     // follows can reach killPlayer(), which would otherwise re-enter this
     // function while half of it has already run.
     const QString targetName = m_perspectiveTargetName;
+    const PerspectiveSource source = m_perspectiveSource;
     m_perspectiveTargetName.clear();
     m_isPerspectiveSwitched = false;
     m_perspectiveSource = PerspectiveSourceNone;
 
     clearPerspectiveSensitiveAnimations();
 
-    // The seat we took over already holds us; swap it back to its owner.
-    Photo *hostPhoto = name2photo.value(Self->objectName(), nullptr);
+    // The seat we took over already holds us; swap it back to its owner. The remembered
+    // card comes first, because a half-finished enter is exactly when the name map lies.
+    Photo *hostPhoto = m_spectateHostPhoto;
+    if (hostPhoto == nullptr || hostPhoto->getPlayer() != Self) {
+        hostPhoto = nullptr;
+        foreach (Photo *photo, photos) {
+            if (photo->getPlayer() == Self) {
+                hostPhoto = photo;
+                break;
+            }
+        }
+    }
+    if (hostPhoto == nullptr)
+        hostPhoto = name2photo.value(Self->objectName(), nullptr);
+    m_spectateHostPhoto = nullptr;
     ClientPlayer *target = ClientInstance->getPlayer(targetName);
 
     // Hand the target's look back to his own photo before the dashboard lets go.
@@ -5838,11 +6058,47 @@ void RoomScene::exitPerspectiveView()
             hostPhoto->syncRemovedVisualState();
         }
         name2photo[targetName] = hostPhoto;
+    } else if (hostPhoto != nullptr) {
+        // The player we were watching left the room meanwhile; no face to give back.
+        hostPhoto->setPlayer(nullptr);
+    }
+
+    // Every photo carries its real owner again, so the saved order is usable as it is.
+    // The saved copy is only trusted while it still describes this table: a new round
+    // rebuilds the seats, and restoring an order from the previous one would hand
+    // updateTable() a photo list that no longer matches the room.
+    if (source == PerspectiveSourceSpectate && !m_photosBeforeSpectate.isEmpty()) {
+        bool sameTable = (m_photosBeforeSpectate.length() == photos.length());
+        foreach (Photo *photo, m_photosBeforeSpectate) {
+            if (!sameTable || !photos.contains(photo)) {
+                sameTable = false;
+                break;
+            }
+        }
+        if (sameTable)
+            photos = m_photosBeforeSpectate;
+        m_photosBeforeSpectate.clear();
     }
 
     dashboard->setPlayer(Self);
     dashboard->refreshSpectateButtons();
     dashboard->syncContainerFromPlayer();
+    // Whatever happened in the swap above, the big panel is ours again by now. Binding
+    // it a second time costs one repaint and rules out a panel that came back empty.
+    if (dashboard->getPlayer() != Self)
+        dashboard->setPlayer(Self);
+
+    if (isHegemonyGameMode(ServerInfo.GameMode)) {
+        dashboard->showSeat();
+        if (hostPhoto != nullptr && hostPhoto->getPlayer() != nullptr)
+            hostPhoto->showSeat();
+    }
+
+    if (ServerInfo.Enable2ndGeneral) {
+        dashboard->updateSmallAvatar();
+        if (hostPhoto != nullptr && hostPhoto->getPlayer() != nullptr)
+            hostPhoto->updateSmallAvatar();
+    }
 
     if (hostPhoto != nullptr) {
         hostPhoto->stopHuaShen();
@@ -5859,6 +6115,14 @@ void RoomScene::exitPerspectiveView()
 
     refreshItem2PlayerMap();
     updateTable();
+    // A borrowed panel comes back with whatever the seat we left had put on it. Repaint
+    // the whole thing instead of trusting the deltas, so our own card is never left as
+    // an empty frame after the swap.
+    dashboard->repaintAll();
+    foreach (Photo *photo, photos) {
+        if (photo->getPlayer() != nullptr)
+            photo->repaintAll();
+    }
     clearSkillButtons();
     updateSkillButtons();
     applyPerspectiveInputLock(false);
@@ -5941,9 +6205,7 @@ void RoomScene::cycleSpectate(int step)
             index += count;
 
         const ClientPlayer *candidate = players.at(index);
-        if (candidate == Self || !candidate->isAlive())
-            continue;
-        if (candidate->objectName() == current)
+        if (candidate == Self || candidate->objectName() == current)
             continue;
 
         switchPerspective(candidate->objectName());

@@ -43,6 +43,9 @@ public:
     //Dashboard(QGraphicsPixmapItem *button_widget);
     QRectF boundingRect() const override;
     void refresh() override;
+    // The dashboard keeps the wide two-general panel even when spectating somebody
+    // else, so its head name never moves to the photo-card offset.
+    bool useHeadGeneralNameArea() const override;
     //void repaintAll();
     void setWidth(int width);
     int getMiddleWidth();

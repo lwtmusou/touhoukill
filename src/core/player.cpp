@@ -525,8 +525,14 @@ void Player::setGeneral(const General *new_general)
     if (general != new_general) {
         general = new_general;
 
-        if ((new_general != nullptr) && kingdom.isEmpty())
-            setKingdom(new_general->getKingdom());
+        if (new_general != nullptr) {
+            // A hidden hegemony slot is published as the "anjiang" placeholder, whose
+            // kingdom is touhougod. That placeholder kingdom must not stick: once the
+            // real general is known, its kingdom has to replace it, or every card keeps
+            // painting the unknown-faction colour even after the general was revealed.
+            if (kingdom.isEmpty() || (isHegemonyGameMode(ServerInfo.GameMode) && new_general->objectName() != "anjiang"))
+                setKingdom(new_general->getKingdom());
+        }
 
         emit general_changed();
     }
@@ -1594,6 +1600,10 @@ QString Player::getSkillDescription(bool yellow, const QString &flag) const
     else if (flag == "deputy")
         skillList = getDeputySkillList(true, true);
 
+    // The same skill can reach this list under a base name and its hegemony variant, and
+    // both print the same paragraph. Keep one copy so a tooltip never repeats an entry.
+    QSet<QString> printed;
+
     foreach (const Skill *skill, skillList) {
         if (skill->isAttachedLordSkill())
             continue;
@@ -1609,6 +1619,11 @@ QString Player::getSkillDescription(bool yellow, const QString &flag) const
         bool addHegemony = isHegemonyGameMode(ServerInfo.GameMode) && !skill->objectName().endsWith("_hegemony");
         QString desc = skill->getDescription(yellow, addHegemony);
         desc.replace("\n", "<br/>");
+
+        const QString entry = skill_name + QLatin1Char('|') + desc;
+        if (printed.contains(entry))
+            continue;
+        printed.insert(entry);
 
         if (isSkillInvalid(skill))
             description.append(QString(QStringLiteral("<font color=gray>%1</font>")).arg(tr("Invalidated")));
@@ -1893,6 +1908,18 @@ void Player::setSkillPreshowed(const QString &skill, bool preshowed) //, bool he
         skills2[skill] = preshowed;
 }
 
+void Player::resetSkillsToHidden(bool head)
+{
+    QMap<QString, bool> &table = head ? skills : skills2;
+    for (QMap<QString, bool>::iterator it = table.begin(); it != table.end(); ++it) {
+        const Skill *skill = Sanguosha->getSkill(it.key());
+        // The value addSkill() gives a card that has never been turned face up: skills
+        // the owner can pre-declare start switched off, everything else keeps working
+        // (a view-as skill that exists only to reveal the general has to stay usable).
+        it.value() = (skill == nullptr) ? false : !skill->canPreshow();
+    }
+}
+
 void Player::setSkillsPreshowed(const QString &flag, bool preshowed)
 {
     if (flag.contains("h")) {
@@ -1935,6 +1962,11 @@ bool Player::isHidden(bool head_general) const
         else if (!skill->canPreshow())
             ++count;
     }
+    // A slot replaced by the placeholder has no skills left, so the count above cannot
+    // tell it apart from a slot with nothing to conceal. The card is still face down and
+    // must keep its ribbon: that is exactly the state a seal leaves behind.
+    if ((head_general ? getGeneralName() : getGeneral2Name()) == "anjiang")
+        return true;
     return count != skills.length();
 }
 
@@ -2093,6 +2125,23 @@ void Player::updateYingyingguai()
     setMark("coupling__yingyingguai", ((isUseLimitedAll && isResponseLimitedAll) ? 1 : 0));
 }
 
+// A slot's own skill can be handed to it a second time from elsewhere (a general's skill
+// granted again, or a borrowed face re-attached on top of an acquired copy). The map and
+// the acquired set would then both name it and every reader of the list would print it
+// twice, so keep the first occurrence only.
+static void dropDuplicateSkillNames(QList<QString> &names)
+{
+    QSet<QString> seen;
+    QList<QString> unique;
+    foreach (const QString &name, names) {
+        if (seen.contains(name))
+            continue;
+        seen.insert(name);
+        unique << name;
+    }
+    names = unique;
+}
+
 QList<const Skill *> Player::getHeadSkillList(bool visible_only, bool include_acquired, bool include_equip) const
 {
     QList<const Skill *> skillList;
@@ -2101,6 +2150,7 @@ QList<const Skill *> Player::getHeadSkillList(bool visible_only, bool include_ac
         skillslist = skills.keys() + acquired_skills.toList(); //skills_originalOrder + acquired_skills.toList();
     else
         skillslist = skills.keys(); // skills_originalOrder;
+    dropDuplicateSkillNames(skillslist);
     foreach (const QString &skill_name, skillslist) {
         const Skill *skill = Sanguosha->getSkill(skill_name);
         if (skill != nullptr) {
@@ -2126,6 +2176,7 @@ QList<const Skill *> Player::getDeputySkillList(bool visible_only, bool include_
         skillslist = skills2.keys() + acquired_skills2.toList(); // skills2_originalOrder + acquired_skills2.toList();
     else
         skillslist = skills2.keys(); //skills2_originalOrder; //
+    dropDuplicateSkillNames(skillslist);
     foreach (const QString &skill_name, skillslist) {
         const Skill *skill = Sanguosha->getSkill(skill_name);
         if (skill != nullptr) {

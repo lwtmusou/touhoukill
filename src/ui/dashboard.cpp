@@ -363,6 +363,10 @@ void Dashboard::revivePlayer()
 {
     _m_votesGot = 0;
     setGraphicsEffect(nullptr);
+    if (isHegemonyGameMode(ServerInfo.GameMode))
+        _m_hegemonyroleComboBox->setEnabled(true);
+    else
+        _m_roleComboBox->setEnabled(true);
     // Same as PlayerCardContainer::revivePlayer: the icon only exists once this
     // panel has actually been killed, and a replay may bind a living player here
     // without ever having done that.
@@ -603,8 +607,11 @@ QRectF Dashboard::boundingRect() const
 void Dashboard::setWidth(int width)
 {
     prepareGeometryChange();
-    adjustCards(true);
+    // The width has to land before the cards are laid out: the old order rearranged them
+    // against the previous size, so a shrunk window kept the wide spacing and a maximized
+    // one kept the narrow spacing of the window it came from.
     _m_width = width;
+    adjustCards(true);
     _updateFrames();
     _updateDeathIcon();
 }
@@ -723,8 +730,10 @@ void Dashboard::_createExtraButtons()
     m_btnSpectateSettings->setToolTip(tr("After you die, press [ or ] to spectate and switch targets, or double-click "
                                         "another player to watch him."));
     m_btnSpectateViewers = new QSanButton("handcard", "spectate-viewers", this);
-    m_btnSpectateSettings->setPos(0, -m_btnSortHandcard->boundingRect().height() * 2);
-    m_btnSpectateViewers->setPos(m_btnSpectateSettings->boundingRect().width(), m_btnSpectateSettings->y());
+    // The old slot one row higher overlapped the upper neighbour's equipment, so the
+    // entry now sits directly below sort-handcard, inside our own panel edge.
+    m_btnSpectateSettings->setPos(0, 0);
+    m_btnSpectateViewers->setPos(m_btnSpectateSettings->boundingRect().width(), 0);
     m_btnSpectateViewers->hide();
 
     connect(m_btnReverseSelection, SIGNAL(clicked()), this, SLOT(reverseSelection()));
@@ -1093,6 +1102,11 @@ QList<CardItem *> Dashboard::removeCardItems(const QList<int> &card_ids, Player:
     }
     update();
     return result;
+}
+
+bool Dashboard::useHeadGeneralNameArea() const
+{
+    return ServerInfo.Enable2ndGeneral;
 }
 
 void Dashboard::updateAvatar()
@@ -2103,12 +2117,12 @@ void Dashboard::updateHiddenMark()
 {
     if (!isHegemonyGameMode(ServerInfo.GameMode))
         return;
-    if ((m_player != nullptr) && RoomSceneInstance->game_started && !m_player->hasShownGeneral()) {
-        leftHiddenMark->setVisible(m_player->isHidden(true));
-    }
-
-    else
-        leftHiddenMark->setVisible(false);
+    // While a seat lets us peek at a hidden general we lift its shadow, but the card is
+    // still face down for the table: the "hidden" ribbon has to stay on it, or the face
+    // reads as a real reveal. Pre-declaring skills does not flip the card either, so the
+    // flag is the only thing that decides this.
+    leftHiddenMark->setVisible((m_player != nullptr) && RoomSceneInstance->game_started
+                               && (m_player->property("perspective_hidden_head").toBool() || !m_player->hasShownGeneral()));
 }
 
 void Dashboard::updateRightHiddenMark()
@@ -2117,10 +2131,8 @@ void Dashboard::updateRightHiddenMark()
         return;
     if (rightHiddenMark == nullptr)
         return;
-    if ((m_player != nullptr) && RoomSceneInstance->game_started && !m_player->hasShownGeneral2())
-        rightHiddenMark->setVisible(m_player->isHidden(false));
-    else
-        rightHiddenMark->setVisible(false);
+    rightHiddenMark->setVisible((m_player != nullptr) && RoomSceneInstance->game_started
+                                && (m_player->property("perspective_hidden_deputy").toBool() || !m_player->hasShownGeneral2()));
 }
 
 void Dashboard::setPlayer(ClientPlayer *player)
@@ -2284,6 +2296,8 @@ void Dashboard::onHeadStateChanged()
 {
     if (!isHegemonyGameMode(ServerInfo.GameMode))
         return;
+    // Lowering the flag covers the card again, whether or not we are allowed to read the
+    // face: the shade has to come back with it, or the slot keeps looking revealed.
     if ((m_player != nullptr) && RoomSceneInstance->game_started && !m_player->hasShownGeneral())
         _m_shadow_layer1->setBrush(G_DASHBOARD_LAYOUT.m_generalShadowColor);
     else
@@ -2317,12 +2331,19 @@ void Dashboard::refresh()
         }
 
     } else if (m_player != nullptr) {
+        const bool peekHead = m_player->property("perspective_hidden_head").toBool();
+        const bool peekDeputy = m_player->property("perspective_hidden_deputy").toBool();
+
+        // The shade belongs to the card, not to who may read it. A slot we are allowed to
+        // look at still lies face down for the table, and it is the shade that says so:
+        // lifting it would make a covered seat - a sealed general, a transformation whose
+        // owner was just turned over - look genuinely revealed. Only a real reveal clears it.
         _m_shadow_layer1->setBrush(m_player->hasShownGeneral() ? Qt::transparent : G_DASHBOARD_LAYOUT.m_generalShadowColor);
 
-        leftHiddenMark->setVisible(m_player->isHidden(true));
+        leftHiddenMark->setVisible(peekHead || !m_player->hasShownGeneral());
         if (ServerInfo.Enable2ndGeneral) {
             _m_shadow_layer2->setBrush(m_player->hasShownGeneral2() ? Qt::transparent : G_DASHBOARD_LAYOUT.m_generalShadowColor);
-            rightHiddenMark->setVisible(m_player->isHidden(false));
+            rightHiddenMark->setVisible(peekDeputy || !m_player->hasShownGeneral2());
         }
     }
 }

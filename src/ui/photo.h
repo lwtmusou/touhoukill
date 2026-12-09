@@ -126,6 +126,11 @@ protected:
     //QGraphicsPixmapItem *_m_skillNameItem;
     QGraphicsPixmapItem *_m_focusFrame;
     QGraphicsPixmapItem *_m_onlineStatusItem;
+    // Hegemony only: a seat card may show a face it borrowed while the general is still
+    // face down, and then it needs the same ribbon the big panel carries, or a covered
+    // slot reads as a real reveal.
+    QGraphicsPixmapItem *_m_leftHiddenMark;
+    QGraphicsPixmapItem *_m_rightHiddenMark;
     QParallelAnimationGroup *_blurEffect;
 
     QHash<QString, PixmapAnimation *> _m_frameBorders;

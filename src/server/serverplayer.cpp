@@ -1687,16 +1687,30 @@ void ServerPlayer::showHiddenSkill(const QString &skill_name)
     if (skill_name == nullptr)
         return;
 
+    // A "#" name is an internal helper. Most helpers are pure bookkeeping and never
+    // something the owner decides to use, but a ViewHas helper stands in for the real
+    // skill that grants it (神宝 lending another player's weapon skill). Revealing has to
+    // name that real skill: the helper is not in the player's own skill table, so the
+    // lookups below would miss it and the card would stay face down while its skill was
+    // being used. Triggered helpers are filtered out at the caller instead.
+    QString real_skill_name = skill_name;
+    if (real_skill_name.startsWith('#')) {
+        const Skill *main_skill = Sanguosha->getMainSkill(real_skill_name);
+        if (main_skill == nullptr)
+            return;
+        real_skill_name = main_skill->objectName();
+    }
+
     if (isHegemonyGameMode(room->getMode())) {
-        if (!hasShownGeneral() && ownSkill(skill_name) && inHeadSkills(skill_name))
+        if (!hasShownGeneral() && ownSkill(real_skill_name) && inHeadSkills(real_skill_name))
             showGeneral();
-        else if (!hasShownGeneral2() && ownSkill(skill_name) && inDeputySkills(skill_name))
+        else if (!hasShownGeneral2() && ownSkill(real_skill_name) && inDeputySkills(real_skill_name))
             showGeneral(false);
     } else {
         //for yibian
         ServerPlayer *reimu = room->findPlayerBySkillName("yibian");
-        const Skill *skill = Sanguosha->getSkill(skill_name);
-        if ((reimu != nullptr) && !hasShownRole() && skill != nullptr && !skill->isEternal() && !skill->isAttachedLordSkill() && !hasEquipSkill(skill_name)) {
+        const Skill *skill = Sanguosha->getSkill(real_skill_name);
+        if ((reimu != nullptr) && !hasShownRole() && skill != nullptr && !skill->isEternal() && !skill->isAttachedLordSkill() && !hasEquipSkill(real_skill_name)) {
             QString role = getRole();
             room->sendLog("#YibianShow", this, role, room->getAllPlayers());
             room->broadcastProperty(this, "role");
@@ -1707,13 +1721,13 @@ void ServerPlayer::showHiddenSkill(const QString &skill_name)
         }
 
         // for anyun
-        if (!canShowHiddenSkill() || !isHiddenSkill(skill_name))
+        if (!canShowHiddenSkill() || !isHiddenSkill(real_skill_name))
             return;
-        if (hasSkill(skill_name)) {
+        if (hasSkill(real_skill_name)) {
             QStringList generals;
             foreach (QString name, hidden_generals) {
                 const General *hidden = Sanguosha->getGeneral(name);
-                if (hidden->hasSkill(skill_name)) {
+                if (hidden->hasSkill(real_skill_name)) {
                     generals << name;
                 }
             }
@@ -1734,12 +1748,12 @@ void ServerPlayer::showHiddenSkill(const QString &skill_name)
                 arg << objectName();
                 if (inHeadSkills("anyun")) {
                     arg << generalName;
-                    arg << skill_name;
+                    arg << real_skill_name;
                 }
                 arg << QString() << QString();
                 if (!inHeadSkills("anyun")) {
                     arg << generalName;
-                    arg << skill_name;
+                    arg << real_skill_name;
                 }
                 room->doBroadcastNotify(QSanProtocol::S_COMMAND_LOG_EVENT, arg);
 

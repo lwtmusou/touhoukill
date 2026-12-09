@@ -159,6 +159,10 @@ Client::Client(QObject *parent, const QString &filename)
     // of everyone but us stay covered until the omniscient switch is turned on.
     // Live games are told per viewer by the server.
     m_perspectiveHandVisible = filename.isEmpty() || m_omniscientView;
+    m_disclosedHeadOldShown = false;
+    m_disclosedDeputyOldShown = false;
+    m_disclosedHeadGenuine = false;
+    m_disclosedDeputyGenuine = false;
     m_spectateHandVisible = false;
     m_spectateRoleVisible = false;
     m_spectateAllowSpectate = true;
@@ -527,10 +531,101 @@ void Client::updateProperty(const QVariant &arg)
     if (!JsonUtils::isStringArray(args, 0, 2))
         return;
     QString object_name = args[0].toString();
+    // The room addresses our own seat as "MG_SELF". Everything below keys off the real
+    // name (known faces, the seat we are watching), so resolve it once here.
+    if (Self != nullptr && object_name == QSanProtocol::S_PLAYER_SELF_REFERENCE_ID)
+        object_name = Self->objectName();
     ClientPlayer *player = getPlayer(object_name);
     if (player == nullptr)
         return;
-    player->setProperty(args[1].toString().toLatin1().constData(), args[2].toString());
+
+    // A slot that really gets revealed while we are watching a seat stays revealed
+    // after we leave; remember it so the borrowed face is not put back as "anjiang".
+    // A slot turned face down again (a seal, or the owner hiding himself) stops being
+    // genuine, and the borrowed face has to go back on it at once.
+    const QString property = args[1].toString();
+    const QString value = args[2].toString();
+    const bool disclosed = !m_disclosedPlayer.isEmpty() && object_name == m_disclosedPlayer;
+    // Seats whose hidden face is ours to know: our own, the one we spectate, and every
+    // seat during an omniscient replay (the recording carries the real names).
+    const bool watched = (Self != nullptr && object_name == Self->objectName())
+        || (!m_perspectiveTargetName.isEmpty() && object_name == m_perspectiveTargetName);
+    const bool omniscient = m_omniscientView && (replayer != nullptr);
+
+    QString previous;
+    if (property == "general")
+        previous = player->getGeneralName();
+    else if (property == "general2")
+        previous = player->getGeneral2Name();
+
+    if (disclosed) {
+        if (property == "general_showed")
+            m_disclosedHeadGenuine = args[2].toBool();
+        else if (property == "general2_showed")
+            m_disclosedDeputyGenuine = args[2].toBool();
+        else if (property == "general")
+            m_disclosedHeadGenuine = value != "anjiang";
+        else if (property == "general2")
+            m_disclosedDeputyGenuine = value != "anjiang";
+    }
+
+    player->setProperty(property.toLatin1().constData(), value);
+
+    // Remember every face we are actually handed, so covering the card later cannot make
+    // the art and its skills vanish (see updateSkillButtons and recallHiddenGeneral).
+    if ((property == "general" || property == "general2") && !value.isEmpty() && value != "anjiang") {
+        QStringList &known = m_knownGenerals[object_name];
+        while (known.size() < 2)
+            known << QString();
+        known[property == "general" ? 0 : 1] = value;
+    }
+
+    if (property == "general" || property == "general2") {
+        const bool head = (property == "general");
+        if (value == "anjiang") {
+            if (disclosed && !(head ? m_disclosedHeadName : m_disclosedDeputyName).isEmpty()) {
+                if (head)
+                    reapplyBorrowedHead(player);
+                else
+                    reapplyBorrowedDeputy(player);
+            } else {
+                QString known;
+                if (omniscient)
+                    known = m_omniscientGenerals.value(object_name).value(head ? 0 : 1);
+                else if (watched)
+                    known = previous;
+
+                if (!known.isEmpty() && known != "anjiang")
+                    recallHiddenGeneral(player, known, head);
+            }
+        } else if (isHegemonyGameMode(ServerInfo.GameMode) && (watched || omniscient)
+                   && !(head ? player->hasShownGeneral() : player->hasShownGeneral2())) {
+            // A name handed over while the card stays face down (a hero swap on a hidden
+            // slot): the card may show that name to its owner, but it is still hidden
+            // from the table, and the ribbon says so.
+            player->setProperty(head ? "perspective_hidden_head" : "perspective_hidden_deputy", true);
+            emit perspective_disclosure_changed();
+        }
+    } else if (property == "general_showed" && !args[2].toBool()) {
+        // Nobody publishes the placeholder to its owner, so our own seat keeps the real
+        // name while only the flag goes down. A seat we may look at keeps its face and
+        // takes the ribbon; the skills that the room just stripped come back with it.
+        if (watched || omniscient) {
+            const QString name = player->getGeneralName();
+            if (!name.isEmpty() && name != "anjiang")
+                recallHiddenGeneral(player, name, true);
+        }
+    } else if (property == "general2_showed" && !args[2].toBool()) {
+        if (watched || omniscient) {
+            const QString name = player->getGeneral2Name();
+            if (!name.isEmpty() && name != "anjiang")
+                recallHiddenGeneral(player, name, false);
+        }
+    } else if (property == "general_showed" && args[2].toBool()) {
+        clearBorrowedGeneral(player, true);
+    } else if (property == "general2_showed" && args[2].toBool()) {
+        clearBorrowedGeneral(player, false);
+    }
 }
 
 void Client::removePlayer(const QVariant &player_name)
@@ -1457,10 +1552,25 @@ void Client::parseOmniscientData(const QString &payload)
 
     m_omniscientMoveIds.clear();
     m_omniscientSequence.clear();
+    m_omniscientGenerals.clear();
     m_omniscientCursor = 0;
     // Patches written before v2 have no usable key: every move was filed under
     // id 0, so only the order of the list can tell them apart.
     m_omniscientSequential = doc.object().value(QStringLiteral("v")).toInt(1) < 2;
+
+    // Who each seat really was. Older recordings carry no such key, and their hidden
+    // generals simply stay hidden.
+    const QJsonArray generals = doc.object().value(QStringLiteral("generals")).toArray();
+    for (int i = 0; i < generals.size(); i++) {
+        const QJsonArray entry = generals.at(i).toArray();
+        if (entry.size() != 2)
+            continue;
+        QStringList names;
+        const QJsonArray raw = entry.at(1).toArray();
+        for (int j = 0; j < raw.size(); j++)
+            names << raw.at(j).toString();
+        m_omniscientGenerals.insert(entry.at(0).toString(), names);
+    }
 
     const QJsonArray moves = doc.object().value(QStringLiteral("moves")).toArray();
     for (int i = 0; i < moves.size(); i++) {
@@ -1649,6 +1759,310 @@ void Client::applyModifiedCardInfo(const JsonArray &modifiedCards)
     }
 }
 
+QString Client::knownGeneral(const QString &playerName, bool head) const
+{
+    const QString name = m_knownGenerals.value(playerName).value(head ? 0 : 1);
+    if (!name.isEmpty())
+        return name;
+    // A recording with the omniscient switch on knows the seats the room kept hidden.
+    if (m_omniscientView && (replayer != nullptr))
+        return m_omniscientGenerals.value(playerName).value(head ? 0 : 1);
+    return QString();
+}
+
+void Client::restoreBorrowedFaces()
+{
+    // An omniscient replay shows every seat for the whole session: there is no visit
+    // to end, and putting the faces back would make the replay unwatchable. Outside
+    // hegemony there is no placeholder to put back either.
+    if (replayer != nullptr || !isHegemonyGameMode(ServerInfo.GameMode))
+        return;
+
+    bool changed = false;
+    QStringList names;
+    foreach (const ClientPlayer *seated, players)
+        names << seated->objectName();
+
+    foreach (const QString &name, names) {
+        ClientPlayer *player = getPlayer(name);
+        if (player == nullptr || player == Self)
+            continue;
+
+        if (player->property("perspective_hidden_head").toBool()) {
+            // The faction first: the placeholder colour is not a hegemony kingdom, so
+            // setKingdom() stays silent and only the repaint below picks it up. Then the
+            // placeholder (that one does repaint), then the flag.
+            if (m_borrowedKingdoms.contains(player->objectName()))
+                player->setProperty("kingdom", m_borrowedKingdoms.value(player->objectName()));
+            player->setProperty("general", "anjiang");
+            player->setProperty("perspective_hidden_head", false);
+            player->setProperty("general_showed", false);
+            changed = true;
+        }
+        if (player->property("perspective_hidden_deputy").toBool()) {
+            player->setProperty("general2", "anjiang");
+            player->setProperty("perspective_hidden_deputy", false);
+            player->setProperty("general2_showed", false);
+            changed = true;
+        }
+        if (!player->property("perspective_hidden_head").toBool() && !player->property("perspective_hidden_deputy").toBool())
+            m_borrowedKingdoms.remove(player->objectName());
+    }
+
+    if (changed)
+        emit perspective_disclosure_changed();
+}
+
+void Client::restorePerspectiveDisclosure()
+{
+    // Faces lent from a hidden slot are not tied to the formal disclosure bookkeeping
+    // (a seat that was genuinely revealed while we watched has none). Put them back
+    // first, or the last watched seat's art stays on the table for the rest of the game.
+    restoreBorrowedFaces();
+
+    if (m_disclosedPlayer.isEmpty())
+        return;
+
+    ClientPlayer *target = getPlayer(m_disclosedPlayer);
+    const bool hadHead = !m_disclosedHeadName.isEmpty();
+    const bool hadDeputy = !m_disclosedDeputyName.isEmpty();
+
+    if (target != nullptr) {
+        // The head general's faction was forced onto the seat while the face was borrowed,
+        // and the "anjiang" placeholder will not put the old one back on its own. Restore
+        // it before the face, so the repaint that follows already reads the right colour.
+        if (hadHead && !m_disclosedHeadGenuine && !m_disclosedOldKingdom.isEmpty()
+            && target->getKingdom() != m_disclosedOldKingdom)
+            target->setKingdom(m_disclosedOldKingdom);
+
+        // A slot the room revealed for real meanwhile belongs to the ordinary state
+        // now; only the borrowed faces go back behind the "anjiang" placeholder.
+        if (hadHead && !m_disclosedHeadGenuine) {
+            const QString oldName = m_disclosedHeadOldName.isEmpty() ? QString("anjiang") : m_disclosedHeadOldName;
+            target->setProperty("general", oldName);
+            target->setProperty("general_showed", m_disclosedHeadOldShown);
+            foreach (const QString &skill, m_disclosedHeadSkills)
+                target->loseSkill(skill, true);
+        }
+        if (hadDeputy && !m_disclosedDeputyGenuine) {
+            const QString oldName = m_disclosedDeputyOldName.isEmpty() ? QString("anjiang") : m_disclosedDeputyOldName;
+            target->setProperty("general2", oldName);
+            target->setProperty("general2_showed", m_disclosedDeputyOldShown);
+            foreach (const QString &skill, m_disclosedDeputySkills)
+                target->loseSkill(skill, false);
+        }
+        // The peek is over either way: the card is either genuinely shown now or back
+        // behind the placeholder, and neither case keeps the "hidden" ribbon.
+        target->setProperty("perspective_hidden_head", false);
+        target->setProperty("perspective_hidden_deputy", false);
+    }
+
+    m_disclosedPlayer.clear();
+    m_disclosedHeadName.clear();
+    m_disclosedDeputyName.clear();
+    m_disclosedHeadOldName.clear();
+    m_disclosedDeputyOldName.clear();
+    m_disclosedOldKingdom.clear();
+    m_disclosedHeadSkills.clear();
+    m_disclosedDeputySkills.clear();
+    m_disclosedHeadOldShown = false;
+    m_disclosedDeputyOldShown = false;
+    m_disclosedHeadGenuine = false;
+    m_disclosedDeputyGenuine = false;
+
+    if (hadHead || hadDeputy)
+        emit perspective_disclosure_changed();
+}
+
+void Client::applyPerspectiveDisclosure(const QString &targetName, const QString &headGeneral,
+                                        const QString &deputyGeneral, const QStringList &headSkills,
+                                        const QStringList &deputySkills)
+{
+    // The same disclosure rides on every hand snapshot; repeating it would re-emit
+    // general/kingdom changes on each draw and rebuild the skill bar for nothing. The
+    // faces must still be on the seat though: a seal can have put the slot back down
+    // between two snapshots, and then the very same disclosure has to be applied again.
+    ClientPlayer *current = targetName.isEmpty() ? nullptr : getPlayer(targetName);
+    const bool intact = current != nullptr
+        && (m_disclosedHeadName.isEmpty() || current->getGeneralName() == m_disclosedHeadName)
+        && (m_disclosedDeputyName.isEmpty() || current->getGeneral2Name() == m_disclosedDeputyName);
+    if (targetName == m_disclosedPlayer && headGeneral == m_disclosedHeadName
+        && deputyGeneral == m_disclosedDeputyName && intact)
+        return;
+
+    restorePerspectiveDisclosure();
+
+    if (targetName.isEmpty())
+        return;
+
+    ClientPlayer *target = getPlayer(targetName);
+    if (target == nullptr)
+        return;
+
+    m_disclosedPlayer = targetName;
+    m_disclosedOldKingdom = target->getKingdom();
+    bool changed = false;
+
+    if (!headGeneral.isEmpty() && headGeneral != target->getGeneralName()) {
+        m_disclosedHeadOldName = target->getGeneralName();
+        m_disclosedHeadOldShown = target->hasShownGeneral();
+        m_disclosedHeadName = headGeneral;
+        target->setProperty("general", headGeneral);
+        {
+            QStringList &known = m_knownGenerals[targetName];
+            while (known.size() < 2)
+                known << QString();
+            known[0] = headGeneral;
+        }
+        // The dashboard hides unrevealed generals behind a shadow; a disclosed one is
+        // meant to be looked at, so lift it for the duration of the visit. The "still
+        // hidden" ribbon stays on, because the table sees this slot face down; the flag
+        // goes first so the repaint triggered by the reveal already sees it.
+        // A disclosed slot is still face down for the table. Raising "showed" here would
+        // make the card read as a genuine reveal (the shade lifts, the ribbon loses its
+        // meaning, and the slot looks like it was never covered); the peek flag alone is
+        // what says "we may read this face".
+        target->setProperty("perspective_hidden_head", true);
+        target->setProperty("general_showed", false);
+        foreach (const QString &skill, headSkills) {
+            if (!target->ownSkill(skill)) {
+                target->addSkill(skill, true);
+                m_disclosedHeadSkills << skill;
+            }
+        }
+        changed = true;
+    }
+
+    if (!deputyGeneral.isEmpty() && deputyGeneral != target->getGeneral2Name()) {
+        m_disclosedDeputyOldName = target->getGeneral2Name();
+        m_disclosedDeputyOldShown = target->hasShownGeneral2();
+        m_disclosedDeputyName = deputyGeneral;
+        target->setProperty("general2", deputyGeneral);
+        {
+            QStringList &known = m_knownGenerals[targetName];
+            while (known.size() < 2)
+                known << QString();
+            known[1] = deputyGeneral;
+        }
+        target->setProperty("perspective_hidden_deputy", true);
+        target->setProperty("general2_showed", false);
+        foreach (const QString &skill, deputySkills) {
+            if (!target->ownSkill(skill)) {
+                target->addSkill(skill, false);
+                m_disclosedDeputySkills << skill;
+            }
+        }
+        changed = true;
+    }
+
+    if (!changed) {
+        m_disclosedPlayer.clear();
+        m_disclosedOldKingdom.clear();
+        return;
+    }
+
+    emit perspective_disclosure_changed();
+}
+
+void Client::reapplyBorrowedHead(ClientPlayer *target)
+{
+    // The room just turned this slot face down again (a seal, or the owner hiding
+    // himself). The seat still lets us look at it, so the borrowed face goes right
+    // back on; the "still hidden" ribbon keeps it apart from a real reveal.
+    m_disclosedHeadGenuine = false;
+    target->setProperty("general", m_disclosedHeadName);
+    target->setProperty("perspective_hidden_head", true);
+    target->setProperty("general_showed", false);
+    foreach (const QString &skill, m_disclosedHeadSkills) {
+        if (!target->ownSkill(skill))
+            target->addSkill(skill, true);
+    }
+    emit perspective_disclosure_changed();
+}
+
+void Client::reapplyBorrowedDeputy(ClientPlayer *target)
+{
+    m_disclosedDeputyGenuine = false;
+    target->setProperty("general2", m_disclosedDeputyName);
+    target->setProperty("perspective_hidden_deputy", true);
+    target->setProperty("general2_showed", false);
+    foreach (const QString &skill, m_disclosedDeputySkills) {
+        if (!target->ownSkill(skill))
+            target->addSkill(skill, false);
+    }
+    emit perspective_disclosure_changed();
+}
+
+void Client::recallHiddenGeneral(ClientPlayer *target, const QString &name, bool head)
+{
+    const General *general = Sanguosha->getGeneral(name);
+    if (general == nullptr)
+        return;
+
+    // The face was known a moment ago and the room only covered it again. Hiding a card
+    // does not unlearn what the table has already seen, so a seat we may look at keeps
+    // the face and takes the ribbon instead. The ribbon goes first, so the repaint it
+    // triggers already knows the slot is still face down.
+    // Skills are not re-attached here: the room strips them in packets that may still be
+    // in flight, and the skill dock reads the known face instead (see updateSkillButtons).
+    // Remember the colour the placeholder had before the real face repaints the strip.
+    const char *flag = head ? "perspective_hidden_head" : "perspective_hidden_deputy";
+    if (target != Self && !target->property(flag).toBool() && !m_borrowedKingdoms.contains(target->objectName()))
+        m_borrowedKingdoms.insert(target->objectName(), target->getKingdom());
+
+    target->setProperty(head ? "general" : "general2", name);
+    target->setProperty(flag, true);
+    // The slot is still face down for the table. Raising "showed" here would tell every
+    // reader that the general is genuinely revealed, and it is the very flag that lets
+    // its owner pre-declare the skills; a covered slot must keep that right. The ribbon
+    // flag above is the only "we may see this face" signal the display layer reads.
+    target->setProperty(head ? "general_showed" : "general2_showed", false);
+    emit perspective_disclosure_changed();
+}
+
+void Client::clearBorrowedGeneral(ClientPlayer *target, bool head)
+{
+    bool changed = false;
+
+    if (target->property(head ? "perspective_hidden_head" : "perspective_hidden_deputy").toBool()) {
+        target->setProperty(head ? "perspective_hidden_head" : "perspective_hidden_deputy", false);
+        changed = true;
+    }
+
+    // A slot that went up for real owns its own colour now; there is no placeholder
+    // colour left to give back.
+    if (!target->property("perspective_hidden_head").toBool() && !target->property("perspective_hidden_deputy").toBool())
+        m_borrowedKingdoms.remove(target->objectName());
+
+    // A real reveal also ends the room's disclosure for that slot: nothing has to be
+    // rolled back any more, and leaving the seat must not put this face down again.
+    if (!m_disclosedPlayer.isEmpty() && target->objectName() == m_disclosedPlayer) {
+        if (head && !m_disclosedHeadName.isEmpty()) {
+            m_disclosedHeadName.clear();
+            m_disclosedHeadOldName.clear();
+            m_disclosedHeadOldShown = false;
+            m_disclosedHeadGenuine = false;
+            m_disclosedHeadSkills.clear();
+            changed = true;
+        } else if (!head && !m_disclosedDeputyName.isEmpty()) {
+            m_disclosedDeputyName.clear();
+            m_disclosedDeputyOldName.clear();
+            m_disclosedDeputyOldShown = false;
+            m_disclosedDeputyGenuine = false;
+            m_disclosedDeputySkills.clear();
+            changed = true;
+        }
+
+        if (m_disclosedHeadName.isEmpty() && m_disclosedDeputyName.isEmpty()) {
+            m_disclosedPlayer.clear();
+            m_disclosedOldKingdom.clear();
+        }
+    }
+
+    if (changed)
+        emit perspective_disclosure_changed();
+}
+
 void Client::perspectiveSync(const QVariant &arg)
 {
     // A recording made by a spectator keeps the server's sync packets, and a
@@ -1719,6 +2133,8 @@ void Client::perspectiveSync(const QVariant &arg)
     }
 
     if (targetName.isEmpty()) {
+        // Put the hidden generals back before the scene hands the seat to its owner.
+        restorePerspectiveDisclosure();
         m_perspectiveTargetName.clear();
         emit perspective_changed(QString(), QList<int>(), QVariantMap());
         return;
@@ -1728,6 +2144,18 @@ void Client::perspectiveSync(const QVariant &arg)
     ClientPlayer *target = getPlayer(targetName);
     if (target == nullptr)
         return;
+
+    // Fields 7..10 carry the hidden generals and skills the seat lets us see.
+    // Older snapshots (and teammate shares) simply do not disclose anything.
+    QStringList headSkills, deputySkills;
+    if (args.size() > 10) {
+        JsonUtils::tryParse(args[9], headSkills);
+        JsonUtils::tryParse(args[10], deputySkills);
+    }
+    applyPerspectiveDisclosure(targetName,
+                               args.size() > 7 ? args[7].toString() : QString(),
+                               args.size() > 8 ? args[8].toString() : QString(),
+                               headSkills, deputySkills);
 
     // Apply modified card info first, reusing updateCard()'s clone + WrappedCard logic
     applyModifiedCardInfo(args[4].value<JsonArray>());

@@ -495,7 +495,9 @@ private slots:
     void updateSkillButtons();
     void clearSkillButtons();
     ClientPlayer *skillOwner();
+    bool viewAsSkillAvailable(const ViewAsSkill *skill, Client::Status status) const;
     void acquireSkill(const ClientPlayer *player, const QString &skill_name, const bool &head = true);
+    void refreshPerspectiveSkills();
     void updateSelectedTargets();
     void updateTrustButton();
     void onSkillActivated();
@@ -574,6 +576,17 @@ private slots:
     // Perspective view
     void enterPerspectiveView(const QString &targetName, PerspectiveSource source, bool lockInput);
     void exitPerspectiveView();
+    // Turns the photo list so the watched player reads as the one on the dashboard: his
+    // next seat lands bottom-right and the ring keeps its real order. His own photo is the
+    // spare card, and it is moved onto our seat because it now carries our face.
+    void rotatePhotosForTarget(Photo *targetPhoto);
+
+private:
+    // Photo order from before the first spectate of this round, so leaving can restore it.
+    QList<Photo *> m_photosBeforeSpectate;
+    // The card that stands in for us while watching; remembered so leaving never depends
+    // on a name lookup that a half-finished enter could have broken.
+    Photo *m_spectateHostPhoto;
 
 signals:
     void restart();

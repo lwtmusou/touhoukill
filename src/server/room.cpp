@@ -317,12 +317,20 @@ void Room::revivePlayer(ServerPlayer *player, bool initialize)
 
     // Disallow spectating after revival
     clearPerspectiveViewer(player);
+    // ...and stop anyone who was watching this seat while it was dead: he is a live
+    // hand again, so the visit would turn into a free look at it.
+    clearAllPerspectiveViewersOf(player);
 
     player->throwAllMarks(false);
     broadcastProperty(player, "alive");
 
     if (initialize) {
-        setPlayerProperty(player, "maxhp", player->getGeneral()->getMaxHp());
+        // Hegemony keeps its maximum in the two slots, not on the general object: a slot
+        // that is still sealed answers with the placeholder's value here
+        if (isHegemonyGameMode(mode))
+            applyHegemonyMaxHp(player);
+        else
+            setPlayerProperty(player, "maxhp", player->getGeneral()->getMaxHp());
         setPlayerProperty(player, "hp", player->getMaxHp());
         setEmotion(player, "revive");
         sendLog("#Revive", player);
@@ -395,6 +403,29 @@ void Room::updateStateItem()
     doBroadcastNotify(S_COMMAND_UPDATE_STATE_ITEM, QVariant(roles));
 }
 
+void Room::revealGeneralsOfDead(ServerPlayer *victim)
+{
+    if (!isHegemonyGameMode(mode))
+        return;
+
+    const QStringList names = getTag(victim->objectName()).toStringList();
+    if (names.isEmpty())
+        return;
+
+    // Both slots go face up, including a slot that was never revealed and one a seal
+    // turned face down again: once the seat is dead the table has to be able to read
+    // what it was up against. No skills are broadcast here, because the victim's skills
+    // are detached right afterwards; the general cards are the information that lasts.
+    if (!victim->hasShownGeneral() && !names.first().isEmpty() && names.first() != "anjiang") {
+        setPlayerProperty(victim, "general_showed", true);
+        changePlayerGeneral(victim, names.first());
+    }
+    if (!victim->hasShownGeneral2() && names.size() > 1 && !names.last().isEmpty() && names.last() != "anjiang") {
+        setPlayerProperty(victim, "general2_showed", true);
+        changePlayerGeneral2(victim, names.last());
+    }
+}
+
 void Room::killPlayer(ServerPlayer *victim, DamageStruct *reason)
 {
     DeathStruct death;
@@ -418,7 +449,9 @@ void Room::killPlayer(ServerPlayer *victim, DamageStruct *reason)
     m_alivePlayers.removeOne(victim);
 
     // Clear all perspective viewers watching this dying player
-    clearAllPerspectiveViewersOf(victim);
+    // Death no longer ends the visit: a spectator who chose this seat stays on it, and
+    // the panel is exactly what he wants to read now that the generals are face up.
+    // The view is only dropped when the seat comes back to life (see revivePlayer).
 
     // Death also ends the mute this player imposed on everyone watching him
     QList<ServerPlayer *> bannedViewers = m_speakingBans.keys();
@@ -455,6 +488,10 @@ void Room::killPlayer(ServerPlayer *victim, DamageStruct *reason)
     thread->trigger(Death, this, data);
 
     doNotify(victim, S_COMMAND_SET_DASHBOARD_SHADOW, QVariant(victim->objectName()));
+
+    // Death ends the secrecy of the general cards as well; the death triggers have all
+    // run by now, so turning them up cannot change how this death played out.
+    revealGeneralsOfDead(victim);
 
     victim->detachAllSkills();
     thread->trigger(BuryVictim, this, data);
@@ -563,7 +600,7 @@ QStringList Room::aliveRoles(ServerPlayer *except) const
 
 void Room::sendOmniscientPatch()
 {
-    if (!m_recordOmniscient || m_omniscientMoves.isEmpty())
+    if (!m_recordOmniscient)
         return;
 
     // "v":2 marks patches whose keys are unique per move; older recordings all
@@ -586,6 +623,16 @@ void Room::sendOmniscientPatch()
         if (i > 0)
             payload += ',';
         payload += QString("[\"%1\",\"%2\"]").arg(m_players.at(i)->objectName()).arg(m_players.at(i)->getRole());
+    }
+    // Who each seat really is. A hegemony game never publishes that while the cards are
+    // face down, so a replay without this key can only show factions, never generals.
+    payload += "],\"generals\":[";
+    for (int i = 0; i < m_players.size(); i++) {
+        if (i > 0)
+            payload += ',';
+        const QStringList names = getTag(m_players.at(i)->objectName()).toStringList();
+        QString first = names.value(0), second = names.value(1);
+        payload += QString("[\"%1\",[\"%2\",\"%3\"]]").arg(m_players.at(i)->objectName()).arg(first).arg(second);
     }
     payload += "]}";
 
@@ -4984,10 +5031,9 @@ void Room::marshal(ServerPlayer *player)
     if (perspectiveTarget != nullptr) {
         if (perspectiveSource == PerspectiveSpectate && isDeadPlayerRevivable(player))
             clearPerspectiveViewer(player);
-        else if (perspectiveTarget->isAlive())
-            sendPerspectiveSync(player, perspectiveTarget);
         else
-            clearPerspectiveViewer(player);
+            // A dead target is a valid view now: the death itself does not end the visit.
+            sendPerspectiveSync(player, perspectiveTarget);
     }
 }
 
@@ -5803,8 +5849,10 @@ void Room::spectateCommand(ServerPlayer *player, const QVariant &arg)
         return;
     }
 
-    ServerPlayer *target = findPlayerByObjectName(targetName);
-    if (target == nullptr || !target->isAlive())
+    ServerPlayer *target = findPlayerByObjectName(targetName, true);
+    // A dead seat is still worth watching: its generals are public by then, and the
+    // viewer may want to read what it had. Only a missing seat is refused.
+    if (target == nullptr)
         return;
 
     // He was asked to leave this seat recently; the ban outranks any setting, so he
@@ -5819,7 +5867,12 @@ void Room::spectateCommand(ServerPlayer *player, const QVariant &arg)
 
     const SpectateSettings &settings = spectateSettingsOf(target);
 
-    if (!settings.allowSpectate) {
+    // A dead seat has nothing left to hide and cannot answer for itself any more, so its
+    // owner's switches stop applying: the generals are face up and the hand is gone. Only
+    // a living seat may refuse, and only a living seat may mute the viewer.
+    const bool targetAlive = target->isAlive();
+
+    if (targetAlive && !settings.allowSpectate) {
         JsonArray body;
         body << 0 << target->objectName();
         doNotify(player, S_COMMAND_SPECTATE_DENIED, body);
@@ -5828,7 +5881,7 @@ void Room::spectateCommand(ServerPlayer *player, const QVariant &arg)
 
     // Watching someone who muted his viewers locks this viewer's speech until that
     // player lifts the ban. It is never released by switching to another target.
-    if (!settings.allowSpeak && !isSpeakingBanned(player, target)) {
+    if (targetAlive && !settings.allowSpeak && !isSpeakingBanned(player, target)) {
         if (!acceptMute) {
             JsonArray body;
             body << 2 << target->objectName();
@@ -5924,6 +5977,51 @@ void Room::sendPerspectiveSync(ServerPlayer *viewer, ServerPlayer *target)
     // 7th field: why this viewer is watching. A teammate's cards land in a separate
     // slot on the client, which never switches its own dashboard for them.
     arg << (int)(isTeammate ? PerspectiveTeam : getPerspectiveSource(viewer));
+
+    // "Allow watching my identity" covers the general cards too. Without them a viewer
+    // can see the faction but not the hidden general, which makes watching a hegemony
+    // game half blind. Only slots still face down are sent; a revealed general already
+    // travels through the ordinary property sync. The names live in the room tag, as
+    // the server keeps the player's own general replaced by "anjiang" while hidden.
+    QString headGeneral, deputyGeneral;
+    JsonArray headSkills, deputySkills;
+    if (settings.roleVisible && !isTeammate && isHegemonyGameMode(mode)) {
+        const QStringList names = getTag(target->objectName()).toStringList();
+        if (!target->hasShownGeneral() && !names.isEmpty()) {
+            const General *head = Sanguosha->getGeneral(names.first());
+            if (head != nullptr) {
+                headGeneral = head->objectName();
+                foreach (const Skill *skill, head->getVisibleSkillList(true, true))
+                    headSkills << skill->objectName();
+            }
+        }
+        if (!target->hasShownGeneral2() && names.size() > 1) {
+            const General *deputy = Sanguosha->getGeneral(names.last());
+            if (deputy != nullptr) {
+                deputyGeneral = deputy->objectName();
+                foreach (const Skill *skill, deputy->getVisibleSkillList(true, false))
+                    deputySkills << skill->objectName();
+            }
+        }
+    }
+    // The padlock is state, not an event: a viewer who joins or switches seats mid-turn
+    // never saw the broadcast that set it, and the borrowed panel would then claim the
+    // card is revealable. Replay the target's own list together with the two face-down
+    // flags, so the panel is drawn from the same facts as the table's.
+    foreach (const QString &reason, target->disableShow(true)) {
+        JsonArray lockArg;
+        lockArg << target->objectName() << true << QString("h") << reason;
+        doNotify(viewer, S_COMMAND_DISABLE_SHOW, lockArg);
+    }
+    foreach (const QString &reason, target->disableShow(false)) {
+        JsonArray lockArg;
+        lockArg << target->objectName() << true << QString("d") << reason;
+        doNotify(viewer, S_COMMAND_DISABLE_SHOW, lockArg);
+    }
+    notifyProperty(viewer, target, "general_showed", target->hasShownGeneral() ? "true" : "false");
+    notifyProperty(viewer, target, "general2_showed", target->hasShownGeneral2() ? "true" : "false");
+
+    arg << headGeneral << deputyGeneral << QVariant(headSkills) << QVariant(deputySkills);
     doNotify(viewer, S_COMMAND_PERSPECTIVE_SYNC, arg);
 }
 
@@ -5944,6 +6042,9 @@ void Room::clearPerspectiveViewer(ServerPlayer *viewer)
     // The client keeps the teammate's cards in a slot of its own; it needs to know
     // which one this empty snapshot is meant to clear.
     arg << (int)source;
+    // No general disclosure survives a cleared view: the client puts the "anjiang"
+    // placeholders back on its own before handing the seat back to its owner.
+    arg << QString() << QString() << QVariant(JsonArray()) << QVariant(JsonArray());
     doNotify(viewer, S_COMMAND_PERSPECTIVE_SYNC, arg);
 
     if (target != nullptr)
@@ -6514,18 +6615,38 @@ void Room::changeHegemonySkills(ServerPlayer *player, const QString &new_general
         generals << QString();
 
     const int slot = head ? 0 : 1;
-    const QString old_name = generals.at(slot);
+    // Compare against the slot's current general rather than the tag: a sealed slot is
+    // "anjiang" in the player while the tag still names the general it was dealt, and
+    // turning that slot face up again has to hand the skills back.
+    const QString old_name = head ? player->getGeneralName() : player->getGeneral2Name();
     if (old_name == new_general)
         return;
 
-    const General *old_general = Sanguosha->getGeneral(old_name);
-    if (old_general != nullptr) {
+    // "anjiang" is a mask with no skills of its own, so a replacement worked on a sealed
+    // slot would take nothing away and the new general would inherit the whole skill list
+    // of the one behind the mask. The tag still knows that general. A plain reveal lands
+    // on the same name and must not strip anything: its skills are already in place and
+    // only their shown value changes.
+    const QString old_real_name = (old_name == "anjiang" && !generals.at(slot).isEmpty()) ? generals.at(slot) : old_name;
+    const General *old_general = (old_real_name == new_general) ? nullptr : Sanguosha->getGeneral(old_real_name);
+    if (new_general == "anjiang") {
+        // "anjiang" is a mask, not a different general. Taking the skills away would
+        // also take away the owner's chance to pre-declare them: a seal lasts only one
+        // turn, but the skill windows inside it still matter, and a pre-shown skill has
+        // to be ready the moment the seal is lifted. Keep the entries and drop them to
+        // the unrevealed value instead, exactly like a card never turned face up.
+        player->resetSkillsToHidden(head);
+    } else if (old_general != nullptr) {
         foreach (const Skill *skill, old_general->getSkillList(true, head))
             player->loseSkill(skill->objectName(), head);
     }
 
     generals[slot] = new_general;
-    tag[player_name] = QVariant::fromValue(generals);
+    // "anjiang" is a mask, not a new identity. Writing it into the tag erases which
+    // general the seat owns, and then nothing can turn the slot face up again: the
+    // reveal reads the tag, and so do the spectators allowed to see hidden generals.
+    if (new_general != "anjiang")
+        tag[player_name] = QVariant::fromValue(generals);
 
     const General *new_general_obj = Sanguosha->getGeneral(new_general);
     if (new_general_obj == nullptr)
@@ -7787,12 +7908,35 @@ void Room::makeKilling(const QString &killerName, const QString &victimName)
     killPlayer(victim, &damage);
 }
 
+void Room::applyHegemonyMaxHp(ServerPlayer *player)
+{
+    // Same rule as startGame() and changePlayerGeneral(): half of the two slots' own values,
+    // the odd point kept in the HalfMaxHpLeft mark that the reveal reward consumes. Both
+    // slots have to come from the tag, because a sealed one still says "anjiang" on the
+    // player object and would answer with the placeholder's value.
+    const QStringList generals = getTag(player->objectName()).toStringList();
+    const General *head_general = generals.size() > 0 ? Sanguosha->getGeneral(generals.at(0)) : nullptr;
+    const General *deputy_general = generals.size() > 1 ? Sanguosha->getGeneral(generals.at(1)) : nullptr;
+    if (head_general == nullptr || deputy_general == nullptr) {
+        setPlayerProperty(player, "maxhp", player->getGeneralMaxHp());
+        return;
+    }
+    const int total = head_general->getMaxHpHead() + deputy_general->getMaxHpDeputy();
+    player->setMark("HalfMaxHpLeft", total % 2);
+    setPlayerProperty(player, "maxhp", total / 2);
+}
+
 void Room::makeReviving(const QString &name)
 {
     ServerPlayer *player = findChild<ServerPlayer *>(name);
     Q_ASSERT(player);
     revivePlayer(player);
-    setPlayerProperty(player, "maxhp", player->getGeneralMaxHp());
+    // "sum minus three" is the two-general rule of the ordinary modes; hegemony has no such
+    // value, it halves the sum of the slots, so the cheat has to ask the room for it.
+    if (isHegemonyGameMode(mode))
+        applyHegemonyMaxHp(player);
+    else
+        setPlayerProperty(player, "maxhp", player->getGeneralMaxHp());
     setPlayerProperty(player, "hp", player->getMaxHp());
 }
 

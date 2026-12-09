@@ -306,6 +306,7 @@ public:
     void changePlayerGeneral(ServerPlayer *player, const QString &new_general);
     void changePlayerGeneral2(ServerPlayer *player, const QString &new_general);
     void changeHegemonySkills(ServerPlayer *player, const QString &new_general, bool head);
+    void applyHegemonyMaxHp(ServerPlayer *player);
     void filterCards(ServerPlayer *player, QList<const Card *> cards, bool refilter); //bool notifyall
 
     void acquireSkill(ServerPlayer *player, const Skill *skill, bool open = true, bool head = true);
@@ -618,6 +619,9 @@ private:
     void sendPerspectiveSync(ServerPlayer *viewer, ServerPlayer *target);
     void clearPerspectiveViewer(ServerPlayer *viewer);
     void clearAllPerspectiveViewersOf(ServerPlayer *target);
+    // A dead seat holds no secrets: both generals are turned face up for the table,
+    // including a slot that was never revealed or was sealed again by a skill.
+    void revealGeneralsOfDead(ServerPlayer *victim);
 
     // Spectate permissions and speaking bans
     QMap<ServerPlayer *, SpectateSettings> m_spectateSettings;

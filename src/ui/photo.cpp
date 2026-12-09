@@ -42,6 +42,8 @@ Photo::Photo()
     m_player = nullptr;
     _m_focusFrame = nullptr;
     _m_onlineStatusItem = nullptr;
+    _m_leftHiddenMark = nullptr;
+    _m_rightHiddenMark = nullptr;
     _m_layout = &G_PHOTO_LAYOUT;
     _m_frameType = S_FRAME_NO_FRAME;
     setAcceptHoverEvents(true);
@@ -57,8 +59,27 @@ Photo::Photo()
 void Photo::refresh()
 {
     PlayerCardContainer::refresh();
-    if (m_player == nullptr)
+    if (m_player == nullptr) {
+        if (_m_leftHiddenMark != nullptr)
+            _m_leftHiddenMark->hide();
+        if (_m_rightHiddenMark != nullptr)
+            _m_rightHiddenMark->hide();
         return;
+    }
+    // A borrowed face while the card stays face down: the ribbon is the only thing that
+    // tells a spectator the general is not really revealed. A plain covered slot already
+    // draws the placeholder art, so it carries no ribbon of its own.
+    const bool hegemony = isHegemonyGameMode(ServerInfo.GameMode);
+    if (_m_leftHiddenMark != nullptr) {
+        const bool headDown = !m_player->hasShownGeneral()
+            && (m_player->property("perspective_hidden_head").toBool() || m_player->getGeneralName() != "anjiang");
+        _m_leftHiddenMark->setVisible(hegemony && RoomSceneInstance->game_started && headDown);
+    }
+    if (_m_rightHiddenMark != nullptr) {
+        const bool deputyDown = (m_player->getGeneral2() != nullptr) && !m_player->hasShownGeneral2()
+            && (m_player->property("perspective_hidden_deputy").toBool() || m_player->getGeneral2Name() != "anjiang");
+        _m_rightHiddenMark->setVisible(hegemony && RoomSceneInstance->game_started && deputyDown);
+    }
     QString state_str = m_player->getState();
     if (!state_str.isEmpty() && state_str != "online") {
         QRect rect = G_PHOTO_LAYOUT.m_onlineStatusArea;
@@ -81,6 +102,31 @@ QRectF Photo::boundingRect() const
     return QRect(0, 0, G_PHOTO_LAYOUT.m_normalWidth, G_PHOTO_LAYOUT.m_normalHeight);
 }
 
+// The ribbon texture is wider than tall, while a seat slot is a narrow strip. Stretching
+// it to the slot would squeeze the two characters out of shape and, for the head slot,
+// spill the ribbon over the divider into the deputy's half. Keep the texture's ratio and
+// center it on the slot instead, so each ribbon sits on the card it describes.
+static void paintHiddenMark(QGraphicsPixmapItem *&item, const QRect &slot, const QPixmap &pixmap, QGraphicsItem *parent)
+{
+    if (item == nullptr) {
+        item = new QGraphicsPixmapItem(parent);
+        item->setTransformationMode(Qt::SmoothTransformation);
+    }
+    item->setParentItem(parent);
+    item->setZValue(100);
+
+    if (slot.isEmpty() || pixmap.isNull()) {
+        item->setPixmap(QPixmap());
+        return;
+    }
+
+    QSize size = pixmap.size();
+    size.scale(slot.size(), Qt::KeepAspectRatio);
+    item->setPixmap(pixmap.scaled(size, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    item->setPos(slot.x() + (slot.width() - size.width()) / 2.0,
+                 slot.y() + (slot.height() - size.height()) / 2.0);
+}
+
 void Photo::repaintAll()
 {
     resetTransform();
@@ -90,6 +136,18 @@ void Photo::repaintAll()
     hideSkillName(); // @todo: currently we don't adjust skillName's position for simplicity,
     // consider repainting it instead of hiding it in the future.
     PlayerCardContainer::repaintAll();
+    if (isHegemonyGameMode(ServerInfo.GameMode)) {
+        // The head occupies the left half of the seat card. Not every skin spells that
+        // half out on its own, so fall back to splitting the single-slot avatar rect.
+        QRect headSlot = G_PHOTO_LAYOUT.m_headAvatarArea;
+        if (headSlot.isEmpty())
+            headSlot = QRect(G_PHOTO_LAYOUT.m_avatarArea.x(), G_PHOTO_LAYOUT.m_avatarArea.y(),
+                             G_PHOTO_LAYOUT.m_avatarArea.width() / 2, G_PHOTO_LAYOUT.m_avatarArea.height());
+        const QPixmap mark = _getPixmap(QSanRoomSkin::S_SKIN_KEY_HIDDEN_MARK);
+        paintHiddenMark(_m_leftHiddenMark, headSlot, mark, _m_groupMain);
+        if (ServerInfo.Enable2ndGeneral)
+            paintHiddenMark(_m_rightHiddenMark, G_PHOTO_LAYOUT.m_smallAvatarArea, mark, _m_groupMain);
+    }
     refresh();
 }
 
@@ -391,9 +449,9 @@ void Photo::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
 
     // Watching another seat: double-click it to take that view. A replay has no
     // server and its players stay alive, so "you must be dead first" only applies
-    // to real games.
+    // to real games. A dead seat is a valid view as well.
     const bool replay = ClientInstance != nullptr && ClientInstance->getReplayer() != nullptr;
-    if (m_player != nullptr && m_player->isAlive() && m_player != Self
+    if (m_player != nullptr && m_player != Self
         && (Self == nullptr || !Self->hasSkill("huanhun"))
         && (replay || (Self != nullptr && !Self->isAlive()))) {
         if (RoomSceneInstance != nullptr)

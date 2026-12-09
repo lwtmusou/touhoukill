@@ -244,6 +244,14 @@ void QSanSkillButton::onMouseClick()
     if (_m_skill == nullptr)
         return;
 
+    // A skill we do not own belongs to the seat we are watching; its button is read-only
+    // and must never send a pre-declaration request to the room (that request would be
+    // applied to us, not to the watched player). A skill the room attached to us is ours
+    // just the same, but it is filed in the acquired set instead of the general's list.
+    if (!_m_skill->isEquipSkill() && !Self->ownSkill(_m_skill->objectName())
+        && !Self->getAcquiredSkills().contains(_m_skill->objectName()))
+        return;
+
     if (!Self->hasPreshowedSkill(_m_skill) && _m_state == QSanButton::S_STATE_CANPRESHOW) {
         setState(S_STATE_DISABLED);
         ClientInstance->preshow(_m_skill->objectName(), true);
@@ -340,7 +348,12 @@ void QSanSkillButton::setSkill(const Skill *skill)
     setToolTip(skill->getDescription(true, isHegemonyGameMode(ServerInfo.GameMode)));
 
     if (isHegemonyGameMode(ServerInfo.GameMode)) {
-        if (!Self->hasShownSkill(skill) && skill->canPreshow())
+        // Only the buttons of our own seat may offer a pre-declaration. A watched seat's
+        // dock is built through this same path, and "Self" does not own those skills --
+        // asking about them used to flash a yellow frame on somebody else's card. A replay
+        // has no room listening either, so it offers none at all.
+        if (Self->ownSkill(skill) && !Self->hasShownSkill(skill) && skill->canPreshow()
+            && (ClientInstance->getReplayer() == nullptr))
             setState(QSanButton::S_STATE_CANPRESHOW);
     }
 
@@ -360,7 +373,12 @@ void QSanSkillButton::setState(ButtonState state, bool ignore_change)
 void QSanSkillButton::setEnabled(bool enabled)
 {
     if (isHegemonyGameMode(ServerInfo.GameMode)) {
-        if (!enabled && _m_skill->canPreshow() && (!Self->hasShownSkill(_m_skill) || Self->hasFlag("hiding"))) {
+        // The frame marks a skill we may declare. Disabling somebody else's dock goes
+        // through here too (a watched seat, a dead seat), and must not turn into one; a
+        // replay has no room to take the declaration, so it must not offer it either.
+        if (!enabled && _m_skill->canPreshow() && Self->ownSkill(_m_skill)
+            && (!Self->hasShownSkill(_m_skill) || Self->hasFlag("hiding"))
+            && (ClientInstance->getReplayer() == nullptr)) {
             setState(Self->hasPreshowedSkill(_m_skill) ? S_STATE_DISABLED : S_STATE_CANPRESHOW);
         } else {
             QSanButton::setEnabled(enabled);
@@ -586,20 +604,32 @@ void QSanInvokeSkillDock::update()
             x_ls++;
         if (lordskillNum > 3)
             x_ls++;
+        // These buttons belong beside the kingdom badge on the card's left edge, not a
+        // whole panel away from it: the old offsets subtracted the panel width and used
+        // the panel as the step, while a single button is only 67px wide, so one button
+        // drifted far into the progress bar. Anchor the row to the badge and stack by
+        // each button's real width.
+        // The badge area is measured against the card frame (this dock's parent), while a
+        // button is positioned inside the dock: subtracting the dock's own offset keeps the
+        // two from drifting apart, and a single-general seat sits 20px further in than a
+        // two-general one, which used to put the button right on top of its own badge.
+        const QRect kingdomArea = ServerInfo.Enable2ndGeneral ? G_DASHBOARD_LAYOUT.m_kingdomIconAreaDouble
+                                                              : G_DASHBOARD_LAYOUT.m_kingdomIconArea;
+        const int anchor_x = kingdomArea.left() - 4 - static_cast<int>(x());
         for (int i = 0; i < x_ls; i++) {
             int rowTop = (RoomSceneInstance->m_skillButtonSank) ? (-rowH - (2 * (x_ls - i - 1))) : ((-x_ls + i) * rowH);
-            int btnWidth = _m_width / lordBtnNum[i];
-            if (lordBtnNum[i] == 1)
-                btnWidth = _m_width / 2;
-            if (ServerInfo.Enable2ndGeneral)
-                btnWidth = btnWidth + 20;
+            int cursor = anchor_x;
             for (int j = 0; j < lordBtnNum[i]; j++) {
                 QSanInvokeSkillButton *button = lordskill_buttons[w++];
                 int btntype = lordBtnNum[i] - 1;
                 if (btntype == 0)
                     btntype = 1;
                 button->setButtonWidth((QSanInvokeSkillButton::SkillButtonWidth)(btntype));
-                button->setPos(0 - (btnWidth * (j + 1)) - G_DASHBOARD_LAYOUT.m_rightWidth + 45, rowTop - G_DASHBOARD_LAYOUT.m_normalHeight);
+                // setButtonWidth() repaints from the pixmap and resizes the item, so the
+                // step has to come from the button itself, not from the dock width.
+                cursor -= button->boundingRect().width();
+                button->setPos(cursor, rowTop - G_DASHBOARD_LAYOUT.m_normalHeight);
+                cursor -= 4;
             }
         }
 

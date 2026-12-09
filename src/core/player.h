@@ -347,6 +347,10 @@ public:
     bool inDeputySkills(const QString &skill_name) const;
     void setSkillPreshowed(const QString &skill, bool preshowed = true); //hegemony
     void setSkillsPreshowed(const QString &flag = "hd", bool preshowed = true);
+    // Put one slot's skills back to the values they would have on a card that was never
+    // turned face up. Masking a general must not take the skills off the seat: the owner
+    // still has to be able to pre-declare them while the card is face down.
+    void resetSkillsToHidden(bool head);
     bool hasPreshowedSkill(const QString &name) const;
     bool hasPreshowedSkill(const Skill *skill) const;
     bool isHidden(bool head_general) const;

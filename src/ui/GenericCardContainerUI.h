@@ -76,6 +76,12 @@ public:
         return m_player;
     }
 
+    // The head general's name sits at a different offset on the dashboard's wide
+    // two-general panel than on a table card. Photos decide by who owns the card;
+    // the dashboard always uses the wide panel, even when it is showing someone
+    // else while we spectate.
+    virtual bool useHeadGeneralNameArea() const;
+
     virtual void setPlayer(ClientPlayer *player);
     void syncRemovedVisualState();
     void syncCardAreasFromPlayer();
