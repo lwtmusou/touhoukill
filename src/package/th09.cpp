@@ -2969,7 +2969,7 @@ YucanSelectCard::YucanSelectCard()
 
 bool YucanSelectCard::targetsFeasible(const QList<const Player *> &targets, const Player * /*Self*/) const
 {
-    if (targets.toSet().size() > 3 || targets.toSet().size() == 0)
+    if (targets.length() != 3)
         return false;
     QHash<const Player *, int> map;
 
@@ -3039,9 +3039,18 @@ public:
         return checkedPatterns;
     }
 
+    static bool enoughHandcards(const Player *player)
+    {
+        int total = 0;
+        foreach (const Player *p, player->getAliveSiblings())
+            total += p->getHandcardNum();
+
+        return total >= 3;
+    }
+
     bool isEnabledAtPlay(const Player *player) const override
     {
-        return !player->hasFlag(objectName());
+        return !player->hasFlag(objectName()) && enoughHandcards(player);
     }
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const override
@@ -3049,7 +3058,7 @@ public:
         if (pattern == "@@" + objectName() + "-card1!")
             return true;
 
-        if (player->hasFlag(objectName()))
+        if (player->hasFlag(objectName()) || !enoughHandcards(player))
             return false;
 
         return !responsePatterns().isEmpty();
@@ -3061,16 +3070,29 @@ public:
         if (pattern == "@@" + objectName() + "-card1!")
             return new YucanSelectCard;
 
-        QString name = Self->tag.value(objectName()).toString();
-        if (!name.isEmpty()) {
-            Card *card = Sanguosha->cloneCard(name);
-            card->setSkillName(objectName());
-            card->setShowSkill(objectName());
-            card->setCanRecast(false);
-            return card;
-        }
+        // The card name must fall inside what the current timing allows: on active use the dialog picks it,
+        // on response only names matching the current pattern can be taken, not the name chosen last time.
+        QStringList checkedPatterns = responsePatterns();
+        QString tagged = Self->tag.value(objectName()).toString();
+        QString name;
 
-        return nullptr;
+        if (checkedPatterns.isEmpty())
+            name = tagged;
+        else if (checkedPatterns.contains(tagged))
+            name = tagged;
+        else if (checkedPatterns.length() == 1)
+            name = checkedPatterns.first();
+        else
+            return nullptr;
+
+        if (name.isEmpty())
+            return nullptr;
+
+        YucanCard *card = new YucanCard;
+        card->setUserString(name);
+        card->setSkillName(objectName());
+        card->setShowSkill(objectName());
+        return card;
     }
 };
 

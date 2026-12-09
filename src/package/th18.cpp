@@ -2040,12 +2040,19 @@ public:
         : TriggerSkill("#" + base)
         , b(base)
     {
-        events = {PreCardUsed, CardResponded};
+        events = {TurnStart, PreCardUsed, CardResponded};
         global = true;
     }
 
-    void record(TriggerEvent triggerEvent, Room * /*room*/, QVariant &data) const override
+    void record(TriggerEvent triggerEvent, Room *room, QVariant &data) const override
     {
+        if (triggerEvent == TurnStart) {
+            // The text limits it to "not used this turn", so the record is cleared at the start of every turn (same pattern as th99 ShituRecord)
+            foreach (ServerPlayer *p, room->getAllPlayers())
+                p->tag[b] = 0;
+            return;
+        }
+
         const Card *c = nullptr;
         ServerPlayer *p = nullptr;
 
