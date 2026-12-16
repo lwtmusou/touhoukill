@@ -867,25 +867,24 @@ void Player::addSkill(const QString &skill_name, bool head_skill)
 
     if (head_skill) {
         skills[skill_name] = !skill->canPreshow() || general_showed; //head_skills
-        //if (!skills_originalOrder.contains(skill_name))
-        //    skills_originalOrder << skill_name;
+        if (!skills_originalOrder.contains(skill_name))
+            skills_originalOrder << skill_name;
     } else {
         skills2[skill_name] = !skill->canPreshow() || general2_showed;
-        //if (!skills2_originalOrder.contains(skill_name))
-        //    skills2_originalOrder << skill_name;
+        if (!skills2_originalOrder.contains(skill_name))
+            skills2_originalOrder << skill_name;
     }
 }
 
 void Player::loseSkill(const QString &skill_name, bool head)
 {
-    if (head)
+    if (head) {
         skills.remove(skill_name);
-    else
+        skills_originalOrder.removeOne(skill_name);
+    } else {
         skills2.remove(skill_name);
-    //if (head)
-    //    skills_originalOrder.removeOne(skill_name);
-    //else
-    //    skills2_originalOrder.removeOne(skill_name);
+        skills2_originalOrder.removeOne(skill_name);
+    }
 }
 
 QString Player::getPhaseString() const
@@ -2147,9 +2146,9 @@ QList<const Skill *> Player::getHeadSkillList(bool visible_only, bool include_ac
     QList<const Skill *> skillList;
     QList<QString> skillslist;
     if (include_acquired)
-        skillslist = skills.keys() + acquired_skills.toList(); //skills_originalOrder + acquired_skills.toList();
+        skillslist = skills_originalOrder + acquired_skills.toList();
     else
-        skillslist = skills.keys(); // skills_originalOrder;
+        skillslist = skills_originalOrder;
     dropDuplicateSkillNames(skillslist);
     foreach (const QString &skill_name, skillslist) {
         const Skill *skill = Sanguosha->getSkill(skill_name);
@@ -2173,9 +2172,9 @@ QList<const Skill *> Player::getDeputySkillList(bool visible_only, bool include_
     QList<const Skill *> skillList;
     QList<QString> skillslist;
     if (include_acquired)
-        skillslist = skills2.keys() + acquired_skills2.toList(); // skills2_originalOrder + acquired_skills2.toList();
+        skillslist = skills2_originalOrder + acquired_skills2.toList();
     else
-        skillslist = skills2.keys(); //skills2_originalOrder; //
+        skillslist = skills2_originalOrder;
     dropDuplicateSkillNames(skillslist);
     foreach (const QString &skill_name, skillslist) {
         const Skill *skill = Sanguosha->getSkill(skill_name);
