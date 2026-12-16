@@ -174,6 +174,8 @@ void Settings::init()
     EnableIntellectualSelection = value("EnableIntellectualSelection", true).toBool();
     EnableDoubleClick = value("EnableDoubleClick", false).toBool();
     EnableAutoUpdate = value("EnableAutoUpdate", true).toBool();
+    AutoTrust = value("AutoTrust", true).toBool();
+    AutoTrustTimeoutCount = qMax(1, value("AutoTrustTimeoutCount", 2).toInt());
     BubbleChatBoxDelaySeconds = value("BubbleChatBoxDelaySeconds", 2).toInt();
     DefaultHeroSkin = value("DefaultHeroSkin", true).toBool();
 

@@ -73,6 +73,10 @@ Dashboard::Dashboard(QGraphicsItem *widget) //QGraphicsPixmapItem *widget
     // only do this after you create all frames.
     _createControls();
     _createExtraButtons();
+    // Wired once for the lifetime of the dashboard. showProgressBar runs on every prompt and
+    // used to reconnect this pair each time, so one finished countdown reached the room scene
+    // once per prompt shown since the game started.
+    connect(_m_progressBar, SIGNAL(timedOut()), this, SIGNAL(progressBarTimedOut()));
 
     _m_sort_menu = new QMenu(RoomSceneInstance->mainWindow());
     //_m_carditem_context_menu = NULL;
@@ -115,7 +119,6 @@ void Dashboard::showControlButtons()
 void Dashboard::showProgressBar(QSanProtocol::Countdown countdown)
 {
     _m_progressBar->setCountdown(countdown);
-    connect(_m_progressBar, SIGNAL(timedOut()), this, SIGNAL(progressBarTimedOut()));
     _m_progressBar->show();
 #ifdef Q_OS_WIN
     if (_m_progressBar->hasTimer()) {

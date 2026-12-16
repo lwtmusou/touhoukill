@@ -69,6 +69,9 @@ RoomScene::RoomScene(QMainWindow *main_window)
 {
     m_choiceDialog = nullptr;
     m_spectateHostPhoto = nullptr;
+    m_timeoutStreak = 0;
+    m_nullificationStreak = 0;
+    m_lastTimeoutSerial = 0;
     RoomSceneInstance = this;
     _m_last_front_item = nullptr;
     _m_last_front_ZValue = 0;
@@ -103,6 +106,14 @@ RoomScene::RoomScene(QMainWindow *main_window)
     connect(Self, SIGNAL(general2_changed()), dashboard, SLOT(updateSmallAvatar()));
     connect(dashboard, SIGNAL(card_selected(const Card *)), this, SLOT(enableTargets(const Card *)));
     connect(dashboard, SIGNAL(card_to_use()), this, SLOT(doOkButton()));
+    // Connected once here on purpose. updateStatus used to reconnect this pair on every
+    // status change, so after N changes the signal reached doTimeout N times and a single
+    // finished countdown was counted as several.
+    connect(dashboard, SIGNAL(progressBarTimedOut()), this, SLOT(doTimeout()), Qt::UniqueConnection);
+    // The dashboard bar is only the visual side: a question can arrive with its countdown
+    // drawn on a seat portrait instead, and that bar is not wired to anything. The client
+    // expires the request itself, so an unanswered question is counted either way.
+    connect(ClientInstance, &Client::requestCountdownExpired, this, &RoomScene::doTimeout, Qt::UniqueConnection);
 
     connect(Self, SIGNAL(pile_changed(QString)), dashboard, SLOT(updatePile(QString)));
 
@@ -289,6 +300,9 @@ RoomScene::RoomScene(QMainWindow *main_window)
     chat_edit_widget->setObjectName("chat_edit_widget");
     chat_edit_widget->setZValue(-2.0);
     connect(chat_edit, SIGNAL(returnPressed()), this, SLOT(speak()));
+    // Key events go to the line edit once it has focus, so the scene never sees them; typing
+    // here still means somebody is at the keyboard, which must restart the idle streak.
+    connect(chat_edit, &QLineEdit::textChanged, this, [this](const QString &) { resetTimeoutStreak(); });
     chat_edit->setPlaceholderText(tr("Please enter text to chat ... "));
 
     chat_widget = new ChatWidget();
@@ -1406,6 +1420,8 @@ void RoomScene::arrangeSeats(const QList<const ClientPlayer *> &seats)
 // cause a lot of major problems. We should look into this later.
 void RoomScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
 {
+    // Any click means somebody is at the keyboard; only uninterrupted idling piles up.
+    resetTimeoutStreak();
     QGraphicsScene::mousePressEvent(event);
 
     if (isHegemonyGameMode(ServerInfo.GameMode)) {
@@ -1606,6 +1622,10 @@ void RoomScene::keyReleaseEvent(QKeyEvent *event)
 {
     if (chat_edit->hasFocus())
         return;
+
+    // Text typed into the chat box restarts the streak through textChanged instead; any key
+    // that still reaches the scene means the same thing, so it restarts here too.
+    resetTimeoutStreak();
 
     const Hotkeys::Action action = Hotkeys::actionForKey(event->key(), event->modifiers());
 
@@ -2964,6 +2984,26 @@ void RoomScene::unselectAllTargets(const QGraphicsItem *except)
 
 void RoomScene::doTimeout()
 {
+    // The dashboard bar and the client's per-request countdown both end at the same moment
+    // for the same request; the request serial makes sure it is counted and answered once.
+    const unsigned int serial = ClientInstance->requestToken();
+    if (serial == m_lastTimeoutSerial)
+        return;
+    m_lastTimeoutSerial = serial;
+
+    // A long silence hands the seat to the AI and stops there. The trust command releases
+    // the server's wait on the request that just expired, so the room resolves that one the
+    // way it resolves any unanswered request, and every request after it goes to the AI.
+    // Answering here as well would push a second reply into a seat already handed over.
+    if (noteTimeout()) {
+        // Same order as the trust button: close the open question first so its prompt box
+        // leaves the screen, then hand the seat to the AI.
+        if (Self->getState() != "trust")
+            doCancelButton();
+        ClientInstance->trust();
+        return;
+    }
+
     switch (ClientInstance->getStatus() & Client::ClientStatusBasicMask) {
     case Client::Playing: {
         discard_button->click();
@@ -2990,7 +3030,12 @@ void RoomScene::doTimeout()
         break;
     }
     case Client::AskForSkillInvoke: {
-        cancel_button->click();
+        // The surrender poll counts silence as consent, so letting its timer run out
+        // presses OK. Any other skill question keeps the cautious default of "no".
+        if (ClientInstance->getSkillNameToInvoke() == "surrender")
+            ok_button->click();
+        else
+            cancel_button->click();
         break;
     }
     case Client::AskForYiji: {
@@ -3020,6 +3065,67 @@ void RoomScene::doTimeout()
     default:
         break;
     }
+}
+
+// A single nullification question is asked to every seat at once, including seats that had
+// no reason to look at the board, and answering it wrongly costs a whole trick: four finished
+// countdowns in a row before it reads as idling rather than as someone taking their time.
+static const int NullificationTrustTimeouts = 4;
+
+bool RoomScene::noteTimeout()
+{
+    // Replays drive themselves; a missing click there is not idleness, and an already
+    // trusted seat has been handled by the AI on the server, so no new request arrives.
+    if (!Config.AutoTrust || ClientInstance->getReplayer() != nullptr)
+        return false;
+
+    const bool nullification = isNullificationPrompt();
+    int &streak = nullification ? m_nullificationStreak : m_timeoutStreak;
+
+    // A single-player game has nobody waiting on the far end, so its bar is lower than an
+    // online room's. Only the alternating prompt types feed separate streaks, so two finished
+    // countdowns in a row is already a seat nobody is sitting at.
+    int limit = 2;
+    if (!isSinglePlayerGame())
+        limit = nullification ? NullificationTrustTimeouts : qMax(1, Config.AutoTrustTimeoutCount);
+
+    if (++streak < limit)
+        return false;
+
+    streak = 0;
+    log_box->append(tr("Automatically on trust after %1 consecutive timeouts.").arg(limit));
+    return true;
+}
+
+void RoomScene::resetTimeoutStreak()
+{
+    m_timeoutStreak = 0;
+    m_nullificationStreak = 0;
+}
+
+bool RoomScene::isSinglePlayerGame() const
+{
+    // The server has to run on this machine first; a room hosted elsewhere is a real game
+    // even when we are the only human left in it.
+    if (!ClientInstance->isLocalConnection())
+        return false;
+
+    foreach (const ClientPlayer *player, ClientInstance->getPlayers()) {
+        if (player != Self && player->getState() != "robot")
+            return false;
+    }
+
+    return true;
+}
+
+bool RoomScene::isNullificationPrompt() const
+{
+    if ((ClientInstance->getStatus() & Client::ClientStatusBasicMask) != Client::RespondingUse)
+        return false;
+
+    // Both the nullification question and a skill that asks for a nullification card set
+    // this pattern, so matching on it covers every way the question can arrive.
+    return ClientInstance->getRoomState()->getCurrentCardUsePattern().contains("nullification");
 }
 
 void RoomScene::showPromptBox()
@@ -3292,7 +3398,6 @@ void RoomScene::updateStatus(Client::Status oldStatus, Client::Status newStatus)
     // do timeout
     if (newStatus != Client::NotActive && newStatus != oldStatus) {
         QApplication::alert(main_window);
-        connect(dashboard, SIGNAL(progressBarTimedOut()), this, SLOT(doTimeout()));
         dashboard->showProgressBar(ClientInstance->getCountdown());
     }
 }

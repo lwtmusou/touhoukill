@@ -248,6 +248,9 @@ public:
     {
         return _m_roomState.getCard(cardId);
     }
+    // True when the server we talk to runs on this machine, which is how a single-player
+    // game is set up: there is no other human on the far end of that countdown.
+    bool isLocalConnection() const;
 
     inline void setCountdown(QSanProtocol::Countdown countdown)
     {
@@ -262,6 +265,17 @@ public:
         QSanProtocol::Countdown countdown = m_countdown;
         m_mutexCountdown.unlock();
         return countdown;
+    }
+    // Identifies the request the countdown belongs to, so a timeout is only acted on once.
+    inline unsigned int lastServerSerial() const
+    {
+        return _m_lastServerSerial;
+    }
+    // Counts requests received, so a timeout is attributed to the request that is actually
+    // open. Server packets share one serial (always 0), so it cannot identify them.
+    inline unsigned int requestToken() const
+    {
+        return m_requestToken;
     }
 
     inline QList<int> getAvailableCards() const
@@ -343,12 +357,15 @@ private:
     Recorder *recorder;
     Replayer *replayer;
     QTimer *heartbeatTimer;
+    // Expires once per request; see processServerRequest.
+    QTimer *m_requestCountdown;
     QTextDocument *lines_doc, *prompt_doc;
     int pile_num;
     QString skill_to_invoke;
     QList<int> available_cards;
 
     unsigned int _m_lastServerSerial;
+    unsigned int m_requestToken;
     bool m_isObjectNameRecorded;
 
     // Perspective switching
@@ -456,6 +473,8 @@ signals:
     void hp_changed(const QString &who, int delta, DamageStruct::Nature nature, bool losthp);
     void maxhp_changed(const QString &who, int delta);
     void status_changed(Client::Status oldStatus, Client::Status newStatus);
+    // The countdown of the request the room is waiting an answer for reached zero.
+    void requestCountdownExpired();
     void avatars_hiden();
     void pile_reset();
     void player_killed(const QString &who);

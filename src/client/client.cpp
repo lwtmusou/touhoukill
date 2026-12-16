@@ -10,6 +10,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QCommandLinkButton>
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -38,6 +39,16 @@ Client::Client(QObject *parent, const QString &filename)
 {
     ClientInstance = this;
     m_isGameOver = false;
+    _m_lastServerSerial = 0;
+    m_requestToken = 0;
+
+    // One countdown per request, kept by the request itself. The room scene used to learn
+    // about an expired countdown only from the dashboard widget, which meant any question
+    // whose bar was drawn somewhere else (a seat's portrait) timed out without ever being
+    // counted as idleness.
+    m_requestCountdown = new QTimer(this);
+    m_requestCountdown->setSingleShot(true);
+    connect(m_requestCountdown, &QTimer::timeout, this, &Client::requestCountdownExpired);
 
     m_callbacks[S_COMMAND_CHECK_VERSION] = &Client::checkVersion;
     m_callbacks[S_COMMAND_SETUP] = &Client::setup;
@@ -350,8 +361,17 @@ void Client::networkDelayTest(const QVariant & /*unused*/)
     notifyServer(S_COMMAND_NETWORK_DELAY_TEST);
 }
 
+bool Client::isLocalConnection() const
+{
+    if (socket == nullptr)
+        return false;
+
+    return QHostAddress(socket->peerAddress()).isLoopback();
+}
+
 void Client::replyToServer(CommandType command, const QVariant &arg)
 {
+    m_requestCountdown->stop();
     if (socket != nullptr) {
         Packet packet(S_SRC_CLIENT | S_TYPE_REPLY | S_DEST_ROOM, command);
         packet.localSerial = _m_lastServerSerial;
@@ -472,6 +492,7 @@ bool Client::processServerRequest(const Packet &packet)
 {
     setStatus(NotActive);
     _m_lastServerSerial = packet.globalSerial;
+    ++m_requestToken;
     CommandType command = packet.getCommandType();
     const QVariant &msg = packet.getMessageBody();
 
@@ -486,8 +507,19 @@ bool Client::processServerRequest(const Packet &packet)
     }
 
     Callback callback = m_interactions[command];
-    if (callback == nullptr)
+    if (callback == nullptr) {
+        m_requestCountdown->stop();
         return false;
+    }
+
+    // The request owns its own countdown so that the expiry is seen even when the bar the
+    // user watches is not the dashboard's. doTimeout de-duplicates by request serial, so
+    // the widget path and this path cannot both be counted.
+    if (replayer == nullptr && m_countdown.max > 0)
+        m_requestCountdown->start(int(qMin<qlonglong>(m_countdown.max, 0x7fffffff)));
+    else
+        m_requestCountdown->stop();
+
     (this->*callback)(msg);
     return true;
 }
@@ -1437,6 +1469,7 @@ void Client::onPlayerChooseTriggerOrder(const QString &choice)
 
 void Client::trust()
 {
+    m_requestCountdown->stop();
     notifyServer(S_COMMAND_TRUST);
 
     if (Self->getState() == "trust")

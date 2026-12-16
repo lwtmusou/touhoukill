@@ -503,6 +503,15 @@ private slots:
     void onSkillActivated();
     void onSkillDeactivated();
     void doTimeout();
+    // Counts an unanswered request and reports when the seat has been idle long enough
+    // to be handed to the AI. Any click, key press or chat keystroke clears the streak.
+    bool noteTimeout();
+    // A nullification question reaches everyone, so its silence bar is higher than the
+    // ordinary one and it keeps its own streak.
+    bool isNullificationPrompt() const;
+    // Local server and no other human seat: nobody is waiting for us to finish the countdown.
+    bool isSinglePlayerGame() const;
+    void resetTimeoutStreak();
 
     void startInXs();
     void hideAvatars();
@@ -582,6 +591,14 @@ private slots:
     void rotatePhotosForTarget(Photo *targetPhoto);
 
 private:
+    // Unanswered requests in a row. Cleared by any click or key press, so only a seat
+    // nobody is sitting at reaches the auto-trust threshold.
+    int m_timeoutStreak;
+    // The same count kept apart for nullification questions, which use their own bar.
+    int m_nullificationStreak;
+    // Request token whose countdown was already handled, so the dashboard bar and the
+    // client's own countdown cannot both answer the same question.
+    unsigned int m_lastTimeoutSerial;
     // Photo order from before the first spectate of this round, so leaving can restore it.
     QList<Photo *> m_photosBeforeSpectate;
     // The card that stands in for us while watching; remembered so leaving never depends

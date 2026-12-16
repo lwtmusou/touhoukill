@@ -511,6 +511,40 @@
             </widget>
            </item>
            <item>
+            <widget class="QCheckBox" name="autoTrustCheckBox">
+             <property name="text">
+              <string>Enable auto trust after repeated timeouts</string>
+             </property>
+             <property name="toolTip">
+              <string>A single-player game trusts after the second finished countdown in a row; a nullification question in an online room needs four.</string>
+             </property>
+             <property name="checked">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_autoTrust" stretch="0,1">
+             <item>
+              <widget class="QLabel" name="autoTrustTimeoutLabel">
+               <property name="text">
+                <string>Timeouts before auto trust (ordinary prompts)</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QSpinBox" name="autoTrustTimeoutSpinBox">
+               <property name="minimum">
+                <number>1</number>
+               </property>
+               <property name="maximum">
+                <number>10</number>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
             <layout class="QHBoxLayout" name="horizontalLayout_7" stretch="0,1">
              <item>
               <widget class="QLabel" name="bubbleChatBoxDelayLabel">

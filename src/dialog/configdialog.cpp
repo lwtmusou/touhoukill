@@ -121,6 +121,11 @@ ConfigDialog::ConfigDialog(QWidget *parent)
     ui->defaultHeroskinCheckBox->setChecked(Config.DefaultHeroSkin);
     ui->doubleClickCheckBox->setChecked(Config.EnableDoubleClick);
     ui->autoUpdateCheckBox->setChecked(Config.EnableAutoUpdate);
+    ui->autoTrustCheckBox->setChecked(Config.AutoTrust);
+    ui->autoTrustTimeoutSpinBox->setSuffix(tr(" times"));
+    ui->autoTrustTimeoutSpinBox->setValue(Config.AutoTrustTimeoutCount);
+    connect(ui->autoTrustCheckBox, SIGNAL(toggled(bool)), ui->autoTrustTimeoutSpinBox, SLOT(setEnabled(bool)));
+    ui->autoTrustTimeoutSpinBox->setEnabled(Config.AutoTrust);
     ui->bubbleChatBoxDelaySpinBox->setSuffix(tr(" second"));
     ui->bubbleChatBoxDelaySpinBox->setValue(Config.BubbleChatBoxDelaySeconds);
 
@@ -309,6 +314,11 @@ void ConfigDialog::saveConfig()
 
     Config.setValue("EnableAutoUpdate", ui->autoUpdateCheckBox->isChecked());
     Config.EnableAutoUpdate = ui->autoUpdateCheckBox->isChecked();
+
+    Config.setValue("AutoTrust", ui->autoTrustCheckBox->isChecked());
+    Config.AutoTrust = ui->autoTrustCheckBox->isChecked();
+    Config.setValue("AutoTrustTimeoutCount", ui->autoTrustTimeoutSpinBox->value());
+    Config.AutoTrustTimeoutCount = ui->autoTrustTimeoutSpinBox->value();
 
     saveShortcutSettings();
 }

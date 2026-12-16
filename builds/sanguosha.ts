@@ -2126,7 +2126,27 @@
         <translation>启用自动更新</translation>
     </message>
     <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/configdialog.ui" line="513"/>
+        <source>Enable auto trust after repeated timeouts</source>
+        <translation>连续超时后自动托管</translation>
+    </message>
+    <message>
         <location filename="../TouhouSatsu-dev/src/dialog/configdialog.ui" line="518"/>
+        <source>A single-player game trusts after the second finished countdown in a row; a nullification question in an online room needs four.</source>
+        <translation>单机对局连续两次读条结束即托管；联机的无懈可击询问需连续四次读条结束。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/configdialog.ui" line="525"/>
+        <source>Timeouts before auto trust (ordinary prompts)</source>
+        <translation>自动托管前的连续超时次数（普通询问）</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/configdialog.cpp" line="126"/>
+        <source xml:space="preserve"> times</source>
+        <translation xml:space="preserve"> 次</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/configdialog.ui" line="538"/>
         <source>Bubble chat box delay(seconds)</source>
         <translation>气泡聊天框显示时间</translation>
     </message>
@@ -4438,6 +4458,11 @@
         <location filename="../TouhouSatsu-dev/src/ui/roomscene.cpp" line="4770"/>
         <source>You can only initiate a surrender poll at your play phase!</source>
         <translation>只有在你的出牌阶段才能请求投降!</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/ui/roomscene.cpp" line="3073"/>
+        <source>Automatically on trust after %1 consecutive timeouts.</source>
+        <translation>连续 %1 次超时，已自动托管。</translation>
     </message>
     <message>
         <location filename="../TouhouSatsu-dev/src/ui/roomscene.cpp" line="4774"/>

@@ -1169,6 +1169,11 @@ bool Room::askForSkillInvoke(ServerPlayer *player, const QString &skill_name, co
 
         if (!doRequest(player, S_COMMAND_INVOKE_SKILL, skillCommand, true)) {
             invoked = false;
+            // The seat went offline while being asked; the AI takes the decision so a dropped
+            // player does not lose every optional trigger for the rest of the game.
+            AI *takeover = player->getAI();
+            if (takeover != nullptr)
+                invoked = takeover->askForSkillInvoke(skill_name, data);
         } else {
             QVariant clientReply = player->getClientReply();
             if (clientReply.canConvert(QVariant::Bool))
@@ -1772,15 +1777,21 @@ const Card *Room::askForCard(ServerPlayer *player, const QString &pattern, const
         has_provided = false;
         provider = nullptr;
     } else {
+        // Shared so the offline takeover below answers through exactly the same path.
+        auto answer_by_ai = [&](AI *which) -> const Card * {
+            const Card *answered = which->askForCard(pattern, prompt, data);
+            if ((answered != nullptr) && answered->isKindOf("DummyCard") && answered->subcardsLength() == 1)
+                answered = Sanguosha->getCard(answered->getEffectiveId());
+            if ((answered != nullptr) && player->isCardLimited(answered, method))
+                answered = nullptr;
+            if (answered != nullptr)
+                thread->delay();
+            return answered;
+        };
+
         AI *ai = player->getAI();
         if (ai != nullptr) {
-            card = ai->askForCard(pattern, prompt, data);
-            if ((card != nullptr) && card->isKindOf("DummyCard") && card->subcardsLength() == 1)
-                card = Sanguosha->getCard(card->getEffectiveId());
-            if ((card != nullptr) && player->isCardLimited(card, method))
-                card = nullptr;
-            if (card != nullptr)
-                thread->delay();
+            card = answer_by_ai(ai);
         } else {
             JsonArray arg;
             arg << pattern;
@@ -1793,6 +1804,14 @@ const Card *Room::askForCard(ServerPlayer *player, const QString &pattern, const
             JsonArray clientReply = player->getClientReply().value<JsonArray>();
             if (success && !clientReply.isEmpty())
                 card = Card::Parse(clientReply[0].toString());
+
+            // The seat dropped out with this question still open: the AI owes the answer, and
+            // a missing slash or dodge would cost damage instead of just a missed option.
+            if (card == nullptr) {
+                AI *takeover = player->getAI();
+                if (takeover != nullptr)
+                    card = answer_by_ai(takeover);
+            }
         }
     }
 
@@ -2000,6 +2019,21 @@ const Card *Room::askForUseCard(ServerPlayer *player, const QString &pattern, co
             if (isCardUsed && card_use.tryParse(clientReply, this))
                 card_use.from = player;
         }
+
+        // A seat that goes offline while this question is open still owes an answer; letting
+        // it fall through as "uses nothing" is how a dropped player wastes a whole turn.
+        if (!isCardUsed) {
+            AI *takeover = player->getAI();
+            if (takeover != nullptr) {
+                QString answer = takeover->askForUseCard(pattern, prompt, method);
+                if (answer != ".") {
+                    isCardUsed = true;
+                    card_use.from = player;
+                    card_use.parse(answer, this);
+                    thread->delay();
+                }
+            }
+        }
     }
     card_use.m_reason = CardUseStruct::CARD_USE_REASON_RESPONSE_USE;
 
@@ -2193,15 +2227,21 @@ void Room::askForSinglePeach(ServerPlayer *player, ServerPlayer *dying, CardUseS
         arg << peaches;
         bool success = doRequest(player, S_COMMAND_ASK_PEACH, arg, true);
         JsonArray clientReply = player->getClientReply().value<JsonArray>();
-        if (!success || clientReply.isEmpty() || !JsonUtils::isString(clientReply[0]))
-            return;
-        if (!use.tryParse(clientReply, this)) {
+        if (!success || clientReply.isEmpty() || !JsonUtils::isString(clientReply[0])) {
+            // Dropped out while the dying seat waited for this peach: an unanswered rescue is
+            // a death sentence, so the AI decides instead of returning empty-handed.
+            AI *takeover = player->getAI();
+            if (takeover == nullptr)
+                return;
+            use.card = takeover->askForSinglePeach(dying);
+            if (use.card != nullptr)
+                use.to << dying;
+        } else if (!use.tryParse(clientReply, this)) {
             use.card = nullptr;
             return;
-        }
-
-        if (use.card != nullptr && use.to.isEmpty())
+        } else if (use.card != nullptr && use.to.isEmpty()) {
             use.to << dying;
+        }
     }
 
     if (use.card != nullptr && player->isCardLimited(use.card, use.card->getHandlingMethod()))
@@ -3037,6 +3077,11 @@ void Room::reportDisconnection()
         }
     } else {
         // fourth case
+        // The state has to be offline before the wait is released: the game thread wakes up
+        // inside the ask function and decides there whether the AI owes the answer, so it must
+        // not see a still-online seat and fall through to the silent default.
+        setPlayerProperty(player, "state", "offline");
+
         if (player->m_isWaitingReply) {
             if (_m_raceStarted) {
                 // copied from processResponse about race request
@@ -3045,7 +3090,6 @@ void Room::reportDisconnection()
             } else
                 player->releaseLock(ServerPlayer::SEMA_COMMAND_INTERACTIVE);
         }
-        setPlayerProperty(player, "state", "offline");
 
         bool someone_is_online = false;
         foreach (ServerPlayer *player, m_players) {
@@ -3156,12 +3200,13 @@ bool Room::makeSurrender(ServerPlayer *initiator)
     doBroadcastRequest(playersAlive, S_COMMAND_SURRENDER);
 
     // collect polls
+    // Silence counts as consent. A seat that timed out, a client that never replied and
+    // a trusted seat must not hold the poll open, or one idle player can keep a game
+    // that everybody else wants to end alive forever. Only an explicit "no" is a no.
     int hegemony_give_up = 1;
     foreach (ServerPlayer *player, playersAlive) {
-        bool result = false;
-        if (!player->m_isClientResponseReady || !player->getClientReply().canConvert(QVariant::Bool))
-            result = !player->isOnline();
-        else
+        bool result = true;
+        if (player->m_isClientResponseReady && player->getClientReply().canConvert(QVariant::Bool))
             result = player->getClientReply().toBool();
 
         if (isHegemonyGameMode(mode)) {
@@ -6909,33 +6954,46 @@ void Room::activate(ServerPlayer *player, CardUseStruct &card_use)
     _m_roomState.setCurrentCardUsePattern(QString());
     _m_roomState.setCurrentCardUseReason(CardUseStruct::CARD_USE_REASON_PLAY);
 
-    AI *ai = player->getAI();
-    if (ai != nullptr) {
+    // Shared by the regular AI branch and by the takeover below so both keep the same pacing
+    // (Config.AIDelay) that makes a machine-played turn readable to the rest of the table.
+    auto play_by_ai = [&](AI *which) {
         QElapsedTimer timer;
         timer.start();
 
         card_use.from = player;
-        ai->activate(card_use);
+        which->activate(card_use);
         if ((card_use.card != nullptr) && !card_use.card->isVirtualCard())
             card_use.card = card_use.card->getRealCard();
 
         qint64 diff = Config.AIDelay - timer.elapsed();
         if (diff > 0)
             thread->delay(diff);
+    };
+
+    AI *ai = player->getAI();
+    if (ai != nullptr) {
+        play_by_ai(ai);
     } else if (player->getPhase() != Player::Play) {
         return;
     } else {
         bool success = doRequest(player, S_COMMAND_PLAY_CARD, player->objectName(), true);
         const QVariant &clientReply = player->getClientReply();
 
-        if (!success || clientReply.isNull())
-            return;
-
-        card_use.from = player;
-        if (!card_use.tryParse(clientReply, this)) {
-            JsonArray use = clientReply.value<JsonArray>();
-            emit room_message(tr("Card cannot be parsed:\n %1").arg(use[0].toString()));
-            return;
+        if (!success || clientReply.isNull()) {
+            // The seat dropped out while the play question was open. Winning the turn back from
+            // silence is the whole point of the takeover: ending the phase here would dump the
+            // hand into a random discard.
+            AI *takeover = player->getAI();
+            if (takeover == nullptr)
+                return;
+            play_by_ai(takeover);
+        } else {
+            card_use.from = player;
+            if (!card_use.tryParse(clientReply, this)) {
+                JsonArray use = clientReply.value<JsonArray>();
+                emit room_message(tr("Card cannot be parsed:\n %1").arg(use[0].toString()));
+                return;
+            }
         }
     }
     card_use.m_reason = CardUseStruct::CARD_USE_REASON_PLAY;
@@ -7213,8 +7271,15 @@ bool Room::askForDiscard(ServerPlayer *player, const QString &reason, int discar
         if (!success || ((int)clientReply.size() > discard_num || (int)clientReply.size() < min_num) || !JsonUtils::tryParse(clientReply, to_discard)) {
             if (optional)
                 return false;
-            // time is up, and the server choose the cards to discard
-            to_discard = player->forceToDiscard(discard_num, include_equip);
+            // The seat dropped out while choosing; ask the AI first so a trusted or dropped
+            // player discards by its own rule instead of the random server fallback.
+            AI *takeover = player->getAI();
+            if (takeover != nullptr) {
+                to_discard = takeover->askForDiscard(reason, discard_num, min_num, optional, include_equip);
+            } else {
+                // time is up, and the server choose the cards to discard
+                to_discard = player->forceToDiscard(discard_num, include_equip);
+            }
         }
     }
 

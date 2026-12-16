@@ -89,6 +89,11 @@ public:
     bool EnableAutoSaveRecord;
     bool NetworkOnly;
 
+    // Hand the seat to the AI after this many unanswered requests in a row. Clicks and
+    // key presses reset the count, so a thinking player never trips it.
+    bool AutoTrust;
+    int AutoTrustTimeoutCount;
+
     bool DefaultHeroSkin;
 
     int BubbleChatBoxDelaySeconds;
