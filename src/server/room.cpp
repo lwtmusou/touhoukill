@@ -17,6 +17,9 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QHostAddress>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMessageBox>
 #include <QMetaEnum>
 #include <QStringList>
@@ -8616,87 +8619,159 @@ bool Room::roleStatusCommand(ServerPlayer *player)
 
 void Room::saveWinnerTable(const QString &winner, bool isSurrender)
 {
-    //check gameMode
-    QString mode = Config.GameMode;
-    if (mode.endsWith("1v1") || mode.endsWith("1v3") || mode == "06_XMode")
+    // These modes have no meaningful win-rate table.
+    const QString gameMode = getMode();
+    if (gameMode.endsWith("1v1") || gameMode.endsWith("1v3") || gameMode == "06_XMode")
         return;
 
-    //check human players and check Surrender
-    int count = 0;
-    foreach (ServerPlayer *p, getAllPlayers(true)) {
+    const QList<ServerPlayer *> players = getAllPlayers(true);
+
+    // Games played only by robots are AI tests. Small tables, 03_1v2 / 04_2v2
+    // and mixed human/robot games are recorded now; the statistics side
+    // decides what to count.
+    int humans = 0;
+    foreach (ServerPlayer *p, players) {
         if (p->getState() != "robot")
-            count++;
+            humans++;
     }
-    if (getAllPlayers(true).length() < 6 || count < getAllPlayers(true).length() / 2)
+    if (humans == 0)
         return;
 
+    // Very early surrenders (nobody dead, first round) are not real results.
     if (isSurrender) {
         ServerPlayer *lord = getLord();
-        bool lordALive = false;
+        bool lordAlive = false;
         if ((lord == nullptr) || lord->isAlive())
-            lordALive = true;
+            lordAlive = true;
         int round = getTag("Global_RoundCount").toInt();
-        int death = getAllPlayers(true).length() - getAllPlayers().length();
-        if (round < 2 && lordALive && death < (getAllPlayers(true).length() / 4))
+        int death = players.length() - getAllPlayers().length();
+        if (round < 2 && lordAlive && death < (players.length() / 4))
             return;
+    }
+
+    const QDateTime time = QDateTime::currentDateTime();
+    const bool hegemony = isHegemonyGameMode(gameMode);
+    const bool draw = (winner == ".");
+    const QStringList winners = winner.split("+");
+
+    struct WinnerRow {
+        QString name;
+        QString general;
+        QString general2;
+        QString role;
+        int seat;
+        bool human;
+        bool won;
+    };
+    QList<WinnerRow> rows;
+    foreach (ServerPlayer *p, players) {
+        WinnerRow row;
+        row.name = p->objectName();
+        row.general = p->getGeneralName();
+        row.general2 = p->getGeneral2Name();
+        if (hegemony) {
+            // A hidden hegemony slot that was never revealed (or was sealed again) keeps
+            // "anjiang" on the player object; the room tag always holds the real pair of
+            // generals the seat was dealt, so read it from there.
+            const QStringList realGenerals = getTag(p->objectName()).toStringList();
+            const QString real1 = realGenerals.value(0);
+            const QString real2 = realGenerals.value(1);
+            if (!real1.isEmpty() && real1 != "anjiang")
+                row.general = real1;
+            if (!real2.isEmpty() && real2 != "anjiang")
+                row.general2 = real2;
+        } else {
+            QString originalName = p->tag.value("init_general", QString()).toString();
+            if (!originalName.isEmpty() && Sanguosha->getGeneral(originalName) != nullptr)
+                row.general = Sanguosha->getGeneral(originalName)->objectName();
+            QString originalName2 = p->tag.value("init_general2", QString()).toString();
+            if (!originalName2.isEmpty() && Sanguosha->getGeneral(originalName2) != nullptr)
+                row.general2 = Sanguosha->getGeneral(originalName2)->objectName();
+        }
+        row.role = p->getRole();
+        row.seat = p->getInitialSeat();
+        row.human = (p->getState() != "robot");
+        // Hegemony logs the winning players (joined with "+"); identity modes
+        // log winning roles or a single player. Checking the object name as
+        // well fixes multi-player winning sides that used to be logged as all
+        // losses, and comparing the whole string first keeps a winner whose
+        // player name itself contains "+" from being split apart.
+        row.won = !draw && (winner == row.name || winners.contains(row.role) || winners.contains(row.name));
+        rows.append(row);
     }
 
     QString location = "etc/winner/";
     if (!QDir(location).exists())
         QDir().mkdir(location);
-    QDateTime time = QDateTime::currentDateTime();
-    if (isHegemonyGameMode(mode))
-        location.append("Heg");
-    location.append(time.toString("yyyyMM"));
-    location.append(".txt");
-    QFile file(location);
 
-    if (!file.open(QIODevice::ReadWrite))
-        return;
+    // Legacy text table: keeps older tools (count.py etc.) working unchanged.
+    QString textFile = location;
+    if (hegemony)
+        textFile.append("Heg");
+    textFile.append(time.toString("yyyyMM"));
+    textFile.append(".txt");
+    QFile file(textFile);
+    if (file.open(QIODevice::ReadWrite)) {
+        QString line;
+        QTextStream stream(&file);
+        stream.seek(file.size());
 
-    QString line;
-    QTextStream stream(&file);
-    stream.seek(file.size());
-
-    line.append(QString("Date: %1/%2 %3:%4:%5").arg(time.toString("MM"), time.toString("dd"), time.toString("hh"), time.toString("mm"), time.toString("ss")));
-    line.append("\n");
-    QStringList winners = winner.split("+");
-    foreach (ServerPlayer *p, getAllPlayers(true)) {
-        QString gname;
-        QString originalName = p->tag.value("init_general", QString()).toString();
-        if (originalName != nullptr && (Sanguosha->getGeneral(originalName) != nullptr))
-            gname = Sanguosha->getGeneral(originalName)->objectName();
-        else
-            gname = p->getGeneralName();
-        if (isHegemonyGameMode(mode)) {
-            QString originalName2 = p->tag.value("init_general2", QString()).toString();
-            if (originalName2 != nullptr && (Sanguosha->getGeneral(originalName2) != nullptr))
-                gname = gname + "|" + Sanguosha->getGeneral(originalName2)->objectName();
-            else
-                gname = gname + "|" + p->getGeneral2Name();
-        }
-        line.append(gname);
-        line.append(" ");
-        line.append(p->getRole());
-        line.append(" ");
-        line.append(QString::number(p->getInitialSeat()));
-        line.append(" ");
-        if (p->getState() != "robot")
-            line.append("human");
-        else
-            line.append("robot");
-        line.append(" ");
-        if (winner == ".")
-            line.append("draw");
-        else if (winners.contains(p->getRole()) || winner == p->objectName())
-            line.append("win");
-        else
-            line.append("lose");
+        line.append(QString("Date: %1/%2 %3:%4:%5").arg(time.toString("MM"), time.toString("dd"), time.toString("hh"), time.toString("mm"), time.toString("ss")));
         line.append("\n");
+        foreach (const WinnerRow &row, rows) {
+            line.append(row.general);
+            if (hegemony)
+                line.append("|" + row.general2);
+            line.append(" ");
+            line.append(row.role);
+            line.append(" ");
+            line.append(QString::number(row.seat));
+            line.append(" ");
+            line.append(row.human ? "human" : "robot");
+            line.append(" ");
+            if (draw)
+                line.append("draw");
+            else if (row.won)
+                line.append("win");
+            else
+                line.append("lose");
+            line.append("\n");
+        }
+
+        stream << line;
+        file.close();
     }
 
-    stream << line;
-    file.close();
+    // Structured game log for the statistics dialog: one JSON object per
+    // finished game. It carries the real mode, every seat's true general
+    // (including hidden hegemony generals), human/robot flags and a reliable
+    // result per seat, written once by the server.
+    QJsonObject game;
+    game.insert("time", time.toString("yyyy-MM-dd hh:mm:ss"));
+    game.insert("mode", gameMode);
+    game.insert("winner", winner);
+    game.insert("draw", draw);
+    game.insert("surrender", isSurrender);
+    QJsonArray playerArray;
+    foreach (const WinnerRow &row, rows) {
+        QJsonObject seat;
+        seat.insert("seat", row.seat);
+        seat.insert("name", row.name);
+        seat.insert("role", row.role);
+        seat.insert("general", row.general);
+        seat.insert("general2", row.general2);
+        seat.insert("human", row.human);
+        seat.insert("result", draw ? "draw" : (row.won ? "win" : "lose"));
+        playerArray.append(seat);
+    }
+    game.insert("players", playerArray);
+
+    QFile gameFile(location + "games.jsonl");
+    if (gameFile.open(QIODevice::WriteOnly | QIODevice::Append)) {
+        gameFile.write(QJsonDocument(game).toJson(QJsonDocument::Compact));
+        gameFile.write("\n");
+        gameFile.close();
+    }
 }
 
 void Room::countDescription()

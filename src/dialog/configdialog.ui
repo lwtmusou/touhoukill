@@ -640,6 +640,16 @@
                    </spacer>
                   </item>
                   <item>
+                   <widget class="QPushButton" name="replayStatsButton">
+                    <property name="toolTip">
+                     <string>Scan the saved replays and count win rates by mode, camp and general</string>
+                    </property>
+                    <property name="text">
+                     <string>Count Win Rate from Replays</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
                    <widget class="QPushButton" name="browseRecordPathButton">
                     <property name="enabled">
                      <bool>false</bool>
@@ -722,6 +732,7 @@
   <tabstop>setTextEditColorButton</tabstop>
   <tabstop>enableAutoSaveCheckBox</tabstop>
   <tabstop>recordPathSetupLineEdit</tabstop>
+  <tabstop>replayStatsButton</tabstop>
   <tabstop>browseRecordPathButton</tabstop>
   <tabstop>resetRecordPathButton</tabstop>
   <tabstop>neverNullifyMyTrickCheckBox</tabstop>

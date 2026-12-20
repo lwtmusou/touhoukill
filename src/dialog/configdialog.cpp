@@ -2,6 +2,7 @@
 #include "audio.h"
 #include "engine.h"
 #include "hotkeys.h"
+#include "replaystatsdialog.h"
 #include "settings.h"
 #include "ui_configdialog.h"
 
@@ -252,6 +253,22 @@ void ConfigDialog::on_resetRecordPathButton_clicked()
     }
 }
 
+void ConfigDialog::on_replayStatsButton_clicked()
+{
+    QString folder = ui->recordPathSetupLineEdit->text().trimmed();
+    if (folder.isEmpty())
+        folder = Config.RecordSavePath;
+    if (folder.isEmpty())
+        folder = "records/";
+
+    ReplayStatsDialog dialog(folder, this);
+    if (dialog.exec() == QDialog::Accepted) {
+        ReplayStatsResultDialog result(dialog.folder(), dialog.selectedModes(), dialog.stats(), dialog.versionStats(),
+                                       static_cast<int>(dialog.source()), dialog.scannedFiles(), this);
+        result.exec();
+    }
+}
+
 void ConfigDialog::saveConfig()
 {
     float volume = ui->bgmVolumeSlider->value() / 100.0;
@@ -310,6 +327,9 @@ void ConfigDialog::saveConfig()
     Config.NetworkOnly = ui->networkOnlyCheckBox->isChecked();
     Config.setValue("NetworkOnly", Config.NetworkOnly);
 
+    const QString recordPath = ui->recordPathSetupLineEdit->text().trimmed();
+    if (!recordPath.isEmpty())
+        Config.RecordSavePath = recordPath;
     Config.setValue("RecordSavePath", Config.RecordSavePath);
 
     Config.setValue("EnableAutoUpdate", ui->autoUpdateCheckBox->isChecked());

@@ -101,3 +101,4 @@ sanguosha_wrap.cpp
 QSanguosha_resource.rc
 /cardtables.json
 /workspace/
+/winrate_cache/

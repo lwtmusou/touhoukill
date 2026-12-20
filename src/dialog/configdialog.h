@@ -50,6 +50,7 @@ private slots:
     void on_browseTableBgButton_clicked();
     void on_resetRecordPathButton_clicked();
     void on_browseRecordPathButton_clicked();
+    void on_replayStatsButton_clicked();
     void resetHotkeyTable();
     void addEasyText();
     void editEasyText();

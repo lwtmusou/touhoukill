@@ -49,6 +49,8 @@ SOURCES += \
     src/core/protocol.cpp \
     src/core/cardtablerepository.cpp \
     src/core/record-analysis.cpp \
+    src/core/generalsearch.cpp \
+    src/core/replaystats.cpp \
     src/core/recordcardtables.cpp \
     src/core/recordconverter.cpp \
     src/core/RoomState.cpp \
@@ -64,6 +66,7 @@ SOURCES += \
     src/dialog/cardoverview.cpp \
     src/dialog/choosegeneraldialog.cpp \
     src/dialog/configdialog.cpp \
+    src/dialog/replaystatsdialog.cpp \
     src/dialog/connectiondialog.cpp \
     src/dialog/distanceviewdialog.cpp \
     src/dialog/generaloverview.cpp \
@@ -168,6 +171,8 @@ HEADERS += \
     src/core/protocol.h \
     src/core/cardtablerepository.h \
     src/core/record-analysis.h \
+    src/core/generalsearch.h \
+    src/core/replaystats.h \
     src/core/recordcardtables.h \
     src/core/recordconverter.h \
     src/core/RoomState.h \
@@ -182,6 +187,7 @@ HEADERS += \
     src/dialog/cardoverview.h \
     src/dialog/choosegeneraldialog.h \
     src/dialog/configdialog.h \
+    src/dialog/replaystatsdialog.h \
     src/dialog/connectiondialog.h \
     src/dialog/distanceviewdialog.h \
     src/dialog/generaloverview.h \

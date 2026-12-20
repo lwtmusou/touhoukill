@@ -1965,6 +1965,14 @@
 <context>
     <name>ConfigDialog</name>
     <message>
+        <source>Scan the saved replays and count win rates by mode, camp and general</source>
+        <translation>扫描已保存的录像，按模式、阵营和武将统计胜率</translation>
+    </message>
+    <message>
+        <source>Count Win Rate from Replays</source>
+        <translation>从录像统计胜率</translation>
+    </message>
+    <message>
         <location filename="../TouhouSatsu-dev/src/dialog/configdialog.ui" line="23"/>
         <source>Config dialog</source>
         <translation>配置对话框</translation>
@@ -5960,6 +5968,720 @@ Cannot write the update pack.</source>
     <message>
         <source>Select equipment 4</source>
         <translation>选择装备 4</translation>
+    </message>
+</context>
+<context>
+    <name>ReplayStatsDialog</name>
+    <message>
+        <source>Replay Win Rate Statistics</source>
+        <translation>录像胜率统计</translation>
+    </message>
+    <message>
+        <source>Change Folder...</source>
+        <translation>更改文件夹...</translation>
+    </message>
+    <message>
+        <source>Check the game modes to count. Each mode already includes its seat count.</source>
+        <translation>勾选要统计的游戏模式。每个模式本身已包含人数。</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>全选</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>清空</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>恢复默认</translation>
+    </message>
+    <message>
+        <source>Start Counting</source>
+        <translation>开始统计</translation>
+    </message>
+    <message>
+        <source>Replay folder: %1</source>
+        <translation>录像文件夹：%1</translation>
+    </message>
+    <message>
+        <source>Select the Replay Folder</source>
+        <translation>选择录像文件夹</translation>
+    </message>
+    <message>
+        <source>Please check at least one game mode to count.</source>
+        <translation>请至少勾选一个要统计的游戏模式。</translation>
+    </message>
+    <message>
+        <source>The replay folder does not exist:
+%1</source>
+        <translation>录像文件夹不存在：
+%1</translation>
+    </message>
+    <message>
+        <source>No replay files were found in:
+%1</source>
+        <translation>该文件夹中没有找到录像文件：
+%1</translation>
+    </message>
+    <message>
+        <source>Reading replay files...</source>
+        <translation>正在读取录像文件...</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>No finished games of the checked modes were found in this folder.</source>
+        <translation>该文件夹中没有找到所选模式的已结束对局。</translation>
+    </message>
+    <message>
+        <source>Data source:</source>
+        <translation>数据源：</translation>
+    </message>
+    <message>
+        <source>Saved replays (records)</source>
+        <translation>已保存的录像（records）</translation>
+    </message>
+    <message>
+        <source>Server winner logs (etc/winner)</source>
+        <translation>服务端胜率日志（etc/winner）</translation>
+    </message>
+    <message>
+        <source>Winner log folder: %1</source>
+        <translation>胜率日志文件夹：%1</translation>
+    </message>
+    <message>
+        <source>Select the Winner Log Folder</source>
+        <translation>选择胜率日志文件夹</translation>
+    </message>
+    <message>
+        <source>The winner log folder does not exist:
+%1</source>
+        <translation>胜率日志文件夹不存在：
+%1</translation>
+    </message>
+    <message>
+        <source>No winner log files were found in:
+%1</source>
+        <translation>该文件夹中没有找到胜率日志文件：
+%1</translation>
+    </message>
+    <message>
+        <source>Reading winner logs...</source>
+        <translation>正在读取胜率日志...</translation>
+    </message>
+    <message>
+        <source>No finished games of the checked modes were found in these winner logs.</source>
+        <translation>这些胜率日志中没有找到所选模式的已结束对局。</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · %3 games · %4</source>
+        <translation>%1 · %2 · %3 局 · %4</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Delete the selected saved result?
+%1</source>
+        <translation>确定删除这条已保存的统计吗？
+%1</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
+        <source>Open Saved Result</source>
+        <translation>打开旧统计</translation>
+    </message>
+    <message>
+        <source>Open the saved result instead of saving a duplicate?</source>
+        <translation>是否直接打开旧统计，而不再重复保存？</translation>
+    </message>
+    <message>
+        <source>Replays</source>
+        <translation>录像</translation>
+    </message>
+    <message>
+        <source>Saved results (double-click to open):</source>
+        <translation>已保存的统计（双击打开）：</translation>
+    </message>
+    <message>
+        <source>This result is identical to a saved result from %1.</source>
+        <translation>本次读取结果与 %1 保存的统计完全相同。</translation>
+    </message>
+    <message>
+        <source>Winner logs</source>
+        <translation>胜者日志</translation>
+    </message>
+    <message>
+        <source>Server game log (etc/winner/games.jsonl)</source>
+        <translation>服务端对局日志（etc/winner/games.jsonl）</translation>
+    </message>
+    <message>
+        <source>Game log folder: %1</source>
+        <translation>对局日志文件夹：%1</translation>
+    </message>
+    <message>
+        <source>Select the Game Log Folder</source>
+        <translation>选择对局日志文件夹</translation>
+    </message>
+    <message>
+        <source>The game log folder does not exist:
+%1</source>
+        <translation>对局日志文件夹不存在：
+%1</translation>
+    </message>
+    <message>
+        <source>No games.jsonl was found in:
+%1</source>
+        <translation>该文件夹中没有找到 games.jsonl：
+%1</translation>
+    </message>
+    <message>
+        <source>Reading game log...</source>
+        <translation>正在读取对局日志...</translation>
+    </message>
+    <message>
+        <source>No finished games of the checked modes were found in this game log.</source>
+        <translation>该对局日志中没有找到所选模式的已结束对局。</translation>
+    </message>
+    <message>
+        <source>Game log</source>
+        <translation>对局日志</translation>
+    </message>
+</context>
+<context>
+    <name>ReplayStatsResultDialog</name>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1（%2）</translation>
+    </message>
+    <message>
+        <source>Lord &amp; Loyalists</source>
+        <translation>主忠</translation>
+    </message>
+    <message>
+        <source>Landlord</source>
+        <translation>地主</translation>
+    </message>
+    <message>
+        <source>Peasants</source>
+        <translation>农民</translation>
+    </message>
+    <message>
+        <source>%1 %2 (%3/%4)</source>
+        <translation>%1 %2（%3/%4）</translation>
+    </message>
+    <message>
+        <source>Folder: %1
+%2 replay files scanned: %3 games counted, %4 draws, %5 incomplete files skipped.</source>
+        <translation>录像文件夹：%1
+共扫描 %2 个录像文件：统计 %3 局，平局 %4 局，跳过不完整文件 %5 个。</translation>
+    </message>
+    <message>
+        <source>%1 (%2 games)</source>
+        <translation>%1（%2 局）</translation>
+    </message>
+    <message>
+        <source>%1: %2 games counted, %3 draws, %4 invalid records skipped.</source>
+        <translation>%1：统计 %2 局，平局 %3 局，跳过无效记录 %4 条。</translation>
+    </message>
+    <message>
+        <source>Game log folder: %1
+Games counted: %2, draws: %3, invalid records skipped: %4.</source>
+        <translation>对局日志文件夹：%1
+统计 %2 局，平局 %3 局，跳过无效记录 %4 条。</translation>
+    </message>
+    <message>
+        <source>Note: the server game log (etc/winner/games.jsonl) records every finished game once, with the real mode, every seat's true generals (including hidden hegemony generals), human/robot seats and the winner. All-robot games, very early surrenders and 1v1/1v3/XMode games are not recorded.</source>
+        <translation>注：服务端对局日志（etc/winner/games.jsonl）由服务器每局写入一条，包含真实模式、每个座位的真实武将（含国战暗将）、真人/机器人标识和准确的胜负。纯机器人局、开局过早投降的局以及 1v1/1v3/XMode 不记录。</translation>
+    </message>
+    <message>
+        <source>Game Log Folder</source>
+        <translation>对局日志文件夹</translation>
+    </message>
+    <message>
+        <source>Note: every player's client saves its own copy of the same game, so a network game played by several human players is counted once per copy. Replays also do not reliably record which seats were robots.</source>
+        <translation>注：同一场对局中每个玩家的客户端都会各自保存一份录像，因此有多名真人玩家的联机对局会按录像份数重复统计。录像也无法可靠地分辨哪些座位是机器人。</translation>
+    </message>
+    <message>
+        <source>%1: %2 replay files, %3 games counted, %4 draws, %5 incomplete files skipped.</source>
+        <translation>%1：共 %2 个录像文件，统计 %3 局，平局 %4 局，跳过不完整文件 %5 个。</translation>
+    </message>
+    <message>
+        <source>No finished games were found for this mode.</source>
+        <translation>该模式下没有找到已结束的对局。</translation>
+    </message>
+    <message>
+        <source>Win Rate by Camp</source>
+        <translation>各阵营胜率</translation>
+    </message>
+    <message>
+        <source>Camp</source>
+        <translation>阵营</translation>
+    </message>
+    <message>
+        <source>Games</source>
+        <translation>场次</translation>
+    </message>
+    <message>
+        <source>Wins</source>
+        <translation>胜场</translation>
+    </message>
+    <message>
+        <source>Win Rate</source>
+        <translation>胜率</translation>
+    </message>
+    <message>
+        <source>Win Rate by General</source>
+        <translation>人物胜率</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>武将</translation>
+    </message>
+    <message>
+        <source>By Role</source>
+        <translation>身份明细</translation>
+    </message>
+    <message>
+        <source>Export Win Rate Table</source>
+        <translation>导出胜率表</translation>
+    </message>
+    <message>
+        <source>CSV files (*.csv)</source>
+        <translation>CSV 文件 (*.csv)</translation>
+    </message>
+    <message>
+        <source>Cannot write %1:
+%2</source>
+        <translation>无法写入 %1：
+%2</translation>
+    </message>
+    <message>
+        <source>Replay Folder</source>
+        <translation>录像文件夹</translation>
+    </message>
+    <message>
+        <source>Exported At</source>
+        <translation>导出时间</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>模式</translation>
+    </message>
+    <message>
+        <source>Replay Files</source>
+        <translation>录像文件数</translation>
+    </message>
+    <message>
+        <source>Draws</source>
+        <translation>平局</translation>
+    </message>
+    <message>
+        <source>Skipped</source>
+        <translation>跳过</translation>
+    </message>
+    <message>
+        <source>Win rate table exported to:
+%1</source>
+        <translation>胜率表已导出到：
+%1</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Export CSV...</source>
+        <translation>导出 CSV...</translation>
+    </message>
+    <message>
+        <source>Replay Win Rate Statistics</source>
+        <translation>录像胜率统计</translation>
+    </message>
+    <message>
+        <source>Winner Log Folder</source>
+        <translation>胜率日志文件夹</translation>
+    </message>
+    <message>
+        <source>Log Files</source>
+        <translation>日志文件</translation>
+    </message>
+    <message>
+        <source>%1: %2 log files, %3 games counted, %4 draws, %5 invalid records skipped.</source>
+        <translation>%1：共 %2 个日志文件，统计 %3 局，平局 %4 局，跳过无效记录 %5 条。</translation>
+    </message>
+    <message>
+        <source>Winner log folder: %1
+%2 winner log files scanned: %3 games counted, %4 draws, %5 invalid records skipped.</source>
+        <translation>胜率日志文件夹：%1
+共扫描 %2 个日志文件：统计 %3 局，平局 %4 局，跳过无效记录 %5 条。</translation>
+    </message>
+    <message>
+        <source>Note: server winner logs only contain identity games and hegemony games, and robot seats are counted as well. Old hegemony entries where a multi-player winning side was logged as all losses are skipped as invalid. 03_1v2, 04_2v2 and low-seat games appear only once the server records them.</source>
+        <translation>注：服务端胜率日志只记录身份局与国战，机器人座位也计入。旧版国战日志里多人获胜会被记成全败，这类记录已按无效跳过。03_1v2、04_2v2 和低人数局要等服务端开启记录后才会出现。</translation>
+    </message>
+    <message>
+        <source>Version:</source>
+        <translation>版本：</translation>
+    </message>
+    <message>
+        <source>All versions</source>
+        <translation>全部版本</translation>
+    </message>
+    <message>
+        <source>Version: %1</source>
+        <translation>版本：%1</translation>
+    </message>
+    <message>
+        <source>Unknown version</source>
+        <translation>未知版本</translation>
+    </message>
+    <message>
+        <source>Win Rate by Version</source>
+        <translation>各版本胜率</translation>
+    </message>
+    <message>
+        <source>Version</source>
+        <translation>版本</translation>
+    </message>
+    <message>
+        <source>%1 Win Rate</source>
+        <translation>%1胜率</translation>
+    </message>
+    <message>
+        <source>Versions: %1</source>
+        <translation>版本：%1</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <source>Chinese Name</source>
+        <translation>中文名</translation>
+    </message>
+    <message>
+        <source>Chinese or English name</source>
+        <translation>中文名或英文名</translation>
+    </message>
+    <message>
+        <source>Click a column header to sort.</source>
+        <translation>点击表头可排序</translation>
+    </message>
+    <message>
+        <source>English Name</source>
+        <translation>英文名</translation>
+    </message>
+    <message>
+        <source>Filter:</source>
+        <translation>筛选：</translation>
+    </message>
+    <message>
+        <source>Identity</source>
+        <translation>身份</translation>
+    </message>
+    <message>
+        <source>No wins</source>
+        <translation>0 胜</translation>
+    </message>
+    <message>
+        <source>Pick Rate</source>
+        <translation>出场率</translation>
+    </message>
+    <message>
+        <source>Role Tendency</source>
+        <translation>身份倾向</translation>
+    </message>
+    <message>
+        <source>Search:</source>
+        <translation>搜索：</translation>
+    </message>
+    <message>
+        <source>Show only generals who appeared in this role.</source>
+        <translation>只显示以该身份出场过的武将，并按该身份场次从高到低排列</translation>
+    </message>
+    <message>
+        <source>Show only generals with at least this many games.</source>
+        <translation>只显示总计场次不少于该数值的武将</translation>
+    </message>
+    <message>
+        <source>Showing %1 of %2 generals</source>
+        <translation>显示 %1 / %2 名武将</translation>
+    </message>
+    <message>
+        <source>Total</source>
+        <translation>总计</translation>
+    </message>
+    <message>
+        <source>Total Games</source>
+        <translation>总场次</translation>
+    </message>
+    <message>
+        <source>Total games ≥</source>
+        <translation>总计场次≥</translation>
+    </message>
+    <message>
+        <source>Win Rate by Role</source>
+        <translation>身份胜率</translation>
+    </message>
+    <message>
+        <source>Chinese Combo</source>
+        <translation>中文组合</translation>
+    </message>
+    <message>
+        <source>Dual General Combos</source>
+        <translation>双将组合</translation>
+    </message>
+    <message>
+        <source>Earlier</source>
+        <translation>以前</translation>
+    </message>
+    <message>
+        <source>English Combo</source>
+        <translation>英文组合</translation>
+    </message>
+    <message>
+        <source>Faction</source>
+        <translation>势力</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>现在</translation>
+    </message>
+    <message>
+        <source>Pairs count only the two generals held by the same seat in the same game; generals from different games are never combined.</source>
+        <translation>双将组合只统计同一局内同一座位实际搭配的两个武将，不同局的武将不会拼接成组合。</translation>
+    </message>
+    <message>
+        <source>Role games ≥</source>
+        <translation>该身份场次≥</translation>
+    </message>
+    <message>
+        <source>Show only generals who appeared in this role and sort by this role's games.</source>
+        <translation>只显示以该身份出场过的武将，并按该身份场次从高到低排列</translation>
+    </message>
+    <message>
+        <source>Showing %1 of %2 combos</source>
+        <translation>显示 %1 / %2 个组合</translation>
+    </message>
+    <message>
+        <source>Single-general stats count each general once per seat it appeared in.</source>
+        <translation>单将统计按每个座位实际出场的武将各计一场（同座双将分别计入各自的单将战绩）。</translation>
+    </message>
+    <message>
+        <source>Standard Lord</source>
+        <translation>常备主</translation>
+    </message>
+    <message>
+        <source>When a role is selected, only generals with at least this many games in that role are shown.</source>
+        <translation>选择身份后，只显示该身份场次不少于该数值的武将</translation>
+    </message>
+    <message>
+        <source>Win Rate by Single General</source>
+        <translation>单将胜率</translation>
+    </message>
+    <message>
+        <source>to</source>
+        <translation>至</translation>
+    </message>
+    <message>
+        <source>Name, title, romaji, alias or pinyin</source>
+        <translation>名称、称号、罗马字、别名或拼音</translation>
+    </message>
+    <message>
+        <source>&lt;font color=#FFFF33&gt;Part of a name, title, romaji, alias or pinyin is enough. '?' and '*' are available as wildcards.&lt;/font&gt;</source>
+        <translation>&lt;font color=#FFFF33&gt;输入名称、称号、罗马字、别名或拼音的一部分即可，可使用'?'与'*'通配符&lt;/font&gt;</translation>
+    </message>
+    <message>
+        <source>Main Faction</source>
+        <translation>主要势力</translation>
+    </message>
+    <message>
+        <source>The faction this general was played as most often; its games and wins cover every faction it appeared as.</source>
+        <translation>该武将出场次数最多的势力；场次、胜场与胜率为其以各势力出场时的合计。</translation>
+    </message>
+    <message>
+        <source>The faction of the seat holding both generals.</source>
+        <translation>该组合所在座位的势力。</translation>
+    </message>
+    <message>
+        <source>Single-general stats count each general once per seat it appeared in; the faction column shows the faction it was played as most often.</source>
+        <translation>单将统计按每个座位实际出场的武将各计一场（同座双将分别计入各自的单将战绩）；势力一列显示该武将出场次数最多的势力。</translation>
+    </message>
+    <message>
+        <source>Pairs count only the two generals held by the same seat in the same game; generals from different games are never combined, and a pair wins together with its seat's faction.</source>
+        <translation>双将组合只统计同一局内同一座位实际搭配的两个武将，不同局的武将不会拼接成组合；座位所在势力获胜时该组合计一胜。</translation>
+    </message>
+    <message>
+        <source>Name, title, pinyin or alias</source>
+        <translation>名称、称号、拼音或外号</translation>
+    </message>
+    <message>
+        <source>Avg per Game</source>
+        <translation>场均出场</translation>
+    </message>
+    <message>
+        <source>Camp (identity or kingdom) the seats belong to; lord and loyalists are counted together.</source>
+        <translation>座位所属的阵营（身份或势力）；主公与忠臣合并统计。</translation>
+    </message>
+    <message>
+        <source>Finished games with a winner counted in this mode.</source>
+        <translation>该模式下已分出胜负、计入统计的对局数。</translation>
+    </message>
+    <message>
+        <source>Games won by this camp.</source>
+        <translation>该阵营获胜的对局数。</translation>
+    </message>
+    <message>
+        <source>Wins ÷ games.</source>
+        <translation>胜场 ÷ 场次。</translation>
+    </message>
+    <message>
+        <source>Romaji name recorded in replays; the search box also accepts titles, aliases and pinyin.</source>
+        <translation>录像中记录的罗马字名称；搜索框同时支持称号、外号与拼音。</translation>
+    </message>
+    <message>
+        <source>Chinese name from the current language pack.</source>
+        <translation>当前语言包中的中文名。</translation>
+    </message>
+    <message>
+        <source>Finished games in which this general appeared in a seat.</source>
+        <translation>该武将作为某个座位的武将出场的已结束对局数。</translation>
+    </message>
+    <message>
+        <source>Games in which this general's seat won.</source>
+        <translation>该武将所在座位获胜的对局数。</translation>
+    </message>
+    <message>
+        <source>Wins ÷ games; a general that appeared but never won shows 0%.</source>
+        <translation>胜场 ÷ 场次；出场过但从未获胜显示 0%。</translation>
+    </message>
+    <message>
+        <source>Two generals held by the same seat in the same game; the search box also accepts titles, aliases and pinyin of either general.</source>
+        <translation>同一局内同一座位实际搭配的两个武将；搜索框支持任一武将的称号、外号与拼音。</translation>
+    </message>
+    <message>
+        <source>Chinese names of the two generals.</source>
+        <translation>两个武将的中文名。</translation>
+    </message>
+    <message>
+        <source>The faction this combo was played as most often; its games and wins cover every faction it appeared as.</source>
+        <translation>该组合出场次数最多的势力；场次、胜场与胜率为其以各势力出场时的合计。</translation>
+    </message>
+    <message>
+        <source>Games in which one seat held exactly these two generals.</source>
+        <translation>同一座位恰好持有这两个武将的对局数。</translation>
+    </message>
+    <message>
+        <source>Games in which a seat holding this combo won with its faction.</source>
+        <translation>持有该组合的座位所在势力获胜的对局数。</translation>
+    </message>
+    <message>
+        <source>Wins ÷ games; a combo that appeared but never won shows 0%.</source>
+        <translation>胜场 ÷ 场次；出场过但从未获胜显示 0%。</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>列显示</translation>
+    </message>
+    <message>
+        <source>Show or hide whole column groups so the table fits a small screen.</source>
+        <translation>整组显示或隐藏列，方便在小屏幕上完整查看表格。</translation>
+    </message>
+    <message>
+        <source>Show All Columns</source>
+        <translation>显示全部列</translation>
+    </message>
+    <message>
+        <source>Standard Lord: ○ marks a general that can be picked as the lord; blank means it cannot.</source>
+        <translation>常备主：○ 表示该武将可被选为主公，留空表示不是。</translation>
+    </message>
+    <message>
+        <source>Avg per Game = the general's games ÷ all games of this mode. A hegemony game has 8 seats with up to 2 generals each, so values usually fall between 0 and 3 rather than being a share of games.</source>
+        <translation>场均出场 = 该武将总场次 ÷ 该模式总局数。国战每局 8 个座位、每座最多 2 个武将，因此数值通常在 0–3 之间，不是出现在多少比例的对局中。</translation>
+    </message>
+    <message>
+        <source>Pick Rate = games the general appeared in ÷ all games of this mode.</source>
+        <translation>出场率 = 该武将出场过的场次 ÷ 该模式总局数。</translation>
+    </message>
+    <message>
+        <source>%1 — games: games this general appeared as %1 (each seat counts once).</source>
+        <translation>%1 — 场次：该武将以此身份出场的对局数（每个座位计一次）。</translation>
+    </message>
+    <message>
+        <source>%1 — wins: games this general won as %1.</source>
+        <translation>%1 — 胜场：该武将以此身份出场且获胜的对局数。</translation>
+    </message>
+    <message>
+        <source>%1 — win rate: wins ÷ games as %1; a general that appeared but never won shows 0%, one that never appeared stays blank.</source>
+        <translation>%1 — 胜率：以此身份出场的胜场 ÷ 场次；出场过但从未获胜显示 0%，未出场留空。</translation>
+    </message>
+    <message>
+        <source>%1 — role tendency: games as %1 ÷ the general's total games.</source>
+        <translation>%1 — 身份倾向：以此身份出场的场次 ÷ 该武将总场次。</translation>
+    </message>
+    <message>
+        <source>Total games of this general across all roles.</source>
+        <translation>该武将全部身份合计的总场次。</translation>
+    </message>
+    <message>
+        <source>Total wins of this general across all roles.</source>
+        <translation>该武将全部身份合计的总胜场。</translation>
+    </message>
+    <message>
+        <source>Total wins ÷ total games.</source>
+        <translation>总胜场 ÷ 总场次。</translation>
+    </message>
+    <message>
+        <source>Click a column header to sort; hover a column for what it counts.</source>
+        <translation>点击列标题排序；悬停可查看该列的统计口径。</translation>
+    </message>
+    <message>
+        <source>Games with Camp</source>
+        <translation>出场局数</translation>
+    </message>
+    <message>
+        <source>Win Rate when Fielded</source>
+        <translation>出场胜率</translation>
+    </message>
+    <message>
+        <source>Share of All Games</source>
+        <translation>胜场占全部对局</translation>
+    </message>
+    <message>
+        <source>Decisive games in which this camp had at least one seat. The Total row sums the camp appearances.</source>
+        <translation>该阵营有座位出场的已分胜负对局数；总计行是各阵营出场局数之和。</translation>
+    </message>
+    <message>
+        <source>Wins ÷ games with this camp: the share of games this camp won when it appeared.</source>
+        <translation>胜场 ÷ 该阵营出场局数：该阵营出场时赢下的比例。</translation>
+    </message>
+    <message>
+        <source>Wins ÷ all decisive games of the mode: this camp's wins as a share of every counted game.</source>
+        <translation>胜场 ÷ 本模式全部计分的已分胜负对局数：该阵营胜场占所有对局的比例。</translation>
+    </message>
+    <message>
+        <source>%1 Win Rate when Fielded</source>
+        <translation>%1出场胜率</translation>
+    </message>
+    <message>
+        <source>%1 Share of All Games</source>
+        <translation>%1胜场占全部对局</translation>
+    </message>
+    <message>
+        <source>Wins ÷ games of this version in which the camp appeared.</source>
+        <translation>胜场 ÷ 该版本中该阵营出场的对局数。</translation>
+    </message>
+    <message>
+        <source>Wins ÷ all decisive games of this version.</source>
+        <translation>胜场 ÷ 该版本全部计分的已分胜负对局数。</translation>
     </message>
 </context>
 </TS>

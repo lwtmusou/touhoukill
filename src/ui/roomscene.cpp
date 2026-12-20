@@ -3828,7 +3828,7 @@ void RoomScene::saveReplayRecord(const bool auto_save, const bool network_only)
         bool is_network = (human >= 2);
         if (network_only && !is_network)
             return;
-        QString location = Config.value("RecordSavePaths", "records/").toString();
+        QString location = Config.value("RecordSavePath", "records/").toString();
         if (!location.startsWith(":")) {
             location.replace("\\", "/");
             if (!location.endsWith("/"))
