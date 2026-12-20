@@ -8,6 +8,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QBrush>
+#include <QCheckBox>
 #include <QColor>
 #include <QComboBox>
 #include <QCursor>
@@ -24,6 +25,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QHelpEvent>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -57,10 +59,11 @@ QString modeName(const QString &mode)
     return name.isEmpty() ? mode : name;
 }
 
-// Mode name with its key, e.g. "8 players (08p)".
+// Mode name for the statistics window and exported tables. The internal mode
+// key (e.g. "08p") is deliberately not appended.
 QString modeTitle(const QString &mode)
 {
-    return ReplayStatsResultDialog::tr("%1 (%2)").arg(modeName(mode), mode);
+    return modeName(mode);
 }
 
 // Like the reference spreadsheet, rates are whole percentages rounded half to
@@ -330,6 +333,12 @@ QStringList sortedVersionList(const QStringList &keys)
         const bool unknownB = (b == "?");
         if (unknownA != unknownB)
             return unknownB;
+        // Labels with a known release date sort by that date, which keeps
+        // old labels such as V0.80 and V0.8.1 in the right order.
+        const QDate dateA = ReplayStats::releaseDateForVersion(a);
+        const QDate dateB = ReplayStats::releaseDateForVersion(b);
+        if (dateA.isValid() && dateB.isValid() && dateA != dateB)
+            return dateA > dateB;
         return compareVersions(a, b) > 0;
     });
     return list;
@@ -525,14 +534,17 @@ private:
     Qt::SortOrder m_sortOrder;
 };
 
-// Filters the general sheet. With a role selected, both the role filter (the
-// general must have played that role) and the minimum-games threshold apply to
-// that role's own games column; without a role they apply to the total.
+// Filters the general sheet. Every condition is combined with AND: the
+// standard-lord toggle, the role filter (the general must have played that
+// role), the minimum-games threshold and the search text. With a role
+// selected, the threshold applies to that role's own games column; without a
+// role it applies to the total.
 class GeneralFilterProxy : public StatsSortProxy
 {
 public:
     GeneralFilterProxy(int totalGamesColumn, QObject *parent = nullptr)
-        : StatsSortProxy(parent), m_totalGamesColumn(totalGamesColumn), m_roleColumn(-1), m_minGames(0) {}
+        : StatsSortProxy(parent), m_totalGamesColumn(totalGamesColumn), m_roleColumn(-1),
+          m_lordColumn(-1), m_minGames(0), m_standardLordOnly(false) {}
 
     void setSearch(const QString &text)
     {
@@ -549,6 +561,20 @@ public:
         invalidateFilter();
     }
 
+    void setLordColumn(int column)
+    {
+        m_lordColumn = column;
+        invalidateFilter();
+    }
+
+    void setStandardLordOnly(bool only)
+    {
+        if (only == m_standardLordOnly)
+            return;
+        m_standardLordOnly = only;
+        invalidateFilter();
+    }
+
     void setMinGames(int minGames)
     {
         m_minGames = minGames;
@@ -561,6 +587,12 @@ protected:
         const QAbstractItemModel *model = sourceModel();
         if (model == nullptr)
             return false;
+        // The standard-lord column stores 1.0 for a lord and 0.0 otherwise.
+        if (m_standardLordOnly) {
+            if (m_lordColumn < 0
+                || model->index(sourceRow, m_lordColumn, sourceParent).data(SortKeyRole).toDouble() <= 0.0)
+                return false;
+        }
         if (m_roleColumn >= 0) {
             const int roleGames = model->index(sourceRow, m_roleColumn, sourceParent).data(CountRole).toInt();
             if (m_minGames > 0 ? roleGames < m_minGames : roleGames <= 0)
@@ -584,7 +616,9 @@ protected:
 private:
     int m_totalGamesColumn;
     int m_roleColumn;
+    int m_lordColumn;
     int m_minGames;
+    bool m_standardLordOnly;
     QString m_rawSearch;
 };
 
@@ -1338,6 +1372,56 @@ QString csvRow(const QStringList &fields)
     return escaped.join(",") + "\r\n";
 }
 
+// The filter controls of a mode page, captured for exports so exported tables
+// show exactly what the statistics window currently filters to.
+struct ExportFilters
+{
+    QString generalSearch;
+    QString generalRole;     // role key, empty = all roles
+    int generalMinGames;
+    bool generalLordOnly;
+    QString singleSearch;
+    QString pairSearch;
+
+    ExportFilters() : generalMinGames(0), generalLordOnly(false) {}
+};
+
+bool passesGeneralExportFilter(const ReplayGeneralTally &tally, const ExportFilters &filter)
+{
+    if (!filter.generalRole.isEmpty()) {
+        const int roleGames = tally.byRole.value(filter.generalRole).games;
+        if (filter.generalMinGames > 0 ? roleGames < filter.generalMinGames : roleGames <= 0)
+            return false;
+    } else if (filter.generalMinGames > 0 && tally.games < filter.generalMinGames) {
+        return false;
+    }
+    if (filter.generalLordOnly && !isStandardLord(tally.name))
+        return false;
+    const QString search = filter.generalSearch.trimmed();
+    if (!search.isEmpty() && !searchCandidatesMatch(GeneralNameSearch::candidates(tally.name), search))
+        return false;
+    return true;
+}
+
+bool passesSingleExportFilter(const ReplayGeneralTally &tally, const QString &rawSearch)
+{
+    const QString search = rawSearch.trimmed();
+    if (search.isEmpty())
+        return true;
+    return searchCandidatesMatch(GeneralNameSearch::candidates(tally.name), search);
+}
+
+bool passesPairExportFilter(const QString &mode, const ReplayPairTally &pair, const QString &rawSearch)
+{
+    const QString search = rawSearch.trimmed();
+    if (search.isEmpty())
+        return true;
+    QStringList keys = GeneralNameSearch::candidates(pair.first) + GeneralNameSearch::candidates(pair.second);
+    keys << (displayGeneralName(pair.first) + " + " + displayGeneralName(pair.second));
+    keys << (generalLabel(mode, pair.first) + " + " + generalLabel(mode, pair.second));
+    return searchCandidatesMatch(keys, search);
+}
+
 void appendCampCsv(QString *out, const QString &mode, const ReplayModeStats &stats)
 {
     *out += csvRow(QStringList() << ReplayStatsResultDialog::tr("Identity") << ReplayStatsResultDialog::tr("Games with Camp")
@@ -1356,7 +1440,8 @@ void appendCampCsv(QString *out, const QString &mode, const ReplayModeStats &sta
                                  << percentText(totalWins, totalFielded) << percentText(totalWins, stats.games));
 }
 
-void appendGeneralCsv(QString *out, const QString &mode, const ReplayModeStats &stats)
+void appendGeneralCsv(QString *out, const QString &mode, const ReplayModeStats &stats,
+                      const ExportFilters &filter)
 {
     const GeneralTableLayout layout = buildGeneralLayout(mode, stats);
     const bool hegemony = isHegemonyMode(mode);
@@ -1377,6 +1462,8 @@ void appendGeneralCsv(QString *out, const QString &mode, const ReplayModeStats &
     *out += csvRow(header);
 
     foreach (const ReplayGeneralTally &tally, sortedGenerals(stats.generals)) {
+        if (!passesGeneralExportFilter(tally, filter))
+            continue;
         QStringList row;
         row << displayGeneralName(tally.name) << chineseGeneralName(mode, tally.name);
         if (layout.lordColumn >= 0)
@@ -1397,12 +1484,15 @@ void appendGeneralCsv(QString *out, const QString &mode, const ReplayModeStats &
 }
 
 // Hegemony only: single-general table and same-game two-general combos.
-void appendHegemonyCsv(QString *out, const QString &mode, const ReplayModeStats &stats)
+void appendHegemonyCsv(QString *out, const QString &mode, const ReplayModeStats &stats,
+                       const ExportFilters &filter)
 {
     *out += csvRow(QStringList() << ReplayStatsResultDialog::tr("English Name") << ReplayStatsResultDialog::tr("Chinese Name")
                                  << ReplayStatsResultDialog::tr("Main Faction") << ReplayStatsResultDialog::tr("Games")
                                  << ReplayStatsResultDialog::tr("Wins") << ReplayStatsResultDialog::tr("Win Rate"));
     foreach (const ReplayGeneralTally &tally, sortedGenerals(stats.generals)) {
+        if (!passesSingleExportFilter(tally, filter.singleSearch))
+            continue;
         const QString role = mainRoleOf(tally);
         *out += csvRow(QStringList() << displayGeneralName(tally.name) << chineseGeneralName(mode, tally.name) << roleLabel(mode, role)
                                      << QString::number(tally.games) << QString::number(tally.wins)
@@ -1414,11 +1504,894 @@ void appendHegemonyCsv(QString *out, const QString &mode, const ReplayModeStats 
                                  << ReplayStatsResultDialog::tr("Main Faction") << ReplayStatsResultDialog::tr("Games")
                                  << ReplayStatsResultDialog::tr("Wins") << ReplayStatsResultDialog::tr("Win Rate"));
     foreach (const ReplayPairTally &pair, sortedPairs(stats.pairs)) {
+        if (!passesPairExportFilter(mode, pair, filter.pairSearch))
+            continue;
         *out += csvRow(QStringList() << (displayGeneralName(pair.first) + " + " + displayGeneralName(pair.second))
                                      << (generalLabel(mode, pair.first) + " + " + generalLabel(mode, pair.second))
                                      << roleLabel(mode, mainRoleOf(pair)) << QString::number(pair.games)
                                      << QString::number(pair.wins) << percentText(pair.wins, pair.games));
     }
+}
+
+// ---------- flat CSV and Excel export ----------
+
+QString colorHex(const QColor &color)
+{
+    return color.name(QColor::HexRgb).mid(1).toUpper();
+}
+
+QString tintHex(const QColor &color, double colorShare)
+{
+    const int r = qRound(color.red() * colorShare + 255.0 * (1.0 - colorShare));
+    const int g = qRound(color.green() * colorShare + 255.0 * (1.0 - colorShare));
+    const int b = qRound(color.blue() * colorShare + 255.0 * (1.0 - colorShare));
+    return colorHex(QColor(r, g, b));
+}
+
+struct XCell
+{
+    enum Kind { Text, Integer, Decimal, Percent };
+
+    Kind kind;
+    QString text;
+    double value;
+    QString fontColor;   // RRGGBB, empty = default text colour
+    bool bold;
+    int align;           // 0 auto, 1 left, 2 center, 3 right
+
+    XCell() : kind(Text), value(0.0), bold(false), align(0) {}
+
+    static XCell textCell(const QString &text)
+    {
+        XCell cell;
+        cell.kind = Text;
+        cell.text = text;
+        return cell;
+    }
+
+    static XCell intCell(int value)
+    {
+        XCell cell;
+        cell.kind = Integer;
+        cell.value = value;
+        return cell;
+    }
+
+    static XCell decimalCell(double value)
+    {
+        XCell cell;
+        cell.kind = Decimal;
+        cell.value = value;
+        return cell;
+    }
+
+    // Blank when there is nothing to divide by, matching the on-screen tables.
+    static XCell percentCell(int part, int whole)
+    {
+        if (whole <= 0)
+            return XCell();
+        XCell cell;
+        cell.kind = Percent;
+        cell.value = static_cast<double>(part) / whole;
+        return cell;
+    }
+};
+
+// A header group. span == 1 is a normal single header merged over the two
+// header rows; span > 1 puts the title on the first row across span columns and
+// the per-column sub headers (XSheet::header) on the second row.
+struct XGroup
+{
+    QString title;
+    int firstColumn;
+    int span;
+    QString headerFill;
+    QString headerText;
+    QString subFill;
+    QString subText;
+
+    XGroup() : firstColumn(0), span(1) {}
+};
+
+struct XSheet
+{
+    QString name;
+    QString title;
+    QStringList header;       // leaf header text per column
+    QStringList headerFill;   // optional per-column header fill (single-row sheets)
+    QStringList headerText;   // optional per-column header text colour
+    QList<XGroup> groups;     // non-empty => grouped two-row header
+    QList<QList<XCell> > rows;
+    int totalRow;             // index into rows, -1 when none
+
+    XSheet() : totalRow(-1) {}
+};
+
+const char *const kHeaderFill = "3B5876";
+const char *const kHeaderText = "FFFFFF";
+const char *const kTotalFill = "4F5B66";
+const char *const kTotalSubFill = "E8ECF0";
+const char *const kTotalSubText = "2F3A45";
+
+XGroup singleGroup(const QString &title, int column)
+{
+    XGroup group;
+    group.title = title;
+    group.firstColumn = column;
+    group.span = 1;
+    group.headerFill = QString::fromLatin1(kHeaderFill);
+    group.headerText = QString::fromLatin1(kHeaderText);
+    return group;
+}
+
+void applyRoleGroupColors(XGroup *group, const QColor &color)
+{
+    group->headerFill = colorHex(color.darker(118));
+    group->headerText = QString::fromLatin1("FFFFFF");
+    group->subFill = tintHex(color, 0.16);
+    group->subText = colorHex(color.darker(135));
+}
+
+void applyTotalGroupColors(XGroup *group)
+{
+    group->headerFill = QString::fromLatin1(kTotalFill);
+    group->headerText = QString::fromLatin1(kHeaderText);
+    group->subFill = QString::fromLatin1(kTotalSubFill);
+    group->subText = QString::fromLatin1(kTotalSubText);
+}
+
+QList<XCell> totalRowCells(const QList<QString> &texts, const QList<int> &values, const QList<XCell> &extra)
+{
+    QList<XCell> row;
+    row << XCell::textCell(texts.value(0));
+    row[0].bold = true;
+    row[0].align = 1;
+    for (int i = 1; i < texts.size(); ++i) {
+        if (i - 1 < values.size())
+            row << XCell::intCell(values.at(i - 1));
+        else
+            row << extra.value(i - 1 - values.size());
+        row.last().bold = true;
+    }
+    return row;
+}
+
+XSheet buildCampXSheet(const QString &mode, const ReplayModeStats &stats)
+{
+    XSheet sheet;
+    sheet.title = modeTitle(mode) + " · " + ReplayStatsResultDialog::tr("Camp Win Rates");
+    sheet.header << ReplayStatsResultDialog::tr("Identity") << ReplayStatsResultDialog::tr("Games with Camp")
+                 << ReplayStatsResultDialog::tr("Wins") << ReplayStatsResultDialog::tr("Win Rate when Fielded")
+                 << ReplayStatsResultDialog::tr("Share of All Games");
+    int totalWins = 0;
+    int totalFielded = 0;
+    foreach (const QString &camp, sortedCamps(mode, stats.camps)) {
+        const ReplayTally tally = stats.camps.value(camp);
+        totalWins += tally.wins;
+        totalFielded += tally.games;
+        QList<XCell> row;
+        XCell label = XCell::textCell(campLabel(camp));
+        label.fontColor = colorHex(campTextColor(camp));
+        label.bold = true;
+        label.align = 1;
+        row << label << XCell::intCell(tally.games) << XCell::intCell(tally.wins)
+            << XCell::percentCell(tally.wins, tally.games) << XCell::percentCell(tally.wins, stats.games);
+        sheet.rows << row;
+    }
+    sheet.totalRow = sheet.rows.size();
+    QList<XCell> total;
+    XCell totalLabel = XCell::textCell(totalRowText());
+    totalLabel.bold = true;
+    totalLabel.align = 1;
+    total << totalLabel << XCell::intCell(totalFielded) << XCell::intCell(totalWins)
+          << XCell::percentCell(totalWins, totalFielded) << XCell::percentCell(totalWins, stats.games);
+    for (int i = 0; i < total.size(); ++i)
+        total[i].bold = true;
+    sheet.rows << total;
+    return sheet;
+}
+
+XSheet buildGeneralXSheet(const QString &mode, const ReplayModeStats &stats, const ExportFilters &filter)
+{
+    const GeneralTableLayout layout = buildGeneralLayout(mode, stats);
+    const bool hegemony = isHegemonyMode(mode);
+    XSheet sheet;
+    sheet.title = modeTitle(mode) + " · " + ReplayStatsResultDialog::tr("General Win Rates");
+    sheet.header << ReplayStatsResultDialog::tr("English Name") << ReplayStatsResultDialog::tr("Chinese Name");
+    int column = 0;
+    sheet.groups << singleGroup(ReplayStatsResultDialog::tr("English Name"), column++);
+    sheet.groups << singleGroup(ReplayStatsResultDialog::tr("Chinese Name"), column++);
+    if (layout.lordColumn >= 0) {
+        sheet.header << ReplayStatsResultDialog::tr("Standard Lord");
+        sheet.groups << singleGroup(ReplayStatsResultDialog::tr("Standard Lord"), column++);
+    }
+    sheet.header << (hegemony ? ReplayStatsResultDialog::tr("Avg per Game") : ReplayStatsResultDialog::tr("Pick Rate"));
+    sheet.groups << singleGroup(hegemony ? ReplayStatsResultDialog::tr("Avg per Game") : ReplayStatsResultDialog::tr("Pick Rate"),
+                                column++);
+    for (int i = 0; i < layout.roles.size(); ++i) {
+        sheet.header << ReplayStatsResultDialog::tr("Games") << ReplayStatsResultDialog::tr("Wins")
+                     << ReplayStatsResultDialog::tr("Win Rate") << ReplayStatsResultDialog::tr("Role Tendency");
+        XGroup group;
+        group.title = layout.roles.at(i).title;
+        group.firstColumn = column;
+        group.span = 4;
+        applyRoleGroupColors(&group, roleTextColor(layout.roles.at(i).role));
+        sheet.groups << group;
+        column += 4;
+    }
+    const QString total = ReplayStatsResultDialog::tr("Total");
+    sheet.header << ReplayStatsResultDialog::tr("Games") << ReplayStatsResultDialog::tr("Wins")
+                 << ReplayStatsResultDialog::tr("Win Rate");
+    XGroup totalGroup;
+    totalGroup.title = total;
+    totalGroup.firstColumn = column;
+    totalGroup.span = 3;
+    applyTotalGroupColors(&totalGroup);
+    sheet.groups << totalGroup;
+    column += 3;
+
+    foreach (const ReplayGeneralTally &tally, sortedGenerals(stats.generals)) {
+        if (!passesGeneralExportFilter(tally, filter))
+            continue;
+        QList<XCell> row;
+        XCell english = XCell::textCell(displayGeneralName(tally.name));
+        english.align = 1;
+        XCell chinese = XCell::textCell(chineseGeneralName(mode, tally.name));
+        chinese.align = 1;
+        row << english << chinese;
+        if (layout.lordColumn >= 0) {
+            XCell mark = XCell::textCell(isStandardLord(tally.name) ? QString::fromUtf8("○") : QString());
+            mark.align = 2;
+            mark.bold = true;
+            mark.fontColor = QString::fromLatin1("C2840E");
+            row << mark;
+        }
+        if (hegemony)
+            row << XCell::decimalCell(stats.games > 0 ? static_cast<double>(tally.games) / stats.games : 0.0);
+        else
+            row << XCell::percentCell(tally.games, stats.games);
+        for (int i = 0; i < layout.roles.size(); ++i) {
+            const QString hex = colorHex(roleTextColor(layout.roles.at(i).role));
+            const ReplayTally roleTally = tally.byRole.value(layout.roles.at(i).role);
+            XCell games = XCell::intCell(roleTally.games);
+            XCell wins = XCell::intCell(roleTally.wins);
+            XCell rate = XCell::percentCell(roleTally.wins, roleTally.games);
+            XCell tendency = XCell::percentCell(roleTally.games, tally.games);
+            games.fontColor = hex;
+            wins.fontColor = hex;
+            rate.fontColor = hex;
+            tendency.fontColor = hex;
+            row << games << wins << rate << tendency;
+        }
+        XCell totalGames = XCell::intCell(tally.games);
+        XCell totalWins = XCell::intCell(tally.wins);
+        XCell totalRate = XCell::percentCell(tally.wins, tally.games);
+        totalGames.bold = true;
+        totalWins.bold = true;
+        totalRate.bold = true;
+        row << totalGames << totalWins << totalRate;
+        sheet.rows << row;
+    }
+    return sheet;
+}
+
+// Hegemony only: single generals, then same-game two-general combos.
+XSheet buildHegemonySingleXSheet(const QString &mode, const ReplayModeStats &stats, const QString &rawSearch)
+{
+    XSheet sheet;
+    sheet.title = modeTitle(mode) + " · " + ReplayStatsResultDialog::tr("Hegemony Single General Win Rates");
+    sheet.header << ReplayStatsResultDialog::tr("English Name") << ReplayStatsResultDialog::tr("Chinese Name")
+                 << ReplayStatsResultDialog::tr("Main Faction") << ReplayStatsResultDialog::tr("Games")
+                 << ReplayStatsResultDialog::tr("Wins") << ReplayStatsResultDialog::tr("Win Rate");
+    foreach (const ReplayGeneralTally &tally, sortedGenerals(stats.generals)) {
+        if (!passesSingleExportFilter(tally, rawSearch))
+            continue;
+        const QString role = mainRoleOf(tally);
+        QList<XCell> row;
+        XCell english = XCell::textCell(displayGeneralName(tally.name));
+        english.align = 1;
+        XCell chinese = XCell::textCell(chineseGeneralName(mode, tally.name));
+        chinese.align = 1;
+        XCell faction = XCell::textCell(roleLabel(mode, role));
+        faction.fontColor = colorHex(roleTextColor(role));
+        faction.bold = true;
+        faction.align = 2;
+        row << english << chinese << faction << XCell::intCell(tally.games) << XCell::intCell(tally.wins)
+            << XCell::percentCell(tally.wins, tally.games);
+        sheet.rows << row;
+    }
+    return sheet;
+}
+
+XSheet buildHegemonyPairXSheet(const QString &mode, const ReplayModeStats &stats, const QString &rawSearch)
+{
+    XSheet sheet;
+    sheet.title = modeTitle(mode) + " · " + ReplayStatsResultDialog::tr("Hegemony Combo Win Rates");
+    sheet.header << ReplayStatsResultDialog::tr("English Combo") << ReplayStatsResultDialog::tr("Chinese Combo")
+                 << ReplayStatsResultDialog::tr("Main Faction") << ReplayStatsResultDialog::tr("Games")
+                 << ReplayStatsResultDialog::tr("Wins") << ReplayStatsResultDialog::tr("Win Rate");
+    foreach (const ReplayPairTally &pair, sortedPairs(stats.pairs)) {
+        if (!passesPairExportFilter(mode, pair, rawSearch))
+            continue;
+        const QString role = mainRoleOf(pair);
+        QList<XCell> row;
+        XCell english = XCell::textCell(displayGeneralName(pair.first) + " + " + displayGeneralName(pair.second));
+        english.align = 1;
+        XCell chinese = XCell::textCell(generalLabel(mode, pair.first) + " + " + generalLabel(mode, pair.second));
+        chinese.align = 1;
+        XCell faction = XCell::textCell(roleLabel(mode, role));
+        faction.fontColor = colorHex(roleTextColor(role));
+        faction.bold = true;
+        faction.align = 2;
+        row << english << chinese << faction << XCell::intCell(pair.games) << XCell::intCell(pair.wins)
+            << XCell::percentCell(pair.wins, pair.games);
+        sheet.rows << row;
+    }
+    return sheet;
+}
+
+XSheet buildVersionXSheet(const QString &mode, const ReplayModeStats &stats,
+                          const QMap<QString, ReplayModeStats> &versions, const QString &fileCountLabel)
+{
+    XSheet sheet;
+    sheet.title = modeTitle(mode) + " · " + ReplayStatsResultDialog::tr("Version Comparison");
+    const QStringList camps = sortedCamps(mode, stats.camps);
+    sheet.header << ReplayStatsResultDialog::tr("Version") << fileCountLabel << ReplayStatsResultDialog::tr("Games")
+                 << ReplayStatsResultDialog::tr("Draws") << ReplayStatsResultDialog::tr("Skipped");
+    for (int c = 0; c < 5; ++c) {
+        sheet.headerFill << QString::fromLatin1(kHeaderFill);
+        sheet.headerText << QString::fromLatin1(kHeaderText);
+    }
+    foreach (const QString &camp, camps) {
+        const QString fill = colorHex(campTextColor(camp).darker(118));
+        const QString text = QString::fromLatin1(kHeaderText);
+        sheet.header << ReplayStatsResultDialog::tr("%1 Win Rate when Fielded").arg(campLabel(camp))
+                     << ReplayStatsResultDialog::tr("%1 Share of All Games").arg(campLabel(camp));
+        sheet.headerFill << fill << fill;
+        sheet.headerText << text << text;
+    }
+    const QStringList versionOrder = sortedVersions(versions);
+    foreach (const QString &version, versionOrder) {
+        const ReplayModeStats entry = versions.value(version);
+        QList<XCell> row;
+        XCell versionCell = XCell::textCell(versionLabel(version));
+        versionCell.bold = true;
+        row << versionCell << XCell::intCell(entry.files) << XCell::intCell(entry.games)
+            << XCell::intCell(entry.draws) << XCell::intCell(entry.skipped);
+        foreach (const QString &camp, camps) {
+            const QString hex = colorHex(campTextColor(camp));
+            const ReplayTally tally = entry.camps.value(camp);
+            XCell fielded = XCell::percentCell(tally.wins, tally.games);
+            XCell share = XCell::percentCell(tally.wins, entry.games);
+            fielded.fontColor = hex;
+            share.fontColor = hex;
+            row << fielded << share;
+        }
+        sheet.rows << row;
+    }
+    return sheet;
+}
+
+// --- style registry and minimal stored (uncompressed) ZIP writer for .xlsx ---
+
+class XlsxStyles
+{
+public:
+    XlsxStyles();
+
+    int font(bool bold, const QString &color, double size = 10.0);
+    int fill(const QString &rgb);
+    int border(int kind);
+    int xf(int fontId, int fillId, int borderId, int numFmt, int halign);
+
+    QString toXml() const;
+
+private:
+    struct FontSpec { double size; bool bold; QString color; };
+    struct XfSpec { int font; int fill; int border; int numFmt; int halign; };
+
+    QList<FontSpec> m_fonts;
+    QMap<QString, int> m_fontIndex;
+    QList<QString> m_fills;      // RRGGBB; entry 1 is the reserved gray125 pattern
+    QMap<QString, int> m_fillIndex;
+    QList<int> m_borders;
+    QList<XfSpec> m_xfs;
+    QMap<QString, int> m_xfIndex;
+};
+
+XlsxStyles::XlsxStyles()
+{
+    FontSpec base;
+    base.size = 10.0;
+    base.bold = false;
+    m_fonts << base;
+    m_fontIndex.insert(QString::fromLatin1("0|"), 0);
+
+    m_fills << QString();
+    m_fills << QString::fromLatin1("gray125");
+    m_fillIndex.insert(QString::fromLatin1("none"), 0);
+
+    m_borders << 0;
+
+    XfSpec xf0;
+    xf0.font = 0;
+    xf0.fill = 0;
+    xf0.border = 0;
+    xf0.numFmt = 0;
+    xf0.halign = 0;
+    m_xfs << xf0;
+    m_xfIndex.insert(QString::fromLatin1("0|0|0|0|0"), 0);
+}
+
+int XlsxStyles::font(bool bold, const QString &color, double size)
+{
+    const QString key = QString("%1|%2|%3").arg(bold ? 1 : 0).arg(size).arg(color);
+    const QMap<QString, int>::const_iterator it = m_fontIndex.constFind(key);
+    if (it != m_fontIndex.constEnd())
+        return it.value();
+    FontSpec spec;
+    spec.size = size;
+    spec.bold = bold;
+    spec.color = color;
+    m_fonts << spec;
+    const int id = m_fonts.size() - 1;
+    m_fontIndex.insert(key, id);
+    return id;
+}
+
+int XlsxStyles::fill(const QString &rgb)
+{
+    const QString key = rgb.isEmpty() ? QString::fromLatin1("none") : rgb;
+    const QMap<QString, int>::const_iterator it = m_fillIndex.constFind(key);
+    if (it != m_fillIndex.constEnd())
+        return it.value();
+    m_fills << rgb;
+    const int id = m_fills.size() - 1;
+    m_fillIndex.insert(key, id);
+    return id;
+}
+
+int XlsxStyles::border(int kind)
+{
+    const int existing = m_borders.indexOf(kind);
+    if (existing >= 0)
+        return existing;
+    m_borders << kind;
+    return m_borders.size() - 1;
+}
+
+int XlsxStyles::xf(int fontId, int fillId, int borderId, int numFmt, int halign)
+{
+    const QString key = QString("%1|%2|%3|%4|%5").arg(fontId).arg(fillId).arg(borderId).arg(numFmt).arg(halign);
+    const QMap<QString, int>::const_iterator it = m_xfIndex.constFind(key);
+    if (it != m_xfIndex.constEnd())
+        return it.value();
+    XfSpec spec;
+    spec.font = fontId;
+    spec.fill = fillId;
+    spec.border = borderId;
+    spec.numFmt = numFmt;
+    spec.halign = halign;
+    m_xfs << spec;
+    const int id = m_xfs.size() - 1;
+    m_xfIndex.insert(key, id);
+    return id;
+}
+
+QString XlsxStyles::toXml() const
+{
+    QString xml = QString::fromLatin1("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+        "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
+
+    xml += QString("<fonts count=\"%1\">").arg(m_fonts.size());
+    for (int i = 0; i < m_fonts.size(); ++i) {
+        const FontSpec &font = m_fonts.at(i);
+        xml += QString::fromLatin1("<font>");
+        if (font.bold)
+            xml += QString::fromLatin1("<b/>");
+        xml += QString("<sz val=\"%1\"/>").arg(font.size);
+        if (!font.color.isEmpty())
+            xml += QString("<color rgb=\"FF%1\"/>").arg(font.color);
+        xml += QString::fromLatin1("<name val=\"Microsoft YaHei\"/><family val=\"2\"/></font>");
+    }
+    xml += QString::fromLatin1("</fonts>");
+
+    xml += QString("<fills count=\"%1\">").arg(m_fills.size());
+    for (int i = 0; i < m_fills.size(); ++i) {
+        if (i == 0)
+            xml += QString::fromLatin1("<fill><patternFill patternType=\"none\"/></fill>");
+        else if (i == 1)
+            xml += QString::fromLatin1("<fill><patternFill patternType=\"gray125\"/></fill>");
+        else
+            xml += QString("<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF%1\"/><bgColor indexed=\"64\"/></patternFill></fill>")
+                       .arg(m_fills.at(i));
+    }
+    xml += QString::fromLatin1("</fills>");
+
+    xml += QString("<borders count=\"%1\">").arg(m_borders.size());
+    for (int i = 0; i < m_borders.size(); ++i) {
+        const int kind = m_borders.at(i);
+        if (kind == 0) {
+            xml += QString::fromLatin1("<border><left/><right/><top/><bottom/><diagonal/></border>");
+        } else if (kind == 1) {
+            xml += QString::fromLatin1(
+                "<border><left style=\"thin\"><color rgb=\"FFD5DCE3\"/></left>"
+                "<right style=\"thin\"><color rgb=\"FFD5DCE3\"/></right>"
+                "<top style=\"thin\"><color rgb=\"FFD5DCE3\"/></top>"
+                "<bottom style=\"thin\"><color rgb=\"FFD5DCE3\"/></bottom><diagonal/></border>");
+        } else {
+            xml += QString::fromLatin1(
+                "<border><left style=\"thin\"><color rgb=\"FFD5DCE3\"/></left>"
+                "<right style=\"thin\"><color rgb=\"FFD5DCE3\"/></right>"
+                "<top style=\"medium\"><color rgb=\"FF7C8B9A\"/></top>"
+                "<bottom style=\"thin\"><color rgb=\"FFD5DCE3\"/></bottom><diagonal/></border>");
+        }
+    }
+    xml += QString::fromLatin1("</borders>");
+
+    xml += QString::fromLatin1("<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>");
+
+    xml += QString("<cellXfs count=\"%1\">").arg(m_xfs.size());
+    for (int i = 0; i < m_xfs.size(); ++i) {
+        const XfSpec &xfSpec = m_xfs.at(i);
+        xml += QString("<xf numFmtId=\"%1\" fontId=\"%2\" fillId=\"%3\" borderId=\"%4\" xfId=\"0\"")
+                   .arg(xfSpec.numFmt).arg(xfSpec.font).arg(xfSpec.fill).arg(xfSpec.border);
+        if (xfSpec.font != 0)
+            xml += QString::fromLatin1(" applyFont=\"1\"");
+        if (xfSpec.fill != 0)
+            xml += QString::fromLatin1(" applyFill=\"1\"");
+        if (xfSpec.border != 0)
+            xml += QString::fromLatin1(" applyBorder=\"1\"");
+        if (xfSpec.numFmt != 0)
+            xml += QString::fromLatin1(" applyNumberFormat=\"1\"");
+        if (xfSpec.halign != 0) {
+            const char *horizontal = "left";
+            if (xfSpec.halign == 2)
+                horizontal = "center";
+            else if (xfSpec.halign == 3)
+                horizontal = "right";
+            xml += QString::fromLatin1(" applyAlignment=\"1\">");
+            xml += QString("<alignment horizontal=\"%1\" vertical=\"center\"/></xf>").arg(QString::fromLatin1(horizontal));
+        } else {
+            xml += QString::fromLatin1("/>");
+        }
+    }
+    xml += QString::fromLatin1("</cellXfs>");
+    xml += QString::fromLatin1("<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>");
+    xml += QString::fromLatin1("</styleSheet>");
+    return xml;
+}
+
+quint32 xlsxCrc32(const QByteArray &data)
+{
+    static quint32 table[256];
+    static bool ready = false;
+    if (!ready) {
+        for (quint32 i = 0; i < 256; ++i) {
+            quint32 c = i;
+            for (int k = 0; k < 8; ++k)
+                c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+            table[i] = c;
+        }
+        ready = true;
+    }
+    quint32 crc = 0xFFFFFFFFu;
+    for (int i = 0; i < data.size(); ++i)
+        crc = table[(crc ^ static_cast<unsigned char>(data.at(i))) & 0xFF] ^ (crc >> 8);
+    return crc ^ 0xFFFFFFFFu;
+}
+
+void appendLe16(QByteArray &out, quint16 value)
+{
+    out.append(static_cast<char>(value & 0xFF));
+    out.append(static_cast<char>((value >> 8) & 0xFF));
+}
+
+void appendLe32(QByteArray &out, quint32 value)
+{
+    out.append(static_cast<char>(value & 0xFF));
+    out.append(static_cast<char>((value >> 8) & 0xFF));
+    out.append(static_cast<char>((value >> 16) & 0xFF));
+    out.append(static_cast<char>((value >> 24) & 0xFF));
+}
+
+typedef QPair<QString, QByteArray> ZipEntry;
+
+QByteArray makeStoredZip(const QList<ZipEntry> &files)
+{
+    QByteArray out;
+    QList<quint32> offsets;
+    foreach (const ZipEntry &file, files) {
+        const QByteArray name = file.first.toUtf8();
+        const QByteArray data = file.second;
+        const quint32 crc = xlsxCrc32(data);
+        offsets << static_cast<quint32>(out.size());
+        appendLe32(out, 0x04034b50u);
+        appendLe16(out, 20);
+        appendLe16(out, 0);
+        appendLe16(out, 0);
+        appendLe16(out, 0);
+        appendLe16(out, 0x0021);
+        appendLe32(out, crc);
+        appendLe32(out, static_cast<quint32>(data.size()));
+        appendLe32(out, static_cast<quint32>(data.size()));
+        appendLe16(out, static_cast<quint16>(name.size()));
+        appendLe16(out, 0);
+        out.append(name);
+        out.append(data);
+    }
+    const quint32 centralStart = static_cast<quint32>(out.size());
+    QByteArray central;
+    for (int i = 0; i < files.size(); ++i) {
+        const QByteArray name = files.at(i).first.toUtf8();
+        const QByteArray data = files.at(i).second;
+        const quint32 crc = xlsxCrc32(data);
+        appendLe32(central, 0x02014b50u);
+        appendLe16(central, 20);
+        appendLe16(central, 20);
+        appendLe16(central, 0);
+        appendLe16(central, 0);
+        appendLe16(central, 0);
+        appendLe16(central, 0x0021);
+        appendLe32(central, crc);
+        appendLe32(central, static_cast<quint32>(data.size()));
+        appendLe32(central, static_cast<quint32>(data.size()));
+        appendLe16(central, static_cast<quint16>(name.size()));
+        appendLe16(central, 0);
+        appendLe16(central, 0);
+        appendLe16(central, 0);
+        appendLe16(central, 0);
+        appendLe32(central, 0);
+        appendLe32(central, offsets.at(i));
+        central.append(name);
+    }
+    out.append(central);
+    appendLe32(out, 0x06054b50u);
+    appendLe16(out, 0);
+    appendLe16(out, 0);
+    appendLe16(out, static_cast<quint16>(files.size()));
+    appendLe16(out, static_cast<quint16>(files.size()));
+    appendLe32(out, static_cast<quint32>(central.size()));
+    appendLe32(out, centralStart);
+    appendLe16(out, 0);
+    return out;
+}
+
+QString xlsxEscape(const QString &text)
+{
+    QString out;
+    out.reserve(text.size());
+    for (int i = 0; i < text.size(); ++i) {
+        const QChar ch = text.at(i);
+        const ushort u = ch.unicode();
+        if (u < 0x20 && u != '\t' && u != '\n' && u != '\r')
+            continue;
+        switch (u) {
+        case '&': out += "&amp;"; break;
+        case '<': out += "&lt;"; break;
+        case '>': out += "&gt;"; break;
+        case '"': out += "&quot;"; break;
+        default: out += ch; break;
+        }
+    }
+    return out;
+}
+
+QString xlsxColumnName(int column)
+{
+    QString name;
+    int n = column + 1;
+    while (n > 0) {
+        const int rem = (n - 1) % 26;
+        name.prepend(QChar('A' + rem));
+        n = (n - 1) / 26;
+    }
+    return name;
+}
+
+QString sanitizeSheetName(const QString &name)
+{
+    QString result = name;
+    const QString forbidden = "\\/?*[]:";
+    for (int i = 0; i < result.size(); ++i) {
+        if (forbidden.contains(result.at(i)))
+            result[i] = QChar(' ');
+    }
+    result = result.trimmed();
+    if (result.isEmpty())
+        result = QString::fromLatin1("Sheet");
+    if (result.size() > 31)
+        result = result.left(31);
+    return result;
+}
+
+int displayWidth(const QString &text)
+{
+    int width = 0;
+    for (int i = 0; i < text.size(); ++i)
+        width += text.at(i).unicode() >= 0x1100 ? 2 : 1;
+    return width;
+}
+
+QString xlsxTextCellXml(const QString &ref, int style, const QString &text)
+{
+    return QString("<c r=\"%1\" s=\"%2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">%3</t></is></c>")
+        .arg(ref).arg(style).arg(xlsxEscape(text));
+}
+
+QString xlsxNumberCellXml(const QString &ref, int style, const QString &number)
+{
+    return QString("<c r=\"%1\" s=\"%2\"><v>%3</v></c>").arg(ref).arg(style).arg(number);
+}
+
+QByteArray xlsxSheetXml(const XSheet &sheet, XlsxStyles *styles)
+{
+    const int columns = sheet.header.size();
+    const bool grouped = !sheet.groups.isEmpty();
+    const int headerRows = grouped ? 2 : 1;
+    const int dataStart = 2 + headerRows;   // row 1 is the title row
+    const QString lastColumn = xlsxColumnName(columns - 1);
+
+    // Column widths from header and cell text.
+    QVector<int> widths(columns, 8);
+    for (int c = 0; c < columns; ++c) {
+        int width = displayWidth(sheet.header.value(c));
+        if (grouped) {
+            foreach (const XGroup &group, sheet.groups) {
+                if (group.firstColumn == c && group.span == 1)
+                    width = qMax(width, displayWidth(group.title));
+            }
+        }
+        widths[c] = width;
+    }
+    foreach (const QList<XCell> &row, sheet.rows) {
+        for (int c = 0; c < columns && c < row.size(); ++c) {
+            const XCell &cell = row.at(c);
+            int width = 8;
+            if (cell.kind == XCell::Text)
+                width = displayWidth(cell.text);
+            else if (cell.kind == XCell::Decimal)
+                width = 7;
+            if (width > widths[c])
+                widths[c] = width;
+        }
+    }
+
+    // Styles.
+    const int titleStyle = styles->xf(styles->font(true, QString::fromLatin1("FFFFFF"), 13.0),
+                                      styles->fill(QString::fromLatin1("2B4057")), 0, 0, 2);
+    const int dataBorder = styles->border(1);
+    const int totalBorder = styles->border(2);
+    const QString bandFillColor = QString::fromLatin1("F6F9FC");
+    const QString totalFillColor = QString::fromLatin1("EEF3F8");
+
+    QString xml;
+    xml += QString::fromLatin1("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
+    xml += QString::fromLatin1("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
+    xml += QString("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"%1\" topLeftCell=\"A%2\" activePane=\"bottomLeft\" state=\"frozen\"/>"
+                   "<selection pane=\"bottomLeft\" activeCell=\"A%2\" sqref=\"A%2\"/></sheetView></sheetViews>")
+               .arg(dataStart - 1).arg(dataStart);
+    xml += QString::fromLatin1("<cols>");
+    for (int c = 0; c < columns; ++c) {
+        int width = widths.at(c) + 2;
+        if (width < 8)
+            width = 8;
+        if (width > 42)
+            width = 42;
+        xml += QString("<col min=\"%1\" max=\"%1\" width=\"%2\" customWidth=\"1\"/>").arg(c + 1).arg(width);
+    }
+    xml += QString::fromLatin1("</cols><sheetData>");
+
+    QStringList merges;
+
+    // Title row.
+    xml += QString("<row r=\"1\" ht=\"27\" customHeight=\"1\">");
+    xml += xlsxTextCellXml(QString::fromLatin1("A1"), titleStyle, sheet.title);
+    xml += QString::fromLatin1("</row>");
+    merges << (QString::fromLatin1("A1:") + lastColumn + QString::number(1));
+
+    if (grouped) {
+        // Row 2: group titles (single columns merged vertically over both rows).
+        xml += QString("<row r=\"2\" ht=\"22\" customHeight=\"1\">");
+        for (int g = 0; g < sheet.groups.size(); ++g) {
+            const XGroup &group = sheet.groups.at(g);
+            const QString fill = group.headerFill.isEmpty() ? QString::fromLatin1(kHeaderFill) : group.headerFill;
+            const QString text = group.headerText.isEmpty() ? QString::fromLatin1(kHeaderText) : group.headerText;
+            const int style = styles->xf(styles->font(true, text), styles->fill(fill), dataBorder, 0, 2);
+            xml += xlsxTextCellXml(xlsxColumnName(group.firstColumn) + QString::number(2), style, group.title);
+            if (group.span > 1) {
+                const QString first = xlsxColumnName(group.firstColumn);
+                const QString last = xlsxColumnName(group.firstColumn + group.span - 1);
+                merges << (first + QString::fromLatin1("2:") + last + QString::fromLatin1("2"));
+            } else {
+                const QString column = xlsxColumnName(group.firstColumn);
+                merges << (column + QString::fromLatin1("2:") + column + QString::fromLatin1("3"));
+            }
+        }
+        xml += QString::fromLatin1("</row>");
+
+        // Row 3: sub headers of the grouped columns.
+        xml += QString("<row r=\"3\" ht=\"19\" customHeight=\"1\">");
+        for (int g = 0; g < sheet.groups.size(); ++g) {
+            const XGroup &group = sheet.groups.at(g);
+            if (group.span <= 1)
+                continue;
+            const QString subFill = group.subFill.isEmpty() ? QString::fromLatin1(kTotalSubFill) : group.subFill;
+            const QString subText = group.subText.isEmpty() ? QString::fromLatin1(kTotalSubText) : group.subText;
+            const int style = styles->xf(styles->font(true, subText), styles->fill(subFill), dataBorder, 0, 2);
+            for (int k = 0; k < group.span && group.firstColumn + k < columns; ++k) {
+                const int c = group.firstColumn + k;
+                xml += xlsxTextCellXml(xlsxColumnName(c) + QString::number(3), style, sheet.header.value(c));
+            }
+        }
+        xml += QString::fromLatin1("</row>");
+    } else {
+        xml += QString("<row r=\"2\" ht=\"22\" customHeight=\"1\">");
+        for (int c = 0; c < columns; ++c) {
+            const QString fill = sheet.headerFill.value(c, QString::fromLatin1(kHeaderFill));
+            const QString text = sheet.headerText.value(c, QString::fromLatin1(kHeaderText));
+            const int style = styles->xf(styles->font(true, text), styles->fill(fill), dataBorder, 0, 2);
+            xml += xlsxTextCellXml(xlsxColumnName(c) + QString::number(2), style, sheet.header.value(c));
+        }
+        xml += QString::fromLatin1("</row>");
+    }
+
+    // Data rows.
+    for (int r = 0; r < sheet.rows.size(); ++r) {
+        const int rowNumber = dataStart + r;
+        const bool isTotal = (r == sheet.totalRow);
+        const bool band = !isTotal && (r % 2) == 1;
+        xml += QString("<row r=\"%1\" ht=\"19\" customHeight=\"1\">").arg(rowNumber);
+        const QList<XCell> &row = sheet.rows.at(r);
+        for (int c = 0; c < row.size() && c < columns; ++c) {
+            const XCell &cell = row.at(c);
+            if (cell.kind == XCell::Text && cell.text.isEmpty())
+                continue;
+            const bool bold = cell.bold || isTotal;
+            int numFmt = 0;
+            int halign = cell.align;
+            QString number;
+            if (cell.kind == XCell::Integer) {
+                numFmt = 3;   // #,##0
+                number = QString::number(static_cast<qint64>(cell.value));
+            } else if (cell.kind == XCell::Decimal) {
+                numFmt = 2;   // 0.00
+                number = QString::number(cell.value, 'f', 2);
+            } else if (cell.kind == XCell::Percent) {
+                numFmt = 10;  // 0.00%
+                number = QString::number(cell.value, 'g', 12);
+            }
+            if (halign == 0)
+                halign = (cell.kind == XCell::Text) ? 1 : 3;
+            const QString fillColor = isTotal ? totalFillColor : (band ? bandFillColor : QString());
+            const int style = styles->xf(styles->font(bold, cell.fontColor), styles->fill(fillColor),
+                                         isTotal ? totalBorder : dataBorder, numFmt, halign);
+            const QString ref = xlsxColumnName(c) + QString::number(rowNumber);
+            if (cell.kind == XCell::Text)
+                xml += xlsxTextCellXml(ref, style, cell.text);
+            else
+                xml += xlsxNumberCellXml(ref, style, number);
+        }
+        xml += QString::fromLatin1("</row>");
+    }
+    xml += QString::fromLatin1("</sheetData>");
+
+    // Filter buttons on the header row so Excel / WPS users can filter the
+    // rows themselves. The total row stays outside the range so filtering
+    // never hides it.
+    int filterLastRow = dataStart + sheet.rows.size() - 1;
+    if (sheet.totalRow >= 0 && sheet.totalRow == sheet.rows.size() - 1)
+        filterLastRow -= 1;
+    if (filterLastRow >= dataStart) {
+        xml += QString("<autoFilter ref=\"A2:%1%2\"/>").arg(lastColumn).arg(filterLastRow);
+    }
+
+    xml += QString("<mergeCells count=\"%1\">").arg(merges.size());
+    foreach (const QString &range, merges)
+        xml += QString("<mergeCell ref=\"%1\"/>").arg(range);
+    xml += QString::fromLatin1("</mergeCells>");
+    xml += QString::fromLatin1("</worksheet>");
+    return xml.toUtf8();
 }
 
 // ---------- sheet widgets ----------
@@ -1464,10 +2437,30 @@ private:
     QTableView *m_view;
 };
 
+// Spin box for the filter bar: Enter commits the typed value and is consumed
+// here, so it never reaches the dialog and closes it through its default button.
+class StatsSpinBox : public QSpinBox
+{
+public:
+    explicit StatsSpinBox(QWidget *parent = nullptr) : QSpinBox(parent) {}
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+            interpretText();
+            event->accept();
+            return;
+        }
+        QSpinBox::keyPressEvent(event);
+    }
+};
+
 class GeneralSheet : public QWidget
 {
 public:
-    explicit GeneralSheet(const QString &mode, QWidget *parent = nullptr) : QWidget(parent), m_mode(mode)
+    explicit GeneralSheet(const QString &mode, QWidget *parent = nullptr)
+        : QWidget(parent), m_mode(mode), m_lordCheck(nullptr)
     {
         m_layout = buildGeneralLayout(mode, ReplayModeStats());
 
@@ -1505,9 +2498,16 @@ public:
         tools->addWidget(roleLabel);
         tools->addWidget(m_roleCombo);
 
+        if (m_layout.lordColumn >= 0) {
+            m_lordCheck = new QCheckBox(ReplayStatsResultDialog::tr("Standard Lord"), this);
+            m_lordCheck->setObjectName("lordFilterCheck");
+            m_lordCheck->setToolTip(ReplayStatsResultDialog::tr("Show only generals that can be picked as the standard lord."));
+            tools->addWidget(m_lordCheck);
+        }
+
         m_minLabel = new QLabel(ReplayStatsResultDialog::tr("Total games ≥"), this);
         m_minLabel->setObjectName("minGamesLabel");
-        m_minSpin = new QSpinBox(this);
+        m_minSpin = new StatsSpinBox(this);
         m_minSpin->setObjectName("minGamesSpin");
         m_minSpin->setRange(0, 999999);
         m_minSpin->setSingleStep(5);
@@ -1635,9 +2635,34 @@ public:
             m_proxy->setMinGames(value);
             updateCount();
         });
+        if (m_lordCheck != nullptr) {
+            m_proxy->setLordColumn(m_layout.lordColumn);
+            connect(m_lordCheck, &QCheckBox::toggled, this, [this](bool checked) {
+                m_proxy->setStandardLordOnly(checked);
+                updateCount();
+            });
+        }
 
         updateCount();
     }
+
+    QString searchText() const { return m_searchEdit->text(); }
+    QString roleKey() const
+    {
+        const int index = m_roleCombo->currentIndex();
+        if (index < 0)
+            return QString();
+        const int column = m_roleCombo->itemData(index).toInt();
+        if (column < 0)
+            return QString();
+        for (int i = 0; i < m_layout.roles.size(); ++i) {
+            if (m_layout.roles.at(i).firstColumn == column)
+                return m_layout.roles.at(i).role;
+        }
+        return QString();
+    }
+    int minGames() const { return m_minSpin->value(); }
+    bool lordOnly() const { return m_lordCheck != nullptr && m_lordCheck->isChecked(); }
 
     void setStats(const ReplayModeStats &stats)
     {
@@ -1695,6 +2720,7 @@ private:
     GroupedHeaderView *m_header;
     QLineEdit *m_searchEdit;
     QComboBox *m_roleCombo;
+    QCheckBox *m_lordCheck;
     QLabel *m_minLabel;
     QSpinBox *m_minSpin;
     QLabel *m_countLabel;
@@ -1759,6 +2785,8 @@ public:
         });
         updateCount();
     }
+
+    QString searchText() const { return m_searchEdit->text(); }
 
     void setStats(const ReplayModeStats &stats)
     {
@@ -1842,6 +2870,8 @@ public:
         });
         updateCount();
     }
+
+    QString searchText() const { return m_searchEdit->text(); }
 
     void setStats(const ReplayModeStats &stats)
     {
@@ -2014,6 +3044,20 @@ public:
         }
     }
 
+    ExportFilters exportFilters() const
+    {
+        ExportFilters filter;
+        filter.generalSearch = m_generalSheet->searchText();
+        filter.generalRole = m_generalSheet->roleKey();
+        filter.generalMinGames = m_generalSheet->minGames();
+        filter.generalLordOnly = m_generalSheet->lordOnly();
+        if (m_singleSheet != nullptr)
+            filter.singleSearch = m_singleSheet->searchText();
+        if (m_pairSheet != nullptr)
+            filter.pairSearch = m_pairSheet->searchText();
+        return filter;
+    }
+
 private:
     void applyRange(int from, int to)
     {
@@ -2073,6 +3117,14 @@ private:
     VersionSheet *m_versionSheet;
     QLabel *m_emptyLabel;
 };
+
+ExportFilters exportFiltersForMode(const QMap<QString, QWidget *> &pages, const QString &mode)
+{
+    const QWidget *page = pages.value(mode, nullptr);
+    if (page == nullptr)
+        return ExportFilters();
+    return static_cast<const ModePage *>(page)->exportFilters();
+}
 
 // ---------- screen fitting ----------
 
@@ -2628,6 +3680,7 @@ ReplayStatsResultDialog::ReplayStatsResultDialog(const QString &folder, const QS
         summary->setText(tr("Winner log folder: %1\n%2 winner log files scanned: %3 games counted, %4 draws, %5 invalid records skipped.")
                              .arg(QDir::toNativeSeparators(QDir(m_folder).absolutePath()), QString::number(files), QString::number(games),
                                   QString::number(draws), QString::number(skipped)));
+        appendVersionList();
     } else {
         summary->setText(tr("Folder: %1\n%2 replay files scanned: %3 games counted, %4 draws, %5 incomplete files skipped.")
                              .arg(QDir::toNativeSeparators(QDir(m_folder).absolutePath()), QString::number(files), QString::number(games),
@@ -2651,7 +3704,7 @@ ReplayStatsResultDialog::ReplayStatsResultDialog(const QString &folder, const QS
             + "\n" + tr("Version filtering uses the version recorded for each game; older entries without a version are grouped as Unknown version.");
     } else if (m_winnerLog) {
         noteText = tr("Note: server winner logs only contain identity games and hegemony games, and robot seats are counted as well. Old hegemony entries where a multi-player winning side was logged as all losses are skipped as invalid. 03_1v2, 04_2v2 and low-seat games appear only once the server records them.")
-            + "\n" + tr("Winner logs do not record the game version, so they cannot be filtered by version; the server game log (games.jsonl) records it for new games.");
+            + "\n" + tr("Winner logs do not record the game version; versions are assigned from each game's date using the release date of each version (games before the earliest known release or without a date are grouped as Unknown version).");
     } else {
         noteText = tr("Note: every player's client saves its own copy of the same game, so a network game played by several human players is counted once per copy. Replays also do not reliably record which seats were robots.");
     }
@@ -2666,13 +3719,26 @@ ReplayStatsResultDialog::ReplayStatsResultDialog(const QString &folder, const QS
     exportButton->setAutoDefault(false);
     connect(exportButton, SIGNAL(clicked()), this, SLOT(exportCsv()));
 
+    QPushButton *exportFlatButton = new QPushButton(tr("Export Flat CSV..."), this);
+    exportFlatButton->setAutoDefault(false);
+    connect(exportFlatButton, SIGNAL(clicked()), this, SLOT(exportFlatCsv()));
+
+    QPushButton *exportXlsxButton = new QPushButton(tr("Export Excel..."), this);
+    exportXlsxButton->setAutoDefault(false);
+    connect(exportXlsxButton, SIGNAL(clicked()), this, SLOT(exportXlsx()));
+
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Close, this);
     QPushButton *closeButton = buttonBox->button(QDialogButtonBox::Close);
     closeButton->setText(tr("Close"));
-    closeButton->setDefault(true);
+    // Enter in a filter widget must not trigger the dialog's default button
+    // and close the statistics window; the Close button stays clickable only.
+    closeButton->setDefault(false);
+    closeButton->setAutoDefault(false);
     connect(buttonBox, SIGNAL(rejected()), this, SLOT(reject()));
 
     buttonRow->addWidget(exportButton);
+    buttonRow->addWidget(exportFlatButton);
+    buttonRow->addWidget(exportXlsxButton);
     buttonRow->addStretch();
     buttonRow->addWidget(buttonBox);
     layout->addLayout(buttonRow);
@@ -2683,7 +3749,9 @@ ReplayStatsResultDialog::ReplayStatsResultDialog(const QString &folder, const QS
 QWidget *ReplayStatsResultDialog::buildModePage(const QString &mode, const ReplayModeStats &stats,
                                                 const QMap<QString, ReplayModeStats> &versions)
 {
-    return new ModePage(mode, stats, versions, (m_winnerLog ? 1 : (m_gameLog ? 2 : 0)), this);
+    ModePage *page = new ModePage(mode, stats, versions, (m_winnerLog ? 1 : (m_gameLog ? 2 : 0)), this);
+    m_modePages.insert(mode, page);
+    return page;
 }
 
 QString ReplayStatsResultDialog::buildCsv() const
@@ -2700,6 +3768,7 @@ QString ReplayStatsResultDialog::buildCsv() const
 
     foreach (const QString &mode, m_modes) {
         const ReplayModeStats stats = m_stats.value(mode);
+        const ExportFilters filters = exportFiltersForMode(m_modePages, mode);
         out += csvRow(QStringList() << tr("Mode") << modeTitle(mode)
                                     << ((m_winnerLog || m_gameLog) ? tr("Log Files") : tr("Replay Files")) << QString::number(stats.files)
                                     << tr("Games") << QString::number(stats.games) << tr("Draws") << QString::number(stats.draws)
@@ -2708,10 +3777,10 @@ QString ReplayStatsResultDialog::buildCsv() const
 
         appendCampCsv(&out, mode, stats);
         out += "\r\n";
-        appendGeneralCsv(&out, mode, stats);
+        appendGeneralCsv(&out, mode, stats, filters);
         out += "\r\n";
         if (isHegemonyMode(mode)) {
-            appendHegemonyCsv(&out, mode, stats);
+            appendHegemonyCsv(&out, mode, stats, filters);
             out += "\r\n";
         }
 
@@ -2758,15 +3827,205 @@ QString ReplayStatsResultDialog::buildCsv() const
 
             appendCampCsv(&out, mode, entry);
             out += "\r\n";
-            appendGeneralCsv(&out, mode, entry);
+            appendGeneralCsv(&out, mode, entry, filters);
             out += "\r\n";
             if (isHegemonyMode(mode)) {
-                appendHegemonyCsv(&out, mode, entry);
+                appendHegemonyCsv(&out, mode, entry, filters);
                 out += "\r\n";
             }
         }
     }
 
+    return out;
+}
+
+QByteArray ReplayStatsResultDialog::buildXlsx() const
+{
+    const bool logSource = (m_winnerLog || m_gameLog);
+    const QString fileCountLabel = logSource ? tr("Log Files") : tr("Replay Files");
+
+    XSheet overview;
+    overview.name = tr("Summary");
+    overview.title = tr("Win Rate Overview");
+    overview.header << tr("Mode") << fileCountLabel << tr("Games") << tr("Draws") << tr("Skipped");
+    foreach (const QString &mode, m_modes) {
+        const ReplayModeStats stats = m_stats.value(mode);
+        XCell modeCell = XCell::textCell(modeTitle(mode));
+        modeCell.align = 1;
+        QList<XCell> row;
+        row << modeCell << XCell::intCell(stats.files) << XCell::intCell(stats.games)
+            << XCell::intCell(stats.draws) << XCell::intCell(stats.skipped);
+        overview.rows << row;
+    }
+
+    QList<XSheet> sheets;
+    sheets << overview;
+
+    foreach (const QString &mode, m_modes) {
+        const ReplayModeStats stats = m_stats.value(mode);
+        const QString base = modeName(mode);
+        const bool hegemony = isHegemonyMode(mode);
+        const ExportFilters filters = exportFiltersForMode(m_modePages, mode);
+
+        XSheet camp = buildCampXSheet(mode, stats);
+        camp.name = base + "-" + tr("Camp");
+        sheets << camp;
+
+        XSheet general = buildGeneralXSheet(mode, stats, filters);
+        general.name = base + "-" + tr("General");
+        sheets << general;
+
+        if (hegemony) {
+            XSheet single = buildHegemonySingleXSheet(mode, stats, filters.singleSearch);
+            single.name = base + "-" + tr("Single General");
+            sheets << single;
+            XSheet pairs = buildHegemonyPairXSheet(mode, stats, filters.pairSearch);
+            pairs.name = base + "-" + tr("Combo");
+            sheets << pairs;
+        }
+
+        const QMap<QString, ReplayModeStats> versions = m_versionStats.value(mode);
+        if (versions.size() > 1) {
+            XSheet versionSheet = buildVersionXSheet(mode, stats, versions, fileCountLabel);
+            versionSheet.name = base + "-" + tr("Version");
+            sheets << versionSheet;
+        }
+    }
+
+    // Excel limits sheet names to 31 characters and rejects duplicates.
+    QStringList usedNames;
+    for (int i = 0; i < sheets.size(); ++i) {
+        const QString name = sanitizeSheetName(sheets.at(i).name);
+        QString unique = name;
+        int suffix = 2;
+        while (usedNames.contains(unique)) {
+            const QString tail = QString(" (%1)").arg(suffix++);
+            unique = name.left(31 - tail.size()) + tail;
+        }
+        sheets[i].name = unique;
+        usedNames << unique;
+    }
+
+    XlsxStyles styles;
+    QList<QByteArray> sheetXml;
+    for (int i = 0; i < sheets.size(); ++i)
+        sheetXml << xlsxSheetXml(sheets.at(i), &styles);
+
+    QList<ZipEntry> files;
+
+    QString contentTypes = QString::fromLatin1("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+        "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+        "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+        "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+        "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
+        "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>");
+    for (int i = 0; i < sheets.size(); ++i) {
+        contentTypes += QString::fromLatin1("<Override PartName=\"/xl/worksheets/sheet%1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>").arg(i + 1);
+    }
+    contentTypes += QString::fromLatin1("</Types>");
+    files << qMakePair(QString::fromLatin1("[Content_Types].xml"), contentTypes.toUtf8());
+
+    const QString rootRels = QString::fromLatin1("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+        "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>"
+        "</Relationships>");
+    files << qMakePair(QString::fromLatin1("_rels/.rels"), rootRels.toUtf8());
+
+    QString workbook = QString::fromLatin1("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+        "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" "
+        "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets>");
+    for (int i = 0; i < sheets.size(); ++i) {
+        workbook += QString::fromLatin1("<sheet name=\"%1\" sheetId=\"%2\" r:id=\"rId%2\"/>")
+                        .arg(xlsxEscape(sheets.at(i).name)).arg(i + 1);
+    }
+    workbook += QString::fromLatin1("</sheets></workbook>");
+    files << qMakePair(QString::fromLatin1("xl/workbook.xml"), workbook.toUtf8());
+
+    QString workbookRels = QString::fromLatin1("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+    for (int i = 0; i < sheets.size(); ++i) {
+        workbookRels += QString::fromLatin1("<Relationship Id=\"rId%1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet%1.xml\"/>").arg(i + 1);
+    }
+    workbookRels += QString::fromLatin1("<Relationship Id=\"rId%1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>").arg(sheets.size() + 1);
+    workbookRels += QString::fromLatin1("</Relationships>");
+    files << qMakePair(QString::fromLatin1("xl/_rels/workbook.xml.rels"), workbookRels.toUtf8());
+
+    files << qMakePair(QString::fromLatin1("xl/styles.xml"), styles.toXml().toUtf8());
+
+    for (int i = 0; i < sheets.size(); ++i)
+        files << qMakePair(QString::fromLatin1("xl/worksheets/sheet%1.xml").arg(i + 1), sheetXml.at(i));
+
+    return makeStoredZip(files);
+}
+
+QString ReplayStatsResultDialog::buildFlatCsv() const
+{
+    QString out;
+    QStringList header;
+    header << tr("Mode") << tr("Version") << tr("Type") << tr("English Name") << tr("Chinese Name")
+           << tr("Identity") << tr("Standard Lord") << tr("Pick Rate") << tr("Avg per Game")
+           << tr("Games") << tr("Wins") << tr("Win Rate") << tr("Share of All Games");
+    out += csvRow(header);
+
+    foreach (const QString &mode, m_modes) {
+        const QString modeLabel = modeName(mode);
+        const bool hegemony = isHegemonyMode(mode);
+        const bool identity = isIdentityMode(mode);
+        const ExportFilters filters = exportFiltersForMode(m_modePages, mode);
+        const QMap<QString, ReplayModeStats> versions = m_versionStats.value(mode);
+
+        QStringList versionKeys;
+        versionKeys << QString();
+        if (versions.size() > 1) {
+            const QStringList order = sortedVersions(versions);
+            foreach (const QString &version, order) {
+                if (versions.value(version).games > 0)
+                    versionKeys << version;
+            }
+        }
+
+        foreach (const QString &versionKey, versionKeys) {
+            const bool perVersion = !versionKey.isEmpty();
+            const ReplayModeStats stats = perVersion ? versions.value(versionKey) : m_stats.value(mode);
+            const QString versionText = perVersion ? versionLabel(versionKey) : tr("All Versions");
+
+            foreach (const QString &camp, sortedCamps(mode, stats.camps)) {
+                const ReplayTally tally = stats.camps.value(camp);
+                out += csvRow(QStringList() << modeLabel << versionText << tr("Camp") << QString() << QString()
+                                            << campLabel(camp) << QString() << QString() << QString()
+                                            << QString::number(tally.games) << QString::number(tally.wins)
+                                            << percentText(tally.wins, tally.games) << percentText(tally.wins, stats.games));
+            }
+
+            foreach (const ReplayGeneralTally &tally, sortedGenerals(stats.generals)) {
+                if (hegemony ? !passesSingleExportFilter(tally, filters.singleSearch)
+                             : !passesGeneralExportFilter(tally, filters))
+                    continue;
+                out += csvRow(QStringList() << modeLabel << versionText
+                                            << (hegemony ? tr("Hegemony Single General") : tr("General"))
+                                            << displayGeneralName(tally.name) << chineseGeneralName(mode, tally.name)
+                                            << roleLabel(mode, mainRoleOf(tally))
+                                            << ((identity && isStandardLord(tally.name)) ? QString::fromUtf8("○") : QString())
+                                            << (hegemony ? QString() : percentText(tally.games, stats.games))
+                                            << (hegemony ? QString::number(stats.games > 0 ? static_cast<double>(tally.games) / stats.games : 0.0, 'f', 2) : QString())
+                                            << QString::number(tally.games) << QString::number(tally.wins)
+                                            << percentText(tally.wins, tally.games) << QString());
+            }
+
+            if (hegemony) {
+                foreach (const ReplayPairTally &pair, sortedPairs(stats.pairs)) {
+                    if (!passesPairExportFilter(mode, pair, filters.pairSearch))
+                        continue;
+                    out += csvRow(QStringList() << modeLabel << versionText << tr("Hegemony Combo")
+                                                << (displayGeneralName(pair.first) + " + " + displayGeneralName(pair.second))
+                                                << (generalLabel(mode, pair.first) + " + " + generalLabel(mode, pair.second))
+                                                << roleLabel(mode, mainRoleOf(pair)) << QString() << QString() << QString()
+                                                << QString::number(pair.games) << QString::number(pair.wins)
+                                                << percentText(pair.wins, pair.games) << QString());
+                }
+            }
+        }
+    }
     return out;
 }
 
@@ -2790,6 +4049,61 @@ void ReplayStatsResultDialog::exportCsv()
     const QString out = buildCsv();
     file.write("\xEF\xBB\xBF");
     file.write(out.toUtf8());
+    file.close();
+    if (file.error() != QFile::NoError) {
+        QMessageBox::warning(this, windowTitle(), tr("Cannot write %1:\n%2").arg(QDir::toNativeSeparators(filename)).arg(file.errorString()));
+        return;
+    }
+
+    QMessageBox::information(this, windowTitle(), tr("Win rate table exported to:\n%1").arg(QDir::toNativeSeparators(filename)));
+}
+
+void ReplayStatsResultDialog::exportFlatCsv()
+{
+    const QString defaultName = QDir(m_folder).filePath(
+        QString("winrate-flat-%1.csv").arg(QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss")));
+    QString filename = QFileDialog::getSaveFileName(this, tr("Export Win Rate Table"), defaultName, tr("CSV files (*.csv)"));
+    if (filename.isEmpty())
+        return;
+    if (!filename.endsWith(".csv", Qt::CaseInsensitive))
+        filename += ".csv";
+
+    QFile file(filename);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        QMessageBox::warning(this, windowTitle(), tr("Cannot write %1:\n%2").arg(QDir::toNativeSeparators(filename)).arg(file.errorString()));
+        return;
+    }
+
+    // UTF-8 with a BOM so spreadsheet programs pick the right encoding.
+    file.write("\xEF\xBB\xBF");
+    file.write(buildFlatCsv().toUtf8());
+    file.close();
+    if (file.error() != QFile::NoError) {
+        QMessageBox::warning(this, windowTitle(), tr("Cannot write %1:\n%2").arg(QDir::toNativeSeparators(filename)).arg(file.errorString()));
+        return;
+    }
+
+    QMessageBox::information(this, windowTitle(), tr("Win rate table exported to:\n%1").arg(QDir::toNativeSeparators(filename)));
+}
+
+void ReplayStatsResultDialog::exportXlsx()
+{
+    const QString defaultName = QDir(m_folder).filePath(
+        QString("winrate-%1.xlsx").arg(QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss")));
+    QString filename = QFileDialog::getSaveFileName(this, tr("Export Win Rate Table"), defaultName, tr("Excel Workbook (*.xlsx)"));
+    if (filename.isEmpty())
+        return;
+    if (!filename.endsWith(".xlsx", Qt::CaseInsensitive))
+        filename += ".xlsx";
+
+    QFile file(filename);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        QMessageBox::warning(this, windowTitle(), tr("Cannot write %1:\n%2").arg(QDir::toNativeSeparators(filename)).arg(file.errorString()));
+        return;
+    }
+
+    const QByteArray data = buildXlsx();
+    file.write(data);
     file.close();
     if (file.error() != QFile::NoError) {
         QMessageBox::warning(this, windowTitle(), tr("Cannot write %1:\n%2").arg(QDir::toNativeSeparators(filename)).arg(file.errorString()));

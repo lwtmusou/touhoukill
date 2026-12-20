@@ -1965,6 +1965,14 @@
 <context>
     <name>ConfigDialog</name>
     <message>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
         <source>Scan the saved replays and count win rates by mode, camp and general</source>
         <translation>扫描已保存的录像，按模式、阵营和武将统计胜率</translation>
     </message>
@@ -6158,8 +6166,68 @@ Cannot write the update pack.</source>
 <context>
     <name>ReplayStatsResultDialog</name>
     <message>
-        <source>%1 (%2)</source>
-        <translation>%1（%2）</translation>
+        <source>Win Rate Overview</source>
+        <translation>胜率总览</translation>
+    </message>
+    <message>
+        <source>Camp Win Rates</source>
+        <translation>身份/势力胜率</translation>
+    </message>
+    <message>
+        <source>General Win Rates</source>
+        <translation>武将胜率</translation>
+    </message>
+    <message>
+        <source>Version Comparison</source>
+        <translation>版本对比</translation>
+    </message>
+    <message>
+        <source>Hegemony Single General Win Rates</source>
+        <translation>国战单将胜率</translation>
+    </message>
+    <message>
+        <source>Hegemony Combo Win Rates</source>
+        <translation>国战双将胜率</translation>
+    </message>
+    <message>
+        <source>Single General</source>
+        <translation>单将</translation>
+    </message>
+    <message>
+        <source>Combo</source>
+        <translation>双将</translation>
+    </message>
+    <message>
+        <source>Export Flat CSV...</source>
+        <translation>导出单表 CSV...</translation>
+    </message>
+    <message>
+        <source>Export Excel...</source>
+        <translation>导出 Excel...</translation>
+    </message>
+    <message>
+        <source>Excel Workbook (*.xlsx)</source>
+        <translation>Excel 工作簿 (*.xlsx)</translation>
+    </message>
+    <message>
+        <source>All Versions</source>
+        <translation>全部版本</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>汇总</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>类型</translation>
+    </message>
+    <message>
+        <source>Hegemony Single General</source>
+        <translation>国战单将</translation>
+    </message>
+    <message>
+        <source>Hegemony Combo</source>
+        <translation>国战双将</translation>
     </message>
     <message>
         <source>Lord &amp; Loyalists</source>
@@ -6210,8 +6278,8 @@ Games counted: %2, draws: %3, invalid records skipped: %4.</source>
         <translation>版本筛选按每局记录的游戏版本划分；较早未记录版本的条目归入“未知版本”。</translation>
     </message>
     <message>
-        <source>Winner logs do not record the game version, so they cannot be filtered by version; the server game log (games.jsonl) records it for new games.</source>
-        <translation>胜者日志不记录游戏版本，无法按版本筛选；新版服务端写入的对局日志（games.jsonl）会记录版本。</translation>
+        <source>Winner logs do not record the game version; versions are assigned from each game&apos;s date using the release date of each version (games before the earliest known release or without a date are grouped as Unknown version).</source>
+        <translation>胜者日志不记录游戏版本；版本按每局的日期与该版本的发布日期归入（最早已知版本之前的对局或没有日期的对局归为「未知版本」）。</translation>
     </message>
     <message>
         <source>Note: every player's client saves its own copy of the same game, so a network game played by several human players is counted once per copy. Replays also do not reliably record which seats were robots.</source>
@@ -6486,6 +6554,10 @@ Games counted: %2, draws: %3, invalid records skipped: %4.</source>
     <message>
         <source>Standard Lord</source>
         <translation>常备主</translation>
+    </message>
+    <message>
+        <source>Show only generals that can be picked as the standard lord.</source>
+        <translation>只显示可作为常备主的武将</translation>
     </message>
     <message>
         <source>When a role is selected, only generals with at least this many games in that role are shown.</source>

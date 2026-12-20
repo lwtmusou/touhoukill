@@ -2,6 +2,7 @@
 #define _REPLAY_STATS_H
 
 #include <QByteArray>
+#include <QDate>
 #include <QList>
 #include <QMap>
 #include <QString>
@@ -36,6 +37,7 @@ struct ReplayWinnerGame
 {
     QString mode;       // inferred from the seat count and roles; empty if unknown
     QString version;    // version label in the server game log (games.jsonl); empty in old logs
+    QString date;       // yyyy-MM-dd from a winner log's "Date:" line, when known
     bool draw;
     bool questionable;  // no winner and no draw: unreliable result, counted as skipped
     QList<ReplaySeatRecord> seats;
@@ -61,8 +63,17 @@ public:
 
     // Splits a server winner log (etc/winner/YYYYMM.txt or HegYYYYMM.txt) into
     // games. Each "Date:" block is one game; its mode is inferred from the
-    // seat count and the roles. Blocks of unknown modes are left out.
-    static QList<ReplayWinnerGame> parseWinnerLog(const QList<QByteArray> &lines);
+    // seat count and the roles, and its date from the "Date:" header (the year
+    // is taken from the file name when the header has none, hence yearHint).
+    // Blocks of unknown modes are left out.
+    static QList<ReplayWinnerGame> parseWinnerLog(const QList<QByteArray> &lines, int yearHint = 0);
+
+    // Version label ("V0.10.5") in effect on the given date, taken from the
+    // release dates of the versions. Empty before the earliest known release.
+    static QString versionForDate(const QDate &date);
+
+    // Release date of a version label, invalid when the label is not known.
+    static QDate releaseDateForVersion(const QString &version);
 
     // Reads the structured server game log (etc/winner/games.jsonl, one JSON
     // object per finished game). The mode, generals, human/robot flags and

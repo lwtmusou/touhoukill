@@ -86,9 +86,15 @@ public:
 
     // The exported table as CSV text (without the UTF-8 BOM).
     QString buildCsv() const;
+    // One flat table: one row per camp / general / hegemony combo (with BOM added on save).
+    QString buildFlatCsv() const;
+    // Multi-sheet Excel workbook (.xlsx) with real numeric and percentage cells.
+    QByteArray buildXlsx() const;
 
 private slots:
     void exportCsv();
+    void exportFlatCsv();
+    void exportXlsx();
 
 private:
     QWidget *buildModePage(const QString &mode, const ReplayModeStats &stats,
@@ -100,6 +106,7 @@ private:
     QMap<QString, QMap<QString, ReplayModeStats> > m_versionStats;
     bool m_winnerLog;
     bool m_gameLog;
+    QMap<QString, QWidget *> m_modePages;   // filter state carriers per mode, built by buildModePage
 };
 
 #endif

@@ -9,6 +9,7 @@
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QDesktopServices>
+#include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFontDialog>
 #include <QHBoxLayout>
@@ -88,6 +89,11 @@ ConfigDialog::ConfigDialog(QWidget *parent)
     , ui(new Ui::ConfigDialog)
 {
     ui->setupUi(this);
+
+    // QDialogButtonBox takes its standard button labels from the platform theme,
+    // which is not covered by the loaded translations; set them explicitly.
+    ui->buttonBox->button(QDialogButtonBox::Ok)->setText(tr("OK"));
+    ui->buttonBox->button(QDialogButtonBox::Cancel)->setText(tr("Cancel"));
 
     // tab 1
     QString bg_path = Config.value("BackgroundImage").toString();

@@ -151,6 +151,36 @@ QByteArray readImageReplay(const QString &filename)
     return qUncompress(compressed);
 }
 
+// Reads the date at the start of a winner-log block. Current files write
+// "Date: MM/dd hh:mm:ss" (the year comes from the YYYYMM file name); very old
+// files write "Date: MM/dd/yy hh:mm:ss".
+QDate parseWinnerDate(const QString &line, int yearHint)
+{
+    const QString rest = line.mid(5).trimmed();    // after "Date:"
+    const QString datePart = rest.section(' ', 0, 0);
+    const QStringList ymd = datePart.split('/');
+    if (ymd.size() < 2)
+        return QDate();
+
+    bool monthOk = false;
+    bool dayOk = false;
+    const int month = ymd.at(0).toInt(&monthOk);
+    const int day = ymd.at(1).toInt(&dayOk);
+    int year = yearHint;
+    if (ymd.size() >= 3) {
+        bool yearOk = false;
+        year = ymd.at(2).toInt(&yearOk);
+        if (!yearOk)
+            return QDate();
+        if (ymd.at(2).size() <= 2)
+            year += (year < 70) ? 2000 : 1900;
+    }
+    if (!monthOk || !dayOk || year <= 0)
+        return QDate();
+    const QDate date(year, month, day);
+    return date.isValid() ? date : QDate();
+}
+
 } // namespace
 
 QList<QByteArray> ReplayStats::readLines(const QString &filename)
@@ -369,13 +399,15 @@ bool ReplayStats::readGame(const QString &filename, ReplayGameRecord *game)
     return parseGame(lines, game);
 }
 
-QList<ReplayWinnerGame> ReplayStats::parseWinnerLog(const QList<QByteArray> &lines)
+QList<ReplayWinnerGame> ReplayStats::parseWinnerLog(const QList<QByteArray> &lines, int yearHint)
 {
     QList<ReplayWinnerGame> games;
 
-    // First split the file into "Date:" blocks.
+    // First split the file into "Date:" blocks, keeping each header line.
     QList<QStringList> blocks;
+    QStringList blockHeaders;
     QStringList rows;
+    QString header;
     bool inBlock = false;
     foreach (const QByteArray &rawLine, lines) {
         QString line = QString::fromUtf8(rawLine).trimmed();
@@ -384,22 +416,31 @@ QList<ReplayWinnerGame> ReplayStats::parseWinnerLog(const QList<QByteArray> &lin
         if (line.isEmpty())
             continue;
         if (line.startsWith("Date:")) {
-            if (inBlock)
+            if (inBlock) {
                 blocks.append(rows);
+                blockHeaders.append(header);
+            }
             rows.clear();
+            header = line;
             inBlock = true;
         } else if (inBlock) {
             rows.append(line);
         }
     }
-    if (inBlock)
+    if (inBlock) {
         blocks.append(rows);
+        blockHeaders.append(header);
+    }
 
-    foreach (const QStringList &block, blocks) {
+    for (int blockIndex = 0; blockIndex < blocks.size(); ++blockIndex) {
+        const QStringList &block = blocks.at(blockIndex);
         if (block.isEmpty())
             continue;
 
         ReplayWinnerGame game;
+        const QDate date = parseWinnerDate(blockHeaders.at(blockIndex), yearHint);
+        if (date.isValid())
+            game.date = date.toString(Qt::ISODate);
         QMap<QString, int> roleCounts;
         bool hasHegemonyRole = false;
         bool anyWin = false;
@@ -539,6 +580,93 @@ QString ReplayStats::versionFromFilename(const QString &filename)
     return token;
 }
 
+namespace {
+
+struct VersionRelease
+{
+    int year;
+    int month;
+    int day;
+    const char *version;
+};
+
+// Release dates of the versions the game reported as its version name: the
+// return value of Engine::getVersionName up to 2022-09-16, and from then on
+// VERSIONNUMBER / VERSION in QSanguosha.pro. Sorted by release date.
+const VersionRelease kVersionReleases[] = {
+    {2015, 12, 11, "V0.7"},
+    {2015, 12, 12, "V0.70"},
+    {2016, 1, 8, "V0.80"},
+    {2016, 1, 23, "V0.71"},
+    {2016, 1, 24, "V0.80"},
+    {2016, 3, 19, "V0.80alpha"},
+    {2016, 7, 27, "V0.80beta"},
+    {2016, 12, 10, "V0.80"},
+    {2017, 1, 15, "V0.8.1"},
+    {2017, 2, 20, "V0.8.2"},
+    {2017, 3, 25, "V0.8.3"},
+    {2017, 5, 7, "V0.8.4"},
+    {2017, 5, 29, "V0.8.5"},
+    {2017, 8, 14, "V0.8.6"},
+    {2017, 11, 25, "V0.8.7"},
+    {2018, 2, 10, "V0.8.8"},
+    {2018, 4, 14, "V0.8.9"},
+    {2018, 9, 2, "V0.8.10"},
+    {2018, 10, 8, "V0.8.11"},
+    {2018, 11, 11, "V0.8.12"},
+    {2018, 12, 8, "V0.8.13"},
+    {2018, 12, 12, "V0.9.0"},
+    {2018, 12, 25, "V0.9.1"},
+    {2019, 2, 3, "V0.9.2"},
+    {2019, 8, 30, "V0.9.3"},
+    {2019, 10, 11, "V0.9.4"},
+    {2020, 3, 15, "V0.9.5"},
+    {2020, 3, 31, "V0.9.6"},
+    {2020, 9, 13, "V0.9.7"},
+    {2020, 9, 26, "V0.9.8"},
+    {2020, 10, 29, "V0.9.9"},
+    {2020, 12, 12, "V0.10.0"},
+    {2021, 2, 21, "V0.10.1"},
+    {2021, 3, 30, "V0.10.2"},
+    {2021, 10, 6, "V0.10.3"},
+    {2022, 3, 27, "V0.10.4"},
+    {2022, 3, 27, "V0.10.5"},
+    {2022, 9, 16, "V0.10.7"},
+    {2022, 12, 11, "V0.10.8"},
+    {2024, 7, 21, "V0.10.9"},
+    {2024, 7, 27, "V0.10.10"},
+    {2025, 7, 5, "V0.10.11"}
+};
+
+} // namespace
+
+QString ReplayStats::versionForDate(const QDate &date)
+{
+    if (!date.isValid())
+        return QString();
+
+    QString version;
+    const int count = static_cast<int>(sizeof(kVersionReleases) / sizeof(kVersionReleases[0]));
+    for (int i = 0; i < count; ++i) {
+        const VersionRelease &release = kVersionReleases[i];
+        if (QDate(release.year, release.month, release.day) > date)
+            break;
+        version = QString::fromLatin1(release.version);
+    }
+    return version;
+}
+
+QDate ReplayStats::releaseDateForVersion(const QString &version)
+{
+    const int count = static_cast<int>(sizeof(kVersionReleases) / sizeof(kVersionReleases[0]));
+    for (int i = 0; i < count; ++i) {
+        const VersionRelease &release = kVersionReleases[i];
+        if (version == QLatin1String(release.version))
+            return QDate(release.year, release.month, release.day);
+    }
+    return QDate();
+}
+
 QString ReplayStats::campOf(const QString &mode, const QString &role)
 {
     if (mode == "03_1v2") {
@@ -611,26 +739,62 @@ bool ReplayStatsCollector::addFile(const QString &filename)
     return true;
 }
 
+namespace {
+
+// The year of a winner log file name: YYYYMM.txt (current) or YYYYMMDD.txt
+// (2016-2017 files), optionally prefixed with "Heg". 0 when the name does not
+// have one of these forms.
+int winnerLogYear(const QString &filename)
+{
+    QString base = QFileInfo(filename).completeBaseName();
+    if (base.startsWith("Heg", Qt::CaseInsensitive))
+        base = base.mid(3);
+    if (base.size() != 6 && base.size() != 8)
+        return 0;
+    for (int i = 0; i < base.size(); ++i) {
+        if (!base.at(i).isDigit())
+            return 0;
+    }
+    return base.left(4).toInt();
+}
+
+} // namespace
+
 bool ReplayStatsCollector::addWinnerFile(const QString &filename)
 {
     QFile file(filename);
     if (!file.open(QIODevice::ReadOnly))
         return false;
 
-    const QList<ReplayWinnerGame> games = ReplayStats::parseWinnerLog(file.readAll().split('\n'));
+    const QList<ReplayWinnerGame> games =
+        ReplayStats::parseWinnerLog(file.readAll().split('\n'), winnerLogYear(filename));
     QSet<QString> touchedModes;
+    QMap<QString, QSet<QString> > touchedVersions;
     foreach (const ReplayWinnerGame &game, games) {
         if (game.mode.isEmpty() || !m_stats.contains(game.mode))
             continue;
         addWinnerGame(game, m_stats[game.mode]);
+        // Winner logs have no version field either. Use the game date: the
+        // version is the latest one released on or before that day. A block
+        // without a usable date (or before the first known release) is
+        // grouped as unknown.
+        const QDate date = QDate::fromString(game.date, Qt::ISODate);
+        QString version = ReplayStats::versionForDate(date);
+        if (version.isEmpty())
+            version = "?";
+        addWinnerGame(game, m_versionStats[game.mode][version]);
         touchedModes.insert(game.mode);
+        touchedVersions[game.mode].insert(version);
     }
 
     if (touchedModes.isEmpty())
         return false;
 
-    foreach (const QString &mode, touchedModes)
+    foreach (const QString &mode, touchedModes) {
         m_stats[mode].files++;
+        foreach (const QString &version, touchedVersions.value(mode))
+            m_versionStats[mode][version].files++;
+    }
     ++m_scannedFiles;
     return true;
 }
