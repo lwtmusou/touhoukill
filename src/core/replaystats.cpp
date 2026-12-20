@@ -475,6 +475,7 @@ QList<ReplayWinnerGame> ReplayStats::parseGameLog(const QList<QByteArray> &lines
 
         ReplayWinnerGame game;
         game.mode = mode;
+        game.version = object.value("version").toString().trimmed();
         game.draw = object.value("draw").toBool(false) || object.value("winner").toString() == ".";
         bool anyWin = false;
         bool valid = true;
@@ -642,18 +643,26 @@ bool ReplayStatsCollector::addGameLogFile(const QString &filename)
 
     const QList<ReplayWinnerGame> games = ReplayStats::parseGameLog(file.readAll().split('\n'));
     QSet<QString> touchedModes;
+    QMap<QString, QSet<QString> > touchedVersions;
     foreach (const ReplayWinnerGame &game, games) {
         if (game.mode.isEmpty() || !m_stats.contains(game.mode))
             continue;
         addWinnerGame(game, m_stats[game.mode]);
+        // Older game-log lines have no version; group them as unknown.
+        const QString version = game.version.isEmpty() ? QString("?") : game.version;
+        addWinnerGame(game, m_versionStats[game.mode][version]);
         touchedModes.insert(game.mode);
+        touchedVersions[game.mode].insert(version);
     }
 
     if (touchedModes.isEmpty())
         return false;
 
-    foreach (const QString &mode, touchedModes)
+    foreach (const QString &mode, touchedModes) {
         m_stats[mode].files++;
+        foreach (const QString &version, touchedVersions.value(mode))
+            m_versionStats[mode][version].files++;
+    }
     ++m_scannedFiles;
     return true;
 }

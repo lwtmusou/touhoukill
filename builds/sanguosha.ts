@@ -6206,6 +6206,14 @@ Games counted: %2, draws: %3, invalid records skipped: %4.</source>
         <translation>对局日志文件夹</translation>
     </message>
     <message>
+        <source>Version filtering uses the version recorded for each game; older entries without a version are grouped as Unknown version.</source>
+        <translation>版本筛选按每局记录的游戏版本划分；较早未记录版本的条目归入“未知版本”。</translation>
+    </message>
+    <message>
+        <source>Winner logs do not record the game version, so they cannot be filtered by version; the server game log (games.jsonl) records it for new games.</source>
+        <translation>胜者日志不记录游戏版本，无法按版本筛选；新版服务端写入的对局日志（games.jsonl）会记录版本。</translation>
+    </message>
+    <message>
         <source>Note: every player's client saves its own copy of the same game, so a network game played by several human players is counted once per copy. Replays also do not reliably record which seats were robots.</source>
         <translation>注：同一场对局中每个玩家的客户端都会各自保存一份录像，因此有多名真人玩家的联机对局会按录像份数重复统计。录像也无法可靠地分辨哪些座位是机器人。</translation>
     </message>

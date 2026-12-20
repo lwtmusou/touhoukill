@@ -8749,6 +8749,7 @@ void Room::saveWinnerTable(const QString &winner, bool isSurrender)
     QJsonObject game;
     game.insert("time", time.toString("yyyy-MM-dd hh:mm:ss"));
     game.insert("mode", gameMode);
+    game.insert("version", Sanguosha->getVersionName());
     game.insert("winner", winner);
     game.insert("draw", draw);
     game.insert("surrender", isSurrender);

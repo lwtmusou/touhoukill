@@ -35,6 +35,7 @@ struct ReplayGameRecord
 struct ReplayWinnerGame
 {
     QString mode;       // inferred from the seat count and roles; empty if unknown
+    QString version;    // version label in the server game log (games.jsonl); empty in old logs
     bool draw;
     bool questionable;  // no winner and no draw: unreliable result, counted as skipped
     QList<ReplaySeatRecord> seats;
@@ -151,8 +152,9 @@ public:
     QStringList selectedModes() const { return m_modes; }
     QMap<QString, ReplayModeStats> stats() const { return m_stats; }
     // Per-mode stats split by replay version (mode -> version -> stats). The
-    // key "?" collects replays whose version could not be determined; winner
-    // logs have no versions and leave this map empty.
+    // key "?" collects entries whose version could not be determined. Legacy
+    // winner text logs carry no version and leave this map empty; the server
+    // game log is split by the version recorded in each line.
     QMap<QString, QMap<QString, ReplayModeStats> > versionStats() const { return m_versionStats; }
     // Files (replays or winner logs) that contributed to the selected modes.
     int scannedFiles() const { return m_scannedFiles; }

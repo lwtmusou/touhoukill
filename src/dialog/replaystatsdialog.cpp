@@ -1269,14 +1269,16 @@ void fillHegemonyPairModel(QStandardItemModel *model, const QString &mode, const
 }
 
 void fillVersionModel(QStandardItemModel *model, const QString &mode, const ReplayModeStats &allStats,
-                      const QStringList &versionOrder, const QMap<QString, ReplayModeStats> &versions)
+                      const QStringList &versionOrder, const QMap<QString, ReplayModeStats> &versions,
+                      int sourceKind)
 {
     const QStringList camps = sortedCamps(mode, allStats.camps);
 
     model->clear();
     model->setColumnCount(5 + camps.size() * 2);
     QStringList headers;
-    headers << ReplayStatsResultDialog::tr("Version") << ReplayStatsResultDialog::tr("Replay Files")
+    headers << ReplayStatsResultDialog::tr("Version")
+            << (sourceKind == 0 ? ReplayStatsResultDialog::tr("Replay Files") : ReplayStatsResultDialog::tr("Log Files"))
             << ReplayStatsResultDialog::tr("Games") << ReplayStatsResultDialog::tr("Draws")
             << ReplayStatsResultDialog::tr("Skipped");
     for (int column = 0; column < headers.size(); ++column)
@@ -1870,7 +1872,8 @@ private:
 class VersionSheet : public QWidget
 {
 public:
-    explicit VersionSheet(const QString &mode, QWidget *parent = nullptr) : QWidget(parent), m_mode(mode)
+    explicit VersionSheet(const QString &mode, int sourceKind, QWidget *parent = nullptr)
+        : QWidget(parent), m_mode(mode), m_sourceKind(sourceKind)
     {
         QVBoxLayout *layout = new QVBoxLayout(this);
         layout->setContentsMargins(0, 6, 0, 0);
@@ -1891,13 +1894,14 @@ public:
     void setStats(const ReplayModeStats &allStats, const QStringList &versionOrder,
                   const QMap<QString, ReplayModeStats> &versions)
     {
-        fillVersionModel(m_model, m_mode, allStats, versionOrder, versions);
+        fillVersionModel(m_model, m_mode, allStats, versionOrder, versions, m_sourceKind);
         m_view->sortByColumn(0, Qt::AscendingOrder);
         m_view->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     }
 
 private:
     QString m_mode;
+    int m_sourceKind;
     QStandardItemModel *m_model;
     StatsSortProxy *m_proxy;
     QTableView *m_view;
@@ -1923,7 +1927,7 @@ public:
 
         QHBoxLayout *topRow = new QHBoxLayout;
         topRow->setSpacing(6);
-        if (m_sourceKind == 0 && versionCount > 1) {
+        if (versionCount > 1) {
             QLabel *versionFieldLabel = new QLabel(ReplayStatsResultDialog::tr("Version:"), this);
             m_fromCombo = new QComboBox(this);
             m_fromCombo->setObjectName("versionFromCombo");
@@ -1942,7 +1946,7 @@ public:
             topRow->addWidget(m_fromCombo);
             topRow->addWidget(toLabel);
             topRow->addWidget(m_toCombo);
-        } else if (m_sourceKind == 0 && versionCount == 1) {
+        } else if (versionCount == 1) {
             topRow->addWidget(new QLabel(ReplayStatsResultDialog::tr("Version: %1").arg(versionLabel(m_versionOrder.first())), this));
         }
         m_headline = new QLabel(this);
@@ -1964,8 +1968,8 @@ public:
             m_pairSheet = new HegemonyPairSheet(mode, this);
             m_sheetTabs->addTab(m_pairSheet, ReplayStatsResultDialog::tr("Dual General Combos"));
         }
-        if (m_sourceKind == 0 && versionCount > 1) {
-            m_versionSheet = new VersionSheet(mode, this);
+        if (versionCount > 1) {
+            m_versionSheet = new VersionSheet(mode, m_sourceKind, this);
             m_sheetTabs->addTab(m_versionSheet, ReplayStatsResultDialog::tr("Win Rate by Version"));
         }
         // The general table is the main sheet, like the second tab of the
@@ -2607,10 +2611,19 @@ ReplayStatsResultDialog::ReplayStatsResultDialog(const QString &folder, const QS
     summary->setWordWrap(true);
     summary->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     summary->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto appendVersionList = [&summary, &allVersions]() {
+        if (allVersions.isEmpty())
+            return;
+        QStringList labels;
+        foreach (const QString &version, allVersions)
+            labels.append(versionLabel(version));
+        summary->setText(summary->text() + "\n" + tr("Versions: %1").arg(labels.join(", ")));
+    };
     if (m_gameLog) {
         summary->setText(tr("Game log folder: %1\nGames counted: %2, draws: %3, invalid records skipped: %4.")
                              .arg(QDir::toNativeSeparators(QDir(m_folder).absolutePath()), QString::number(games),
                                   QString::number(draws), QString::number(skipped)));
+        appendVersionList();
     } else if (m_winnerLog) {
         summary->setText(tr("Winner log folder: %1\n%2 winner log files scanned: %3 games counted, %4 draws, %5 invalid records skipped.")
                              .arg(QDir::toNativeSeparators(QDir(m_folder).absolutePath()), QString::number(files), QString::number(games),
@@ -2619,12 +2632,7 @@ ReplayStatsResultDialog::ReplayStatsResultDialog(const QString &folder, const QS
         summary->setText(tr("Folder: %1\n%2 replay files scanned: %3 games counted, %4 draws, %5 incomplete files skipped.")
                              .arg(QDir::toNativeSeparators(QDir(m_folder).absolutePath()), QString::number(files), QString::number(games),
                                   QString::number(draws), QString::number(skipped)));
-        if (!allVersions.isEmpty()) {
-            QStringList labels;
-            foreach (const QString &version, allVersions)
-                labels.append(versionLabel(version));
-            summary->setText(summary->text() + "\n" + tr("Versions: %1").arg(labels.join(", ")));
-        }
+        appendVersionList();
     }
     layout->addWidget(summary);
 
@@ -2639,9 +2647,11 @@ ReplayStatsResultDialog::ReplayStatsResultDialog(const QString &folder, const QS
 
     QString noteText;
     if (m_gameLog) {
-        noteText = tr("Note: the server game log (etc/winner/games.jsonl) records every finished game once, with the real mode, every seat's true generals (including hidden hegemony generals), human/robot seats and the winner. All-robot games, very early surrenders and 1v1/1v3/XMode games are not recorded.");
+        noteText = tr("Note: the server game log (etc/winner/games.jsonl) records every finished game once, with the real mode, every seat's true generals (including hidden hegemony generals), human/robot seats and the winner. All-robot games, very early surrenders and 1v1/1v3/XMode games are not recorded.")
+            + "\n" + tr("Version filtering uses the version recorded for each game; older entries without a version are grouped as Unknown version.");
     } else if (m_winnerLog) {
-        noteText = tr("Note: server winner logs only contain identity games and hegemony games, and robot seats are counted as well. Old hegemony entries where a multi-player winning side was logged as all losses are skipped as invalid. 03_1v2, 04_2v2 and low-seat games appear only once the server records them.");
+        noteText = tr("Note: server winner logs only contain identity games and hegemony games, and robot seats are counted as well. Old hegemony entries where a multi-player winning side was logged as all losses are skipped as invalid. 03_1v2, 04_2v2 and low-seat games appear only once the server records them.")
+            + "\n" + tr("Winner logs do not record the game version, so they cannot be filtered by version; the server game log (games.jsonl) records it for new games.");
     } else {
         noteText = tr("Note: every player's client saves its own copy of the same game, so a network game played by several human players is counted once per copy. Replays also do not reliably record which seats were robots.");
     }
@@ -2705,17 +2715,18 @@ QString ReplayStatsResultDialog::buildCsv() const
             out += "\r\n";
         }
 
-        if (m_winnerLog || m_gameLog)
-            continue;
         const QMap<QString, ReplayModeStats> versions = m_versionStats.value(mode);
         const QStringList versionOrder = sortedVersions(versions);
         if (versionOrder.size() <= 1)
             continue;
 
+        const bool logSource = (m_winnerLog || m_gameLog);
+        const QString fileCountLabel = logSource ? tr("Log Files") : tr("Replay Files");
+
         // One summary row per version with both camp win rate figures of that version.
         const QStringList camps = sortedCamps(mode, stats.camps);
         QStringList headers;
-        headers << tr("Version") << tr("Replay Files") << tr("Games") << tr("Draws") << tr("Skipped");
+        headers << tr("Version") << fileCountLabel << tr("Games") << tr("Draws") << tr("Skipped");
         foreach (const QString &camp, camps)
             headers << tr("%1 Win Rate when Fielded").arg(campLabel(camp))
                     << tr("%1 Share of All Games").arg(campLabel(camp));
@@ -2736,7 +2747,7 @@ QString ReplayStatsResultDialog::buildCsv() const
         // Then the full camp and general tables of every version.
         foreach (const QString &version, versionOrder) {
             const ReplayModeStats entry = versions.value(version);
-            out += csvRow(QStringList() << tr("Version") << versionLabel(version) << tr("Replay Files") << QString::number(entry.files)
+            out += csvRow(QStringList() << tr("Version") << versionLabel(version) << fileCountLabel << QString::number(entry.files)
                                         << tr("Games") << QString::number(entry.games) << tr("Draws") << QString::number(entry.draws)
                                         << tr("Skipped") << QString::number(entry.skipped));
             if (entry.games == 0) {
