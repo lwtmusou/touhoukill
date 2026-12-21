@@ -6763,5 +6763,25 @@ Games counted: %2, draws: %3, invalid records skipped: %4.</source>
         <source>Wins ÷ all decisive games of this version.</source>
         <translation>胜场 ÷ 该版本全部计分的已分胜负对局数。</translation>
     </message>
+    <message>
+        <source>No.</source>
+        <translation>序号</translation>
+    </message>
+    <message>
+        <source>Row number in the table as currently shown; it updates when rows are searched, filtered or sorted.</source>
+        <translation>当前显示表格中的行号；搜索、筛选或排序后会随行位置更新。</translation>
+    </message>
+    <message>
+        <source>Locate</source>
+        <translation>定位</translation>
+    </message>
+    <message>
+        <source>Locate the matching row in the full table; left click for the next match, right click for the previous one.</source>
+        <translation>在全表中定位匹配的行；左键查找下一个，右键查找上一个。</translation>
+    </message>
+    <message>
+        <source>No matching row found.</source>
+        <translation>未找到匹配的行。</translation>
+    </message>
 </context>
 </TS>

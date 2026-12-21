@@ -84,6 +84,11 @@ public:
     // Canonical mode key: the legacy "hegemony_8" becomes "hegemony_08".
     static QString normalizeMode(const QString &mode);
 
+    // Canonical general name used by the statistics: old names of renamed
+    // generals map to the current name, and removed generals return an empty
+    // string so they are left out of every tally.
+    static QString canonicalGeneralName(const QString &name);
+
     // Version label carried by an auto-saved replay file name, e.g. "V0.10.7"
     // from "V0.10.7 古明地恋(反贼)-20210123222713.txt". Empty when the
     // name does not start with a version token.

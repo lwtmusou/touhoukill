@@ -31,6 +31,7 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPolygonF>
 #include <QProgressDialog>
@@ -48,6 +49,7 @@
 #include <QVBoxLayout>
 #include <QVector>
 #include <algorithm>
+#include <functional>
 
 namespace {
 
@@ -214,13 +216,13 @@ int campOrder(const QString &mode, const QString &camp)
         if (camp == "rebel")
             return 1;
     } else if (isHegemonyMode(mode)) {
-        if (camp == "wei")
+        if (camp == "wu")
             return 0;
         if (camp == "shu")
             return 1;
-        if (camp == "wu")
-            return 2;
         if (camp == "qun")
+            return 2;
+        if (camp == "wei")
             return 3;
         if (camp == "careerist")
             return 4;
@@ -239,7 +241,7 @@ int campOrder(const QString &mode, const QString &camp)
 int roleOrder(const QString &role)
 {
     static const char *const order[] = {"lord", "landlord", "loyalist", "rebel", "peasant",
-                                        "renegade", "wei", "shu", "wu", "qun", "careerist"};
+                                        "renegade", "wu", "shu", "qun", "wei", "careerist"};
     const int count = static_cast<int>(sizeof(order) / sizeof(order[0]));
     for (int i = 0; i < count; ++i) {
         if (role == order[i])
@@ -498,16 +500,39 @@ class StatsSortProxy : public QSortFilterProxyModel
 {
 public:
     explicit StatsSortProxy(QObject *parent = nullptr)
-        : QSortFilterProxyModel(parent), m_pinnedLastRow(-1), m_sortOrder(Qt::AscendingOrder) {}
+        : QSortFilterProxyModel(parent), m_serialColumn(0), m_sortColumn(-1),
+          m_pinnedLastRow(-1), m_sortOrder(Qt::AscendingOrder) {}
 
     // Keeps one source row (the Total row of the role sheet) at the bottom
     // whatever the sort column or order.
     void setPinnedLastRow(int row) { m_pinnedLastRow = row; }
 
+    void setSerialColumn(int column) { m_serialColumn = column; }
+
     void sort(int column, Qt::SortOrder order) override
     {
+        m_sortColumn = column;
         m_sortOrder = order;
         QSortFilterProxyModel::sort(column, order);
+    }
+
+    // The serial column behaves like spreadsheet row numbers: its value is the
+    // row's current visible position, so it renumbers after filtering,
+    // searching or sorting instead of staying attached to the source row.
+    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override
+    {
+        if (index.isValid() && index.column() == m_serialColumn) {
+            if (role == Qt::TextAlignmentRole)
+                return static_cast<int>(Qt::AlignCenter);
+            if (role == Qt::DisplayRole) {
+                const QModelIndex source = mapToSource(index);
+                if (!source.isValid()
+                    || (m_pinnedLastRow >= 0 && source.row() == m_pinnedLastRow))
+                    return QString();
+                return QString::number(index.row() + 1);
+            }
+        }
+        return QSortFilterProxyModel::data(index, role);
     }
 
 protected:
@@ -522,6 +547,8 @@ protected:
                 return m_sortOrder == Qt::AscendingOrder ? !leftPinned : leftPinned;
             }
         }
+        if (m_sortColumn == m_serialColumn)
+            return left.row() < right.row();
         const QVariant leftKey = left.data(SortKeyRole);
         const QVariant rightKey = right.data(SortKeyRole);
         if (leftKey.type() == QVariant::Double && rightKey.type() == QVariant::Double)
@@ -530,6 +557,8 @@ protected:
     }
 
 private:
+    int m_serialColumn;
+    int m_sortColumn;
     int m_pinnedLastRow;
     Qt::SortOrder m_sortOrder;
 };
@@ -542,9 +571,9 @@ private:
 class GeneralFilterProxy : public StatsSortProxy
 {
 public:
-    GeneralFilterProxy(int totalGamesColumn, QObject *parent = nullptr)
-        : StatsSortProxy(parent), m_totalGamesColumn(totalGamesColumn), m_roleColumn(-1),
-          m_lordColumn(-1), m_minGames(0), m_standardLordOnly(false) {}
+    GeneralFilterProxy(int totalGamesColumn, int nameColumn, QObject *parent = nullptr)
+        : StatsSortProxy(parent), m_totalGamesColumn(totalGamesColumn), m_nameColumn(nameColumn),
+          m_roleColumn(-1), m_lordColumn(-1), m_minGames(0), m_standardLordOnly(false) {}
 
     void setSearch(const QString &text)
     {
@@ -554,6 +583,8 @@ public:
         m_rawSearch = trimmed;
         invalidateFilter();
     }
+
+    QString searchText() const { return m_rawSearch; }
 
     void setRoleColumn(int column)
     {
@@ -581,6 +612,19 @@ public:
         invalidateFilter();
     }
 
+    // Whether the proxy row's name column matches the given search text. Used
+    // by the locate action, which searches even while the text filter is off.
+    bool rowMatchesText(int proxyRow, const QString &text) const
+    {
+        const QModelIndex source = mapToSource(index(proxyRow, m_nameColumn));
+        if (!source.isValid())
+            return false;
+        QStringList candidates = source.data(SearchKeyRole).toStringList();
+        if (candidates.isEmpty())
+            candidates << source.data(Qt::DisplayRole).toString();
+        return searchCandidatesMatch(candidates, text);
+    }
+
 protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override
     {
@@ -603,7 +647,7 @@ protected:
                 return false;
         }
         if (!m_rawSearch.isEmpty()) {
-            const QModelIndex name = model->index(sourceRow, 0, sourceParent);
+            const QModelIndex name = model->index(sourceRow, m_nameColumn, sourceParent);
             QStringList candidates = name.data(SearchKeyRole).toStringList();
             if (candidates.isEmpty())
                 candidates << name.data(Qt::DisplayRole).toString();
@@ -615,12 +659,76 @@ protected:
 
 private:
     int m_totalGamesColumn;
+    int m_nameColumn;
     int m_roleColumn;
     int m_lordColumn;
     int m_minGames;
     bool m_standardLordOnly;
     QString m_rawSearch;
 };
+
+// Locate button: a normal left click emits clicked() (next match); a right
+// click calls onPreviousMatch (previous match) without also advancing.
+class LocateButton : public QPushButton
+{
+public:
+    explicit LocateButton(const QString &text, QWidget *parent = nullptr)
+        : QPushButton(text, parent) {}
+
+    std::function<void()> onPreviousMatch;
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::RightButton) {
+            event->accept();
+            return;
+        }
+        QPushButton::mousePressEvent(event);
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::RightButton) {
+            event->accept();
+            if (rect().contains(event->pos()) && onPreviousMatch)
+                onPreviousMatch();
+            return;
+        }
+        QPushButton::mouseReleaseEvent(event);
+    }
+};
+
+// Spreadsheet-style find: locate the matching row in the full (unfiltered)
+// table, scroll it into view and select it. Repeated calls move to the next
+// match; backward moves to the previous one.
+bool locateMatchingRow(QTableView *view, GeneralFilterProxy *proxy, int nameColumn,
+                       const QString &query, QLineEdit *searchEdit, bool backward = false)
+{
+    const QString trimmed = query.trimmed();
+    if (trimmed.isEmpty())
+        return false;
+    proxy->setSearch(QString());
+    const int rows = proxy->rowCount();
+    const QModelIndex current = view->currentIndex();
+    const int step = backward ? -1 : 1;
+    int start = backward ? rows - 1 : 0;
+    if (rows > 0 && current.isValid())
+        start = ((current.row() + step) % rows + rows) % rows;
+    for (int offset = 0; offset < rows; ++offset) {
+        const int row = ((start + offset * step) % rows + rows) % rows;
+        if (!proxy->rowMatchesText(row, trimmed))
+            continue;
+        view->selectRow(row);
+        view->scrollTo(proxy->index(row, nameColumn), QAbstractItemView::PositionAtCenter);
+        view->setFocus(Qt::OtherFocusReason);
+        QToolTip::hideText();
+        return true;
+    }
+    QToolTip::showText(searchEdit->mapToGlobal(QPoint(0, searchEdit->height())),
+                       ReplayStatsResultDialog::tr("No matching row found."), searchEdit);
+    return false;
+}
 
 // ---------- group table layout ----------
 
@@ -638,6 +746,8 @@ struct GeneralTableLayout
 {
     QString mode;
     int columnCount;
+    int serialColumn;
+    int nameColumn;
     int lordColumn;
     int pickRateColumn;
     QVector<RoleColumnGroup> roles;
@@ -646,8 +756,8 @@ struct GeneralTableLayout
     int totalRateColumn;
 
     GeneralTableLayout()
-        : columnCount(0), lordColumn(-1), pickRateColumn(2), totalGamesColumn(0), totalWinsColumn(0),
-          totalRateColumn(0) {}
+        : columnCount(0), serialColumn(0), nameColumn(1), lordColumn(-1), pickRateColumn(2),
+          totalGamesColumn(0), totalWinsColumn(0), totalRateColumn(0) {}
 };
 
 QStringList roleKeysForMode(const QString &mode, const ReplayModeStats &stats)
@@ -662,7 +772,7 @@ QStringList roleKeysForMode(const QString &mode, const ReplayModeStats &stats)
         return roles;
     }
     if (isHegemonyMode(mode)) {
-        roles << "wei" << "shu" << "wu" << "qun" << "careerist";
+        roles << "wu" << "shu" << "qun" << "wei" << "careerist";
         return roles;
     }
 
@@ -702,8 +812,10 @@ GeneralTableLayout buildGeneralLayout(const QString &mode, const ReplayModeStats
 {
     GeneralTableLayout layout;
     layout.mode = mode;
-    layout.lordColumn = isIdentityMode(mode) ? 2 : -1;
-    layout.pickRateColumn = layout.lordColumn >= 0 ? 3 : 2;
+    layout.serialColumn = 0;
+    layout.nameColumn = 1;
+    layout.lordColumn = isIdentityMode(mode) ? 3 : -1;
+    layout.pickRateColumn = layout.lordColumn >= 0 ? 4 : 3;
     const QStringList roles = roleKeysForMode(mode, stats);
     int column = layout.pickRateColumn + 1;
     foreach (const QString &role, roles) {
@@ -734,7 +846,8 @@ void buildGeneralHeader(const GeneralTableLayout &layout, QVector<HeaderGroup> *
     subTitles->clear();
 
     QStringList singles;
-    singles << ReplayStatsResultDialog::tr("English Name") << ReplayStatsResultDialog::tr("Chinese Name");
+    singles << ReplayStatsResultDialog::tr("No.") << ReplayStatsResultDialog::tr("English Name")
+            << ReplayStatsResultDialog::tr("Chinese Name");
     if (layout.lordColumn >= 0)
         singles << ReplayStatsResultDialog::tr("Standard Lord");
     // In hegemony each game fields 8 seats with up to 2 generals each, so
@@ -1101,6 +1214,32 @@ QStandardItem *makeRateItem(const QString &text, double sortKey, const QColor &c
     return makeNumberItem(text, sortKey, -1, color);
 }
 
+// The source cell is a placeholder: StatsSortProxy supplies the visible row
+// number, while the sort key holds the original order for restoring the
+// default ranking when the serial header is clicked.
+QStandardItem *makeSerialItem(int serial)
+{
+    QStandardItem *item = new QStandardItem(QString());
+    item->setEditable(false);
+    item->setData(static_cast<double>(serial), SortKeyRole);
+    item->setTextAlignment(Qt::AlignCenter);
+    return item;
+}
+
+QStandardItem *makeTotalSerialItem()
+{
+    QStandardItem *item = new QStandardItem(QString());
+    item->setEditable(false);
+    item->setData(1e9, SortKeyRole);
+    item->setTextAlignment(Qt::AlignCenter);
+    return item;
+}
+
+QString serialToolTip()
+{
+    return ReplayStatsResultDialog::tr("Row number in the table as currently shown; it updates when rows are searched, filtered or sorted.");
+}
+
 void setupStatsView(QTableView *view)
 {
     ToolTipHeaderView *header = new ToolTipHeaderView(view);
@@ -1130,17 +1269,19 @@ QString totalRowText()
 void fillCampModel(QStandardItemModel *model, const QString &mode, const ReplayModeStats &stats)
 {
     model->clear();
-    model->setColumnCount(5);
-    model->setHorizontalHeaderLabels(QStringList() << ReplayStatsResultDialog::tr("Identity")
+    model->setColumnCount(6);
+    model->setHorizontalHeaderLabels(QStringList() << ReplayStatsResultDialog::tr("No.")
+                                                   << ReplayStatsResultDialog::tr("Identity")
                                                    << ReplayStatsResultDialog::tr("Games with Camp")
                                                    << ReplayStatsResultDialog::tr("Wins")
                                                    << ReplayStatsResultDialog::tr("Win Rate when Fielded")
                                                    << ReplayStatsResultDialog::tr("Share of All Games"));
-    setHeaderToolTip(model, 0, ReplayStatsResultDialog::tr("Camp (identity or kingdom) the seats belong to; lord and loyalists are counted together."));
-    setHeaderToolTip(model, 1, ReplayStatsResultDialog::tr("Decisive games in which this camp had at least one seat. The Total row sums the camp appearances."));
-    setHeaderToolTip(model, 2, ReplayStatsResultDialog::tr("Games won by this camp."));
-    setHeaderToolTip(model, 3, ReplayStatsResultDialog::tr("Wins ÷ games with this camp: the share of games this camp won when it appeared."));
-    setHeaderToolTip(model, 4, ReplayStatsResultDialog::tr("Wins ÷ all decisive games of the mode: this camp's wins as a share of every counted game."));
+    setHeaderToolTip(model, 0, serialToolTip());
+    setHeaderToolTip(model, 1, ReplayStatsResultDialog::tr("Camp (identity or kingdom) the seats belong to; lord and loyalists are counted together."));
+    setHeaderToolTip(model, 2, ReplayStatsResultDialog::tr("Decisive games in which this camp had at least one seat. The Total row sums the camp appearances."));
+    setHeaderToolTip(model, 3, ReplayStatsResultDialog::tr("Games won by this camp."));
+    setHeaderToolTip(model, 4, ReplayStatsResultDialog::tr("Wins ÷ games with this camp: the share of games this camp won when it appeared."));
+    setHeaderToolTip(model, 5, ReplayStatsResultDialog::tr("Wins ÷ all decisive games of the mode: this camp's wins as a share of every counted game."));
 
     const QStringList camps = sortedCamps(mode, stats.camps);
     int totalWins = 0;
@@ -1151,6 +1292,7 @@ void fillCampModel(QStandardItemModel *model, const QString &mode, const ReplayM
         totalWins += tally.wins;
         totalFielded += tally.games;
         QList<QStandardItem *> items;
+        items << makeSerialItem(row + 1);
         items << makeTextItem(campLabel(camp), static_cast<double>(campOrder(mode, camp)), campTextColor(camp));
         items << makeNumberItem(QString::number(tally.games), tally.games, tally.games);
         items << makeNumberItem(QString::number(tally.wins), tally.wins, tally.wins);
@@ -1162,6 +1304,7 @@ void fillCampModel(QStandardItemModel *model, const QString &mode, const ReplayM
     // Total row: bold, always kept at the bottom by the proxy. Each column is
     // summed on its own terms so both denominators stay visible.
     QList<QStandardItem *> totalItems;
+    totalItems << makeTotalSerialItem();
     totalItems << makeTextItem(totalRowText(), 1e9);
     totalItems << makeNumberItem(QString::number(totalFielded), totalFielded, totalFielded);
     totalItems << makeNumberItem(QString::number(totalWins), totalWins, totalWins);
@@ -1187,6 +1330,8 @@ void fillGeneralModel(QStandardItemModel *model, const QString &mode, const Repl
         const QString englishName = displayGeneralName(tally.name);
         const QString chineseName = chineseGeneralName(mode, tally.name);
         QList<QStandardItem *> items;
+
+        items << makeSerialItem(row + 1);
 
         QStandardItem *idItem = makeTextItem(englishName, englishName.toLower());
         idItem->setData(GeneralNameSearch::candidates(tally.name), SearchKeyRole);
@@ -1231,27 +1376,32 @@ void fillGeneralModel(QStandardItemModel *model, const QString &mode, const Repl
 void fillHegemonySingleModel(QStandardItemModel *model, const QString &mode, const ReplayModeStats &stats)
 {
     model->clear();
-    model->setColumnCount(6);
-    model->setHorizontalHeaderLabels(QStringList() << ReplayStatsResultDialog::tr("English Name")
+    model->setColumnCount(7);
+    model->setHorizontalHeaderLabels(QStringList() << ReplayStatsResultDialog::tr("No.")
+                                                   << ReplayStatsResultDialog::tr("English Name")
                                                    << ReplayStatsResultDialog::tr("Chinese Name")
                                                    << ReplayStatsResultDialog::tr("Main Faction")
                                                    << ReplayStatsResultDialog::tr("Games")
                                                    << ReplayStatsResultDialog::tr("Wins")
                                                    << ReplayStatsResultDialog::tr("Win Rate"));
-    setHeaderToolTip(model, 0, ReplayStatsResultDialog::tr("Romaji name recorded in replays; the search box also accepts titles, aliases and pinyin."));
-    setHeaderToolTip(model, 1, ReplayStatsResultDialog::tr("Chinese name from the current language pack."));
-    setHeaderToolTip(model, 2, ReplayStatsResultDialog::tr("The faction this general was played as most often; its games and wins cover every faction it appeared as."));
-    setHeaderToolTip(model, 3, ReplayStatsResultDialog::tr("Finished games in which this general appeared in a seat."));
-    setHeaderToolTip(model, 4, ReplayStatsResultDialog::tr("Games in which this general's seat won."));
-    setHeaderToolTip(model, 5, ReplayStatsResultDialog::tr("Wins ÷ games; a general that appeared but never won shows 0%."));
+    setHeaderToolTip(model, 0, serialToolTip());
+    setHeaderToolTip(model, 1, ReplayStatsResultDialog::tr("Romaji name recorded in replays; the search box also accepts titles, aliases and pinyin."));
+    setHeaderToolTip(model, 2, ReplayStatsResultDialog::tr("Chinese name from the current language pack."));
+    setHeaderToolTip(model, 3, ReplayStatsResultDialog::tr("The faction this general was played as most often; its games and wins cover every faction it appeared as."));
+    setHeaderToolTip(model, 4, ReplayStatsResultDialog::tr("Finished games in which this general appeared in a seat."));
+    setHeaderToolTip(model, 5, ReplayStatsResultDialog::tr("Games in which this general's seat won."));
+    setHeaderToolTip(model, 6, ReplayStatsResultDialog::tr("Wins ÷ games; a general that appeared but never won shows 0%."));
 
-    foreach (const ReplayGeneralTally &tally, sortedGenerals(stats.generals)) {
+    const QList<ReplayGeneralTally> generals = sortedGenerals(stats.generals);
+    for (int row = 0; row < generals.size(); ++row) {
+        const ReplayGeneralTally &tally = generals.at(row);
         const QString englishName = displayGeneralName(tally.name);
         const QString chineseName = chineseGeneralName(mode, tally.name);
         const QString role = mainRoleOf(tally);
         const QColor color = roleTextColor(role);
         QList<QStandardItem *> items;
 
+        items << makeSerialItem(row + 1);
         QStandardItem *idItem = makeTextItem(englishName, englishName.toLower());
         idItem->setData(GeneralNameSearch::candidates(tally.name), SearchKeyRole);
         items << idItem;
@@ -1267,27 +1417,32 @@ void fillHegemonySingleModel(QStandardItemModel *model, const QString &mode, con
 void fillHegemonyPairModel(QStandardItemModel *model, const QString &mode, const ReplayModeStats &stats)
 {
     model->clear();
-    model->setColumnCount(6);
-    model->setHorizontalHeaderLabels(QStringList() << ReplayStatsResultDialog::tr("English Combo")
+    model->setColumnCount(7);
+    model->setHorizontalHeaderLabels(QStringList() << ReplayStatsResultDialog::tr("No.")
+                                                   << ReplayStatsResultDialog::tr("English Combo")
                                                    << ReplayStatsResultDialog::tr("Chinese Combo")
                                                    << ReplayStatsResultDialog::tr("Main Faction")
                                                    << ReplayStatsResultDialog::tr("Games")
                                                    << ReplayStatsResultDialog::tr("Wins")
                                                    << ReplayStatsResultDialog::tr("Win Rate"));
-    setHeaderToolTip(model, 0, ReplayStatsResultDialog::tr("Two generals held by the same seat in the same game; the search box also accepts titles, aliases and pinyin of either general."));
-    setHeaderToolTip(model, 1, ReplayStatsResultDialog::tr("Chinese names of the two generals."));
-    setHeaderToolTip(model, 2, ReplayStatsResultDialog::tr("The faction this combo was played as most often; its games and wins cover every faction it appeared as."));
-    setHeaderToolTip(model, 3, ReplayStatsResultDialog::tr("Games in which one seat held exactly these two generals."));
-    setHeaderToolTip(model, 4, ReplayStatsResultDialog::tr("Games in which a seat holding this combo won with its faction."));
-    setHeaderToolTip(model, 5, ReplayStatsResultDialog::tr("Wins ÷ games; a combo that appeared but never won shows 0%."));
+    setHeaderToolTip(model, 0, serialToolTip());
+    setHeaderToolTip(model, 1, ReplayStatsResultDialog::tr("Two generals held by the same seat in the same game; the search box also accepts titles, aliases and pinyin of either general."));
+    setHeaderToolTip(model, 2, ReplayStatsResultDialog::tr("Chinese names of the two generals."));
+    setHeaderToolTip(model, 3, ReplayStatsResultDialog::tr("The faction this combo was played as most often; its games and wins cover every faction it appeared as."));
+    setHeaderToolTip(model, 4, ReplayStatsResultDialog::tr("Games in which one seat held exactly these two generals."));
+    setHeaderToolTip(model, 5, ReplayStatsResultDialog::tr("Games in which a seat holding this combo won with its faction."));
+    setHeaderToolTip(model, 6, ReplayStatsResultDialog::tr("Wins ÷ games; a combo that appeared but never won shows 0%."));
 
-    foreach (const ReplayPairTally &pair, sortedPairs(stats.pairs)) {
+    const QList<ReplayPairTally> pairs = sortedPairs(stats.pairs);
+    for (int row = 0; row < pairs.size(); ++row) {
+        const ReplayPairTally &pair = pairs.at(row);
         const QString english = displayGeneralName(pair.first) + " + " + displayGeneralName(pair.second);
         const QString chinese = generalLabel(mode, pair.first) + " + " + generalLabel(mode, pair.second);
         const QString role = mainRoleOf(pair);
         const QColor color = roleTextColor(role);
         QList<QStandardItem *> items;
 
+        items << makeSerialItem(row + 1);
         QStandardItem *idItem = makeTextItem(english, english.toLower());
         QStringList searchKeys = GeneralNameSearch::candidates(pair.first) + GeneralNameSearch::candidates(pair.second);
         searchKeys << english << chinese;
@@ -1309,26 +1464,28 @@ void fillVersionModel(QStandardItemModel *model, const QString &mode, const Repl
     const QStringList camps = sortedCamps(mode, allStats.camps);
 
     model->clear();
-    model->setColumnCount(5 + camps.size() * 2);
+    model->setColumnCount(6 + camps.size() * 2);
     QStringList headers;
-    headers << ReplayStatsResultDialog::tr("Version")
+    headers << ReplayStatsResultDialog::tr("No.")
+            << ReplayStatsResultDialog::tr("Version")
             << (sourceKind == 0 ? ReplayStatsResultDialog::tr("Replay Files") : ReplayStatsResultDialog::tr("Log Files"))
             << ReplayStatsResultDialog::tr("Games") << ReplayStatsResultDialog::tr("Draws")
             << ReplayStatsResultDialog::tr("Skipped");
     for (int column = 0; column < headers.size(); ++column)
         model->setHorizontalHeaderItem(column, new QStandardItem(headers.at(column)));
+    setHeaderToolTip(model, 0, serialToolTip());
     for (int i = 0; i < camps.size(); ++i) {
         const QString camp = camps.at(i);
         QStandardItem *fieldedHeader = new QStandardItem(ReplayStatsResultDialog::tr("%1 Win Rate when Fielded").arg(campLabel(camp)));
         fieldedHeader->setTextAlignment(Qt::AlignCenter);
         fieldedHeader->setForeground(QBrush(campTextColor(camp)));
         fieldedHeader->setToolTip(ReplayStatsResultDialog::tr("Wins ÷ games of this version in which the camp appeared."));
-        model->setHorizontalHeaderItem(5 + i * 2, fieldedHeader);
+        model->setHorizontalHeaderItem(6 + i * 2, fieldedHeader);
         QStandardItem *shareHeader = new QStandardItem(ReplayStatsResultDialog::tr("%1 Share of All Games").arg(campLabel(camp)));
         shareHeader->setTextAlignment(Qt::AlignCenter);
         shareHeader->setForeground(QBrush(campTextColor(camp)));
         shareHeader->setToolTip(ReplayStatsResultDialog::tr("Wins ÷ all decisive games of this version."));
-        model->setHorizontalHeaderItem(5 + i * 2 + 1, shareHeader);
+        model->setHorizontalHeaderItem(6 + i * 2 + 1, shareHeader);
     }
 
     for (int row = 0; row < versionOrder.size(); ++row) {
@@ -1336,6 +1493,7 @@ void fillVersionModel(QStandardItemModel *model, const QString &mode, const Repl
         const ReplayModeStats entry = versions.value(version);
         QList<QStandardItem *> items;
         // Ascending keeps the given order; clicking flips the order.
+        items << makeSerialItem(row + 1);
         items << makeTextItem(versionLabel(version), static_cast<double>(row));
         items << makeNumberItem(QString::number(entry.files), entry.files, entry.files);
         items << makeNumberItem(QString::number(entry.games), entry.games, entry.games);
@@ -2405,7 +2563,7 @@ public:
         layout->setContentsMargins(0, 6, 0, 0);
 
         m_model = new QStandardItemModel(this);
-        m_model->setColumnCount(4);
+        m_model->setColumnCount(6);
         m_proxy = new StatsSortProxy(this);
         m_proxy->setSourceModel(m_model);
 
@@ -2482,6 +2640,11 @@ public:
         searchLabel->setBuddy(m_searchEdit);
         tools->addWidget(searchLabel);
         tools->addWidget(m_searchEdit);
+
+        LocateButton *locateButton = new LocateButton(ReplayStatsResultDialog::tr("Locate"), this);
+        locateButton->setObjectName("locateButton");
+        locateButton->setToolTip(ReplayStatsResultDialog::tr("Locate the matching row in the full table; left click for the next match, right click for the previous one."));
+        tools->addWidget(locateButton);
 
         QLabel *roleLabel = new QLabel(ReplayStatsResultDialog::tr("Filter:"), this);
         m_roleCombo = new QComboBox(this);
@@ -2565,7 +2728,7 @@ public:
 
         m_model = new QStandardItemModel(this);
         m_model->setColumnCount(m_layout.columnCount);
-        m_proxy = new GeneralFilterProxy(m_layout.totalGamesColumn, this);
+        m_proxy = new GeneralFilterProxy(m_layout.totalGamesColumn, m_layout.nameColumn, this);
         m_proxy->setSourceModel(m_model);
 
         m_view = new QTableView(this);
@@ -2581,8 +2744,9 @@ public:
         buildGeneralHeader(m_layout, &groups, &subTitles);
         QMap<int, QColor> columnColors;
         QMap<int, QString> columnTips;
-        columnTips.insert(0, ReplayStatsResultDialog::tr("Romaji name recorded in replays; the search box also accepts titles, aliases and pinyin."));
-        columnTips.insert(1, ReplayStatsResultDialog::tr("Chinese name from the current language pack."));
+        columnTips.insert(m_layout.serialColumn, serialToolTip());
+        columnTips.insert(m_layout.nameColumn, ReplayStatsResultDialog::tr("Romaji name recorded in replays; the search box also accepts titles, aliases and pinyin."));
+        columnTips.insert(m_layout.nameColumn + 1, ReplayStatsResultDialog::tr("Chinese name from the current language pack."));
         if (m_layout.lordColumn >= 0)
             columnTips.insert(m_layout.lordColumn, ReplayStatsResultDialog::tr("Standard Lord: ○ marks a general that can be picked as the lord; blank means it cannot."));
         if (isHegemonyMode(mode)) {
@@ -2607,7 +2771,7 @@ public:
         m_header->setColumnToolTips(columnTips);
         m_header->setDefaultToolTip(ReplayStatsResultDialog::tr("Click a column header to sort; hover a column for what it counts."));
         m_header->setSectionResizeMode(QHeaderView::ResizeToContents);
-        m_header->setSectionResizeMode(1, QHeaderView::Stretch);
+        m_header->setSectionResizeMode(m_layout.nameColumn + 1, QHeaderView::Stretch);
         m_view->setSortingEnabled(true);
         m_view->sortByColumn(m_layout.totalGamesColumn, Qt::DescendingOrder);
         layout->addWidget(m_view, 1);
@@ -2616,6 +2780,18 @@ public:
             m_proxy->setSearch(text);
             updateCount();
         });
+        connect(m_searchEdit, &QLineEdit::returnPressed, this, [this]() {
+            locateMatchingRow(m_view, m_proxy, m_layout.nameColumn, m_searchEdit->text(), m_searchEdit);
+            updateCount();
+        });
+        connect(locateButton, &QPushButton::clicked, this, [this]() {
+            locateMatchingRow(m_view, m_proxy, m_layout.nameColumn, m_searchEdit->text(), m_searchEdit);
+            updateCount();
+        });
+        locateButton->onPreviousMatch = [this]() {
+            locateMatchingRow(m_view, m_proxy, m_layout.nameColumn, m_searchEdit->text(), m_searchEdit, true);
+            updateCount();
+        };
         connect(m_roleCombo, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
                 [this](int index) {
                     const int column = m_roleCombo->itemData(index).toInt();
@@ -2646,7 +2822,7 @@ public:
         updateCount();
     }
 
-    QString searchText() const { return m_searchEdit->text(); }
+    QString searchText() const { return m_proxy->searchText(); }
     QString roleKey() const
     {
         const int index = m_roleCombo->currentIndex();
@@ -2752,6 +2928,10 @@ public:
         searchLabel->setBuddy(m_searchEdit);
         tools->addWidget(searchLabel);
         tools->addWidget(m_searchEdit);
+        LocateButton *locateButton = new LocateButton(ReplayStatsResultDialog::tr("Locate"), this);
+        locateButton->setObjectName("locateButton");
+        locateButton->setToolTip(ReplayStatsResultDialog::tr("Locate the matching row in the full table; left click for the next match, right click for the previous one."));
+        tools->addWidget(locateButton);
         tools->addStretch(1);
         m_countLabel = new QLabel(this);
         m_countLabel->setObjectName("singleCountLabel");
@@ -2764,8 +2944,8 @@ public:
         layout->addWidget(note);
 
         m_model = new QStandardItemModel(this);
-        m_model->setColumnCount(6);
-        m_proxy = new GeneralFilterProxy(3, this);
+        m_model->setColumnCount(7);
+        m_proxy = new GeneralFilterProxy(4, 1, this);
         m_proxy->setSourceModel(m_model);
 
         m_view = new QTableView(this);
@@ -2775,18 +2955,30 @@ public:
         m_view->setSortingEnabled(true);
         m_view->horizontalHeader()->setToolTip(ReplayStatsResultDialog::tr("Click a column header to sort."));
         m_view->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-        m_view->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-        m_view->sortByColumn(3, Qt::DescendingOrder);
+        m_view->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+        m_view->sortByColumn(4, Qt::DescendingOrder);
         layout->addWidget(m_view, 1);
 
         connect(m_searchEdit, &QLineEdit::textChanged, this, [this](const QString &text) {
             m_proxy->setSearch(text);
             updateCount();
         });
+        connect(m_searchEdit, &QLineEdit::returnPressed, this, [this]() {
+            locateMatchingRow(m_view, m_proxy, 1, m_searchEdit->text(), m_searchEdit);
+            updateCount();
+        });
+        connect(locateButton, &QPushButton::clicked, this, [this]() {
+            locateMatchingRow(m_view, m_proxy, 1, m_searchEdit->text(), m_searchEdit);
+            updateCount();
+        });
+        locateButton->onPreviousMatch = [this]() {
+            locateMatchingRow(m_view, m_proxy, 1, m_searchEdit->text(), m_searchEdit, true);
+            updateCount();
+        };
         updateCount();
     }
 
-    QString searchText() const { return m_searchEdit->text(); }
+    QString searchText() const { return m_proxy->searchText(); }
 
     void setStats(const ReplayModeStats &stats)
     {
@@ -2837,6 +3029,10 @@ public:
         searchLabel->setBuddy(m_searchEdit);
         tools->addWidget(searchLabel);
         tools->addWidget(m_searchEdit);
+        LocateButton *locateButton = new LocateButton(ReplayStatsResultDialog::tr("Locate"), this);
+        locateButton->setObjectName("locateButton");
+        locateButton->setToolTip(ReplayStatsResultDialog::tr("Locate the matching row in the full table; left click for the next match, right click for the previous one."));
+        tools->addWidget(locateButton);
         tools->addStretch(1);
         m_countLabel = new QLabel(this);
         m_countLabel->setObjectName("pairCountLabel");
@@ -2849,8 +3045,8 @@ public:
         layout->addWidget(note);
 
         m_model = new QStandardItemModel(this);
-        m_model->setColumnCount(6);
-        m_proxy = new GeneralFilterProxy(3, this);
+        m_model->setColumnCount(7);
+        m_proxy = new GeneralFilterProxy(4, 1, this);
         m_proxy->setSourceModel(m_model);
 
         m_view = new QTableView(this);
@@ -2860,18 +3056,30 @@ public:
         m_view->setSortingEnabled(true);
         m_view->horizontalHeader()->setToolTip(ReplayStatsResultDialog::tr("Click a column header to sort."));
         m_view->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-        m_view->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-        m_view->sortByColumn(3, Qt::DescendingOrder);
+        m_view->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+        m_view->sortByColumn(4, Qt::DescendingOrder);
         layout->addWidget(m_view, 1);
 
         connect(m_searchEdit, &QLineEdit::textChanged, this, [this](const QString &text) {
             m_proxy->setSearch(text);
             updateCount();
         });
+        connect(m_searchEdit, &QLineEdit::returnPressed, this, [this]() {
+            locateMatchingRow(m_view, m_proxy, 1, m_searchEdit->text(), m_searchEdit);
+            updateCount();
+        });
+        connect(locateButton, &QPushButton::clicked, this, [this]() {
+            locateMatchingRow(m_view, m_proxy, 1, m_searchEdit->text(), m_searchEdit);
+            updateCount();
+        });
+        locateButton->onPreviousMatch = [this]() {
+            locateMatchingRow(m_view, m_proxy, 1, m_searchEdit->text(), m_searchEdit, true);
+            updateCount();
+        };
         updateCount();
     }
 
-    QString searchText() const { return m_searchEdit->text(); }
+    QString searchText() const { return m_proxy->searchText(); }
 
     void setStats(const ReplayModeStats &stats)
     {

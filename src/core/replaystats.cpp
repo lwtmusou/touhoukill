@@ -562,6 +562,21 @@ QString ReplayStats::normalizeMode(const QString &mode)
     return QString("hegemony_%1").arg(count, 2, 10, QLatin1Char('0'));
 }
 
+QString ReplayStats::canonicalGeneralName(const QString &name)
+{
+    // Removed generals are not counted in any statistic.
+    if (name == "yuyuko_xwm" || name == "yuyuko_xwm_hegemony")
+        return QString();
+
+    // shirasawa is the old name of keine_sp; both the standard and the
+    // hegemony variant are merged under the current name.
+    if (name == "shirasawa")
+        return QString("keine_sp");
+    if (name == "shirasawa_hegemony")
+        return QString("keine_sp_hegemony");
+    return name;
+}
+
 QString ReplayStats::versionFromFilename(const QString &filename)
 {
     const QString name = QFileInfo(filename).fileName();
@@ -863,10 +878,16 @@ void ReplayStatsCollector::addGame(const ReplayGameRecord &game, ReplayModeStats
         }
 
         QStringList generals;
-        if (!isPlaceholderGeneral(seat.general1))
-            generals.append(seat.general1);
-        if (!isPlaceholderGeneral(seat.general2) && seat.general2 != seat.general1)
-            generals.append(seat.general2);
+        if (!isPlaceholderGeneral(seat.general1)) {
+            const QString general = ReplayStats::canonicalGeneralName(seat.general1);
+            if (!general.isEmpty())
+                generals.append(general);
+        }
+        if (!isPlaceholderGeneral(seat.general2)) {
+            const QString general = ReplayStats::canonicalGeneralName(seat.general2);
+            if (!general.isEmpty() && !generals.contains(general))
+                generals.append(general);
+        }
 
         foreach (const QString &general, generals) {
             ReplayGeneralTally &tally = stats.generals[general];
@@ -993,23 +1014,34 @@ ReplayModeStats modeStatsFromJson(const QJsonObject &object, const QString &mode
 
     const QJsonObject generals = object.value("generals").toObject();
     for (QJsonObject::const_iterator it = generals.constBegin(); it != generals.constEnd(); ++it) {
+        const QString name = ReplayStats::canonicalGeneralName(it.key());
+        if (name.isEmpty())
+            continue;
         const QJsonObject entry = it.value().toObject();
-        ReplayGeneralTally tally;
-        tally.name = it.key();
-        tally.games = entry.value("games").toInt();
-        tally.wins = entry.value("wins").toInt();
+        ReplayGeneralTally &tally = stats.generals[name];
+        if (tally.name.isEmpty())
+            tally.name = name;
+        tally.games += entry.value("games").toInt();
+        tally.wins += entry.value("wins").toInt();
         const QJsonObject byRole = entry.value("byRole").toObject();
-        for (QJsonObject::const_iterator rit = byRole.constBegin(); rit != byRole.constEnd(); ++rit)
-            tally.byRole.insert(rit.key(), tallyFromJson(rit.value().toObject()));
-        stats.generals.insert(it.key(), tally);
+        for (QJsonObject::const_iterator rit = byRole.constBegin(); rit != byRole.constEnd(); ++rit) {
+            const ReplayTally part = tallyFromJson(rit.value().toObject());
+            ReplayTally &roleTally = tally.byRole[rit.key()];
+            roleTally.games += part.games;
+            roleTally.wins += part.wins;
+        }
     }
 
     const QJsonObject pairs = object.value("pairs").toObject();
     for (QJsonObject::const_iterator it = pairs.constBegin(); it != pairs.constEnd(); ++it) {
         const QJsonObject entry = it.value().toObject();
         ReplayPairTally pair;
-        pair.first = entry.value("first").toString();
-        pair.second = entry.value("second").toString();
+        pair.first = ReplayStats::canonicalGeneralName(entry.value("first").toString());
+        pair.second = ReplayStats::canonicalGeneralName(entry.value("second").toString());
+        if (pair.first.isEmpty() || pair.second.isEmpty() || pair.first == pair.second)
+            continue;
+        if (pair.second < pair.first)
+            qSwap(pair.first, pair.second);
         pair.role = entry.value("role").toString();
         pair.games = entry.value("games").toInt();
         pair.wins = entry.value("wins").toInt();
@@ -1023,8 +1055,20 @@ ReplayModeStats modeStatsFromJson(const QJsonObject &object, const QString &mode
             legacy.wins = pair.wins;
             pair.byRole.insert(pair.role, legacy);
         }
-        if (!pair.first.isEmpty() && !pair.second.isEmpty())
-            stats.pairs.insert(it.key(), pair);
+        ReplayPairTally &target = stats.pairs[pair.first + "|" + pair.second];
+        if (target.first.isEmpty()) {
+            target.first = pair.first;
+            target.second = pair.second;
+            target.role = pair.role;
+        }
+        target.games += pair.games;
+        target.wins += pair.wins;
+        for (QMap<QString, ReplayTally>::const_iterator rit = pair.byRole.constBegin();
+             rit != pair.byRole.constEnd(); ++rit) {
+            ReplayTally &roleTally = target.byRole[rit.key()];
+            roleTally.games += rit.value().games;
+            roleTally.wins += rit.value().wins;
+        }
     }
     return stats;
 }
