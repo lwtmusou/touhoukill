@@ -468,10 +468,9 @@ void AITest::applyOptions() const
         Config.RoleRuleRenegadeWin = roleOptions.value("renegadeWin").toBool();
         Config.setValue("RoleRuleRenegadeWin", Config.RoleRuleRenegadeWin);
     }
-    if (roleOptions.contains("loyalistKill")) {
-        Config.RoleRuleLoyalistKill = roleOptions.value("loyalistKill").toBool();
-        Config.setValue("RoleRuleLoyalistKill", Config.RoleRuleLoyalistKill);
-    }
+    // Old scenes had a master switch for the loyalist reward; without it a disabled master
+    // switch means neither sub-option applies
+    const bool legacy_loyalist_kill = !roleOptions.contains("loyalistKill") || roleOptions.value("loyalistKill").toBool();
     if (roleOptions.contains("loyalistDraw")) {
         Config.RoleRuleLoyalistDraw = roleOptions.value("loyalistDraw").toBool();
         Config.setValue("RoleRuleLoyalistDraw", Config.RoleRuleLoyalistDraw);
@@ -480,6 +479,12 @@ void AITest::applyOptions() const
         Config.RoleRuleLoyalistRecover = roleOptions.value("loyalistRecover").toBool();
         Config.setValue("RoleRuleLoyalistRecover", Config.RoleRuleLoyalistRecover);
     }
+    if (!legacy_loyalist_kill) {
+        Config.RoleRuleLoyalistDraw = false;
+        Config.RoleRuleLoyalistRecover = false;
+        Config.setValue("RoleRuleLoyalistDraw", false);
+        Config.setValue("RoleRuleLoyalistRecover", false);
+    }
     if (roleOptions.contains("renegadeKill")) {
         Config.RoleRuleRenegadeKill = roleOptions.value("renegadeKill").toBool();
         Config.setValue("RoleRuleRenegadeKill", Config.RoleRuleRenegadeKill);
@@ -487,6 +492,10 @@ void AITest::applyOptions() const
     if (roleOptions.contains("lordEnhance")) {
         Config.RoleRuleLordEnhance = roleOptions.value("lordEnhance").toBool();
         Config.setValue("RoleRuleLordEnhance", Config.RoleRuleLordEnhance);
+    }
+    if (roleOptions.contains("rearInitialDraw")) {
+        Config.RoleRuleRearInitialDraw = roleOptions.value("rearInitialDraw").toBool();
+        Config.setValue("RoleRuleRearInitialDraw", Config.RoleRuleRearInitialDraw);
     }
     if (roleOptions.contains("loyalistDrawNum")) {
         Config.RoleRuleLoyalistDrawNum = qBound(1, roleOptions.value("loyalistDrawNum").toInt(), 10);

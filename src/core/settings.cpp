@@ -178,18 +178,30 @@ void Settings::init()
     if (RoleRuleMode != "reform")
         RoleRuleMode = "classic";
     RoleRuleRenegadeWin = value("RoleRuleRenegadeWin", true).toBool();
-    RoleRuleLoyalistKill = value("RoleRuleLoyalistKill", true).toBool();
     RoleRuleLoyalistDraw = value("RoleRuleLoyalistDraw", true).toBool();
     RoleRuleLoyalistRecover = value("RoleRuleLoyalistRecover", true).toBool();
     RoleRuleRenegadeKill = value("RoleRuleRenegadeKill", true).toBool();
     RoleRuleLordEnhance = value("RoleRuleLordEnhance", true).toBool();
+    // Earlier configs had no switch and saved the old 4/4/4/4 defaults; keep genuinely edited
+    // values but move the untouched old default to the new 6/6/5/5 default.
+    const bool has_rear_initial_draw = contains("RoleRuleRearInitialDraw");
+    RoleRuleRearInitialDraw = value("RoleRuleRearInitialDraw", true).toBool();
+    int rear_initial_draw[4] = {value("RoleInitialDrawLast1", 6).toInt(), value("RoleInitialDrawLast2", 6).toInt(),
+                                value("RoleInitialDrawLast3", 5).toInt(), value("RoleInitialDrawLast4", 5).toInt()};
+    if (!has_rear_initial_draw && rear_initial_draw[0] == 4 && rear_initial_draw[1] == 4
+        && rear_initial_draw[2] == 4 && rear_initial_draw[3] == 4) {
+        rear_initial_draw[0] = 6;
+        rear_initial_draw[1] = 6;
+        rear_initial_draw[2] = 5;
+        rear_initial_draw[3] = 5;
+    }
     RoleRuleLoyalistDrawNum = qBound(1, value("RoleRuleLoyalistDrawNum", 2).toInt(), 10);
     RoleRuleLoyalistRecoverNum = qBound(1, value("RoleRuleLoyalistRecoverNum", 1).toInt(), 10);
     RoleRuleRenegadeKillLoseHp = qBound(1, value("RoleRuleRenegadeKillLoseHp", 1).toInt(), 10);
-    RoleInitialDrawLast1 = qBound(0, value("RoleInitialDrawLast1", 4).toInt(), 10);
-    RoleInitialDrawLast2 = qBound(0, value("RoleInitialDrawLast2", 4).toInt(), 10);
-    RoleInitialDrawLast3 = qBound(0, value("RoleInitialDrawLast3", 4).toInt(), 10);
-    RoleInitialDrawLast4 = qBound(0, value("RoleInitialDrawLast4", 4).toInt(), 10);
+    RoleInitialDrawLast1 = qBound(0, rear_initial_draw[0], 10);
+    RoleInitialDrawLast2 = qBound(0, rear_initial_draw[1], 10);
+    RoleInitialDrawLast3 = qBound(0, rear_initial_draw[2], 10);
+    RoleInitialDrawLast4 = qBound(0, rear_initial_draw[3], 10);
 
     EnableHotKey = value("EnableHotKey", true).toBool();
     NeverNullifyMyTrick = value("NeverNullifyMyTrick", true).toBool();

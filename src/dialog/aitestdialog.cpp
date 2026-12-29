@@ -2759,11 +2759,11 @@ QJsonObject AITestDialog::collectScene() const
         QJsonObject role;
         role.insert(QStringLiteral("ruleMode"), Config.RoleRuleMode);
         role.insert(QStringLiteral("renegadeWin"), Config.RoleRuleRenegadeWin);
-        role.insert(QStringLiteral("loyalistKill"), Config.RoleRuleLoyalistKill);
         role.insert(QStringLiteral("loyalistDraw"), Config.RoleRuleLoyalistDraw);
         role.insert(QStringLiteral("loyalistRecover"), Config.RoleRuleLoyalistRecover);
         role.insert(QStringLiteral("renegadeKill"), Config.RoleRuleRenegadeKill);
         role.insert(QStringLiteral("lordEnhance"), Config.RoleRuleLordEnhance);
+        role.insert(QStringLiteral("rearInitialDraw"), Config.RoleRuleRearInitialDraw);
         role.insert(QStringLiteral("loyalistDrawNum"), Config.RoleRuleLoyalistDrawNum);
         role.insert(QStringLiteral("loyalistRecoverNum"), Config.RoleRuleLoyalistRecoverNum);
         role.insert(QStringLiteral("renegadeKillHp"), Config.RoleRuleRenegadeKillLoseHp);

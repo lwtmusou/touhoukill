@@ -75,16 +75,16 @@ public:
     // Identity mode rule set ("classic" or "reform") and the individual reform switches
     QString RoleRuleMode;
     bool RoleRuleRenegadeWin;
-    bool RoleRuleLoyalistKill;
     bool RoleRuleLoyalistDraw;
     bool RoleRuleLoyalistRecover;
     bool RoleRuleRenegadeKill;
     bool RoleRuleLordEnhance;
+    bool RoleRuleRearInitialDraw;
     int RoleRuleLoyalistDrawNum;
     int RoleRuleLoyalistRecoverNum;
     int RoleRuleRenegadeKillLoseHp;
 
-    // Reform mode: initial hand cards for the last four seats (1 = last seat)
+    // Reform mode: initial hand cards for the last four seats (1 = last seat, 6/6/5/5 by default)
     int RoleInitialDrawLast1;
     int RoleInitialDrawLast2;
     int RoleInitialDrawLast3;

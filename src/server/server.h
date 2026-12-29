@@ -226,11 +226,11 @@ private:
     QGroupBox *roleBox;
     QComboBox *role_rule_mode;
     QCheckBox *role_rule_renegade_win;
-    QCheckBox *role_rule_loyalist_kill;
     QCheckBox *role_rule_loyalist_draw;
     QCheckBox *role_rule_loyalist_recover;
     QCheckBox *role_rule_renegade_kill;
     QCheckBox *role_rule_lord_enhance;
+    QCheckBox *role_rule_rear_initial_draw;
     QSpinBox *role_renegade_win_loyalist_num;
     QSpinBox *role_renegade_win_rebel_num;
     QSpinBox *role_rule_loyalist_draw_num;

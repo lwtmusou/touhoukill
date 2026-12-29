@@ -15,7 +15,7 @@ static bool isRoleReformEnabled(const Room *room)
 
 int reformRearInitialDraw(const Room *room, int seat)
 {
-    if (!isRoleReformEnabled(room))
+    if (!isRoleReformEnabled(room) || !Config.RoleRuleRearInitialDraw)
         return -1;
     const int total = room->getPlayers().length();
     if (total < 4 || seat < 1 || seat > total)
@@ -38,11 +38,11 @@ int reformRearInitialDraw(const Room *room, int seat)
 bool roleReformLordEnhanceActive(const Room *room, const Player *player)
 {
     return isRoleReformEnabled(room) && Config.RoleRuleLordEnhance && player != nullptr && player->isAlive()
-        && player->isLord() && player->getMark("RoleReformLordFirstRound") > 0;
+        && room->getTag("Global_RoundCount").toInt() == 1;
 }
 
-// Reform mode lord enhancement: in the first round the lord can invoke this skill
-// after taking damage to draw one card.
+// Reform mode lord enhancement: in the first round the holder of the valid skill can invoke it
+// after taking damage to draw one card; whoever acquires the skill gets the same option.
 class RoleReformLordTianming : public TriggerSkill
 {
 public:
@@ -75,8 +75,9 @@ public:
     }
 };
 
-// Reform mode lord enhancement: during the first round the lord is not a legal target of delayed tricks.
-// The server keeps the mark in sync with clients, so the same rule filters targets in the UI.
+// Reform mode lord enhancement: during the first round the holder of the valid skill is not a
+// legal target of delayed tricks. Checking the skill itself (not the round mark) lets this clause be
+// invalidated or acquired together with the rest of the skill, and works on clients as well.
 class RoleReformLordTianmingProhibit : public ProhibitSkill
 {
 public:
@@ -88,7 +89,7 @@ public:
     bool isProhibited(const Player * /*from*/, const Player *to, const Card *card, const QList<const Player *> & /*others*/,
                       bool /*include_hidden*/) const override
     {
-        return to != nullptr && card != nullptr && card->isKindOf("DelayedTrick") && to->getMark("RoleReformLordFirstRound") > 0;
+        return to != nullptr && card != nullptr && card->isKindOf("DelayedTrick") && to->hasSkill("tianming");
     }
 };
 
@@ -109,7 +110,12 @@ void updateRoleReformLordFirstRoundMark(Room *room, ServerPlayer *lord)
     } else if (round > 1) {
         if (lord->getMark("RoleReformLordFirstRound") > 0)
             room->setPlayerMark(lord, "RoleReformLordFirstRound", 0);
-        room->detachSkillFromPlayer(lord, "tianming", false, false, false);
+        // Another player may have acquired the skill (e.g. Yorihime's Pingyi); take it from every
+        // holder so it always ends together with the first round.
+        foreach (ServerPlayer *player, room->getAllPlayers()) {
+            if (player->hasSkill("tianming", true))
+                room->detachSkillFromPlayer(player, "tianming", false, false, false);
+        }
     }
 }
 
@@ -1471,7 +1477,7 @@ void GameRule::rewardAndPunish(ServerPlayer *killer, ServerPlayer *victim) const
         else if (victim->getRole() == "loyalist") {
             if (killer->getRole() == "lord") {
                 killer->throwAllHandCardsAndEquips();
-            } else if (killer != victim && reform && Config.RoleRuleLoyalistKill) {
+            } else if (killer != victim && reform) {
                 bool draw = Config.RoleRuleLoyalistDraw;
                 bool recover = Config.RoleRuleLoyalistRecover;
                 if (draw && recover) {

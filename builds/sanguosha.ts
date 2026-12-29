@@ -5317,6 +5317,16 @@ P = 你自己, R = 你所在的房间</translation>
     </message>
     <message>
         <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Reward for killing a renegade</source>
+        <translation>击杀内奸奖惩</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Or</source>
+        <translation>或</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
         <source>Draw cards</source>
         <translation>摸牌数</translation>
     </message>
