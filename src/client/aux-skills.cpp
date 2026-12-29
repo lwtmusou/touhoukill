@@ -104,11 +104,12 @@ const Card *ResponseSkill::viewAs(const Card *originalCard) const
 ShowOrPindianSkill::ShowOrPindianSkill()
 {
     setObjectName("showorpindian-skill");
+    setRequest(Card::MethodPindian);
 }
 
 bool ShowOrPindianSkill::matchPattern(const Player *player, const Card *card) const
 {
-    return (pattern != nullptr) && pattern->match(player, card);
+    return (pattern != nullptr) && !player->isCardLimited(card, request) && pattern->match(player, card);
 }
 
 // -------------------------------------------

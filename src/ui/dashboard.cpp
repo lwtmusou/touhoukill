@@ -1484,7 +1484,7 @@ void Dashboard::startPending(const ViewAsSkill *skill)
     bool expand = ((skill != nullptr) && skill->isResponseOrUse());
     if (!expand && (skill != nullptr) && skill->inherits("ResponseSkill")) {
         const ResponseSkill *resp_skill = qobject_cast<const ResponseSkill *>(skill);
-        if ((resp_skill != nullptr) && (resp_skill->getRequest() == Card::MethodResponse || resp_skill->getRequest() == Card::MethodUse))
+        if ((resp_skill != nullptr) && (resp_skill->getRequest() == Card::MethodResponse || resp_skill->getRequest() == Card::MethodUse || resp_skill->getRequest() == Card::MethodPindian))
             expand = true;
     }
 
