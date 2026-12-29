@@ -121,12 +121,14 @@ class AmazingGrace : public GlobalEffect
 public:
     Q_INVOKABLE AmazingGrace(Card::Suit suit, int number);
     void doPreAction(Room *room, const CardUseStruct &card_use) const override;
+    bool hasPostAction() const override;
+    void doPostAction(Room *room, const CardUseStruct &card_use) const override;
     void use(Room *room, const CardUseStruct &card_use) const override;
     void onEffect(const CardEffectStruct &effect) const override;
     bool isCancelable(const CardEffectStruct &effect) const override;
 
-private:
-    void clearRestCards(Room *room) const;
+public:
+    static void clearRestCards(Room *room);
 };
 
 class AOE : public TrickCard

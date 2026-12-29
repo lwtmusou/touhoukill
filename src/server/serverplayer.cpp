@@ -1490,7 +1490,7 @@ void ServerPlayer::addToShownHandCards(const QList<int> &card_ids)
 {
     QList<int> add_ids;
     foreach (int id, card_ids) {
-        if (!shown_handcards.contains(id) && room->getCardOwner(id) == this)
+        if (!shown_handcards.contains(id) && room->getCardOwner(id) == this && room->getCardPlace(id) == Player::PlaceHand)
             add_ids.append(id);
     }
 

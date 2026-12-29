@@ -1148,7 +1148,7 @@ AmazingGrace::AmazingGrace(Suit suit, int number)
     has_preact = true;
 }
 
-void AmazingGrace::clearRestCards(Room *room) const
+void AmazingGrace::clearRestCards(Room *room)
 {
     room->clearAG();
 
@@ -1177,6 +1177,16 @@ void AmazingGrace::doPreAction(Room *room, const CardUseStruct &use) const
     room->moveCardsAtomic(move, true);
     room->fillAG(card_ids);
     room->setTag("AmazingGrace", IntList2VariantList(card_ids));
+}
+
+bool AmazingGrace::hasPostAction() const
+{
+    return true;
+}
+
+void AmazingGrace::doPostAction(Room *room, const CardUseStruct & /*card_use*/) const
+{
+    clearRestCards(room);
 }
 
 void AmazingGrace::use(Room *room, const CardUseStruct &card_use) const

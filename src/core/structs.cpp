@@ -500,7 +500,7 @@ bool SkillInvokeDetail::preferredTargetLess(const SkillInvokeDetail &arg2) const
 {
     if (skill == arg2.skill && owner == arg2.owner && invoker == arg2.invoker) {
         // we compare preferred target to ensure the target selected is in the order of seat only in the case that 2 skills are the same
-        if (preferredTarget != nullptr && arg2.preferredTarget != nullptr)
+        if (preferredTarget != nullptr && arg2.preferredTarget != nullptr && preferredTarget != arg2.preferredTarget)
             return ServerPlayer::CompareByActionOrder(preferredTarget, arg2.preferredTarget);
     }
 

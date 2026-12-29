@@ -109,6 +109,7 @@ public:
     virtual bool canRecast() const;
     void setCanRecast(bool can);
     virtual bool hasPreAction() const;
+    virtual bool hasPostAction() const;
     virtual Card::HandlingMethod getHandlingMethod() const;
 
     virtual void setFlags(const QString &flag) const;
@@ -164,6 +165,7 @@ public:
     virtual const Card *validateInResponse(ServerPlayer *user) const;
 
     virtual void doPreAction(Room *room, const CardUseStruct &card_use) const;
+    virtual void doPostAction(Room *room, const CardUseStruct &card_use) const;
     virtual void onUse(Room *room, const CardUseStruct &card_use) const;
     virtual void use(Room *room, const CardUseStruct &card_use) const;
     virtual void onEffect(const CardEffectStruct &effect) const;

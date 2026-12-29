@@ -128,6 +128,12 @@ public:
         return m_card->hasPreAction();
     }
 
+    inline bool hasPostAction() const override
+    {
+        Q_ASSERT(m_card != nullptr);
+        return m_card->hasPostAction();
+    }
+
     inline bool hasEffectValue() const override
     {
         Q_ASSERT(m_card != nullptr);
@@ -244,6 +250,12 @@ public:
     {
         Q_ASSERT(m_card != nullptr);
         m_card->doPreAction(room, cardUse);
+    }
+
+    inline void doPostAction(Room *room, const CardUseStruct &cardUse) const override
+    {
+        Q_ASSERT(m_card != nullptr);
+        m_card->doPostAction(room, cardUse);
     }
 
     inline void onUse(Room *room, const CardUseStruct &cardUse) const override

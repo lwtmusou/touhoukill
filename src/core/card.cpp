@@ -689,6 +689,10 @@ void Card::doPreAction(Room * /*unused*/, const CardUseStruct & /*unused*/) cons
 {
 }
 
+void Card::doPostAction(Room * /*unused*/, const CardUseStruct & /*unused*/) const
+{
+}
+
 void Card::onUse(Room *room, const CardUseStruct &use) const
 {
     CardUseStruct card_use = use;
@@ -915,6 +919,11 @@ void Card::setCanRecast(bool can)
 bool Card::hasPreAction() const
 {
     return has_preact;
+}
+
+bool Card::hasPostAction() const
+{
+    return false;
 }
 
 Card::HandlingMethod Card::getHandlingMethod() const

@@ -455,9 +455,9 @@ public:
 
         QList<SkillInvokeDetail> d;
         foreach (ServerPlayer *p, use.to) {
-            if (p != use.from && !p->getShownHandcards().isEmpty()) {
-                foreach (int id, p->getShownHandcards()) {
-                    if (Sanguosha->getCard(id)->getSuit() == use.card->getSuit() && use.from->canDiscard(p, id)) {
+            if (p != use.from) {
+                foreach (const Card *c, p->getCards("s")) {
+                    if (c->getSuit() == use.card->getSuit() && use.from->canDiscard(p, c->getId())) {
                         d << SkillInvokeDetail(this, use.from, use.from, nullptr, false, p);
                         break;
                     }
@@ -473,11 +473,15 @@ public:
         ServerPlayer *target = invoke->targets.first();
         DummyCard *dummy = new DummyCard;
 
-        foreach (int id, target->getShownHandcards()) {
-            if (Sanguosha->getCard(id)->getSuit() == use.card->getSuit() && use.from->canDiscard(target, id))
-                dummy->addSubcard(id);
+        foreach (const Card *c, target->getCards("s")) {
+            if (c->getSuit() == use.card->getSuit() && use.from->canDiscard(target, c->getId()))
+                dummy->addSubcard(c->getId());
         }
 
+        if (dummy->getSubcards().isEmpty()) {
+            delete dummy;
+            return false;
+        }
         room->throwCard(dummy, target, invoke->invoker);
         delete dummy;
 

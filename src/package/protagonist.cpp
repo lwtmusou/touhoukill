@@ -1948,18 +1948,7 @@ public:
                 room->throwCard(trick, reason, nullptr);
             }
 
-            // AmazingGrace::clearRestCards();  private function
-            //******************************
-            room->clearAG();
-            QVariantList ag_list = room->getTag("AmazingGrace").toList();
-            room->removeTag("AmazingGrace");
-            if (!ag_list.isEmpty()) {
-                DummyCard *dummy = new DummyCard(VariantList2IntList(ag_list));
-                CardMoveReason reason(CardMoveReason::S_REASON_NATURAL_ENTER, QString(), "amazing_grace", QString());
-                room->throwCard(dummy, reason, nullptr);
-                delete dummy;
-            }
-            //******************************
+            AmazingGrace::clearRestCards(room);
 
             foreach (int id, Sanguosha->getRandomCards()) {
                 if (room->getCardPlace(id) == Player::PlaceTable)

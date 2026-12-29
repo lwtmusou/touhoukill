@@ -468,6 +468,9 @@ bool GameRule::effect(TriggerEvent triggerEvent, Room *room, QSharedPointer<Skil
             }
             //since use.to is empty, break the whole process
             if ((card_use.card != nullptr) && card_use.to.isEmpty()) {
+                if (card_use.card->hasPostAction())
+                    card_use.card->doPostAction(room, card_use);
+
                 if (card_use.card->isKindOf("Slash") && card_use.from->isAlive()) {
                     card_use.from->loseAllMarks("drank");
                     card_use.from->loseAllMarks("magic_drank");
