@@ -667,8 +667,13 @@ public:
 
         if (triggerEvent == CardsMoveOneTime) {
             CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
-            if (((move.reason.m_reason & CardMoveReason::S_MASK_BASIC_REASON) == CardMoveReason::S_REASON_DRAW) && move.reason.m_extraData.toString() != "xunfo"
-                && move.reason.m_extraData.toString() != "initialDraw" && move.to != nullptr && move.to->isLord())
+            const int basicReason = move.reason.m_reason & CardMoveReason::S_MASK_BASIC_REASON;
+            const bool fromDrawPile = move.from_places.contains(Player::DrawPile);
+            if (((basicReason == CardMoveReason::S_REASON_DRAW
+                  && move.reason.m_extraData.toString() != "xunfo"
+                  && move.reason.m_extraData.toString() != "initialDraw")
+                 || (basicReason == CardMoveReason::S_REASON_GOTCARD && fromDrawPile))
+                && move.to != nullptr && move.to->isLord())
                 triggerFlag = true;
         } else {
             RecoverStruct recover = data.value<RecoverStruct>();
