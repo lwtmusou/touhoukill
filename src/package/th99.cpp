@@ -263,7 +263,7 @@ bool XiufuCard::targetsFeasible(const QList<const Player *> &targets, const Play
     else
         return false;
 
-    return draw != targets.isEmpty();
+    return draw == targets.isEmpty();
 }
 
 void XiufuCard::use(Room *room, const CardUseStruct &card_use) const

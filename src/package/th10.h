@@ -95,7 +95,7 @@ class JiliaoUseCard : public SkillCard
     Q_OBJECT
 
 public:
-    JiliaoUseCard();
+    Q_INVOKABLE JiliaoUseCard();
 
     bool targetFixed(const Player *Self) const override;
     bool targetsFeasible(const QList<const Player *> &targets, const Player *Self) const override;

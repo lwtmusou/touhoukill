@@ -208,7 +208,7 @@ sgs.ai_skill_use["@@modao"] = function(self)
 	end
 	if not card then return "." end
 	local card_id = card:getEffectiveId()
-	local card_str = "bone_healing:modao[to_be_decided,-1]=" .. tostring(card_id)
+	local card_str = "bone_healing:modao[to_be_decided:-1]=" .. tostring(card_id)
 	local skillcard = sgs.Card_Parse(card_str)
 
 	local use = {to = sgs.SPlayerList() , isDummy = true}

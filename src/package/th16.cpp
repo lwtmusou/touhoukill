@@ -574,11 +574,12 @@ public:
 
         if (triggerEvent == CardUsed) {
             CardUseStruct use = data.value<CardUseStruct>();
-            if (use.from->tag.contains(objectName() + "bh") && use.card->getSkillName(false) == objectName())
+            if (use.from != nullptr && use.card != nullptr && use.from->tag.contains(objectName() + "bh")
+                && use.card->getSkillName(false) == objectName())
                 d << SkillInvokeDetail(this, use.from, use.from, nullptr, true, nullptr, false);
         } else if (triggerEvent == CardFinished) {
             CardUseStruct use = data.value<CardUseStruct>();
-            if (use.card->isKindOf("Slash") && use.from != nullptr) {
+            if (use.card != nullptr && use.card->isKindOf("Slash") && use.from != nullptr) {
                 foreach (ServerPlayer *p, room->getAllPlayers()) {
                     if (p->hasSkill(this))
                         d << SkillInvokeDetail(this, p, p);
@@ -597,15 +598,23 @@ public:
         } else {
             QList<int> ids;
             CardUseStruct use = data.value<CardUseStruct>();
-            if (use.card->isVirtualCard())
-                ids = use.card->getSubcards();
-            else
-                ids << use.card->getId();
+            if (use.card != nullptr) {
+                if (use.card->isVirtualCard())
+                    ids = use.card->getSubcards();
+                else
+                    ids << use.card->getId();
+            }
 
+            const QString tag_name = objectName() + "bh";
             if (!ids.isEmpty())
-                invoke->invoker->tag[objectName() + "bh"] = IntList2VariantList(ids);
+                invoke->invoker->tag[tag_name] = IntList2VariantList(ids);
+            else
+                invoke->invoker->tag.remove(tag_name);
 
-            return room->askForUseCard(invoke->invoker, "@@modao", "modao-bh", -1, Card::MethodUse, true, objectName()) != nullptr;
+            const Card *used = room->askForUseCard(invoke->invoker, "@@modao", "modao-bh", -1, Card::MethodUse, true, objectName());
+            if (used == nullptr)
+                invoke->invoker->tag.remove(tag_name);
+            return used != nullptr;
         }
 
         return false;
