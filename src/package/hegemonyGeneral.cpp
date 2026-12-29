@@ -1975,9 +1975,17 @@ XushiHegemonyCard::XushiHegemonyCard()
     m_skillName = "xushi_hegemony";
 }
 
-bool XushiHegemonyCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player * /*Self*/) const
+bool XushiHegemonyCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-    return targets.isEmpty() && to_select->hasFlag("Global_xushiFailed");
+    if (!targets.isEmpty() || !to_select->hasFlag("Global_xushiFailed") || Self == nullptr)
+        return false;
+
+    CardUseStruct use = Self->tag.value("xushi_hegemony_use").value<CardUseStruct>();
+    foreach (ServerPlayer *target, use.to) {
+        if (target == to_select)
+            return true;
+    }
+    return false;
 }
 
 void XushiHegemonyCard::use(Room *room, const CardUseStruct &card_use) const
