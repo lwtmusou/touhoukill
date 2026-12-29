@@ -91,6 +91,11 @@ public:
     {
     }
 
+    bool isEnabledAtPlay(const Player *player) const override
+    {
+        return !player->isRemoved();
+    }
+
     const Card *viewAs() const override
     {
         return new LijiCard;
@@ -109,7 +114,8 @@ bool LijiCard::targetFilter(const QList<const Player *> &targets, const Player *
     if (targets.length() > 0)
         return false;
 
-    if ((Self != to_select) && ((Self->getNextAlive() == to_select) || (Self->getLastAlive() == to_select))) {
+    if ((Self != to_select) && !Self->isRemoved()
+        && ((Self->getNextAlive(1, true) == to_select) || (Self->getLastAlive(1, true) == to_select))) {
         for (int i = static_cast<int>(EquipCard::WeaponLocation); i <= static_cast<int>(EquipCard::TreasureLocation); ++i) {
             const EquipCard *equip = to_select->getEquip(i);
             if (equip != nullptr && !to_select->isBrokenEquip(equip->getId())) {
