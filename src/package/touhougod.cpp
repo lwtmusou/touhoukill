@@ -3161,7 +3161,7 @@ public:
         CardUseStruct use = data.value<CardUseStruct>();
         if (use.from != nullptr && use.from->isAlive() && (use.card->isKindOf("Slash") || use.card->isNDTrick())) {
             foreach (ServerPlayer *p, use.to) {
-                if (p->hasSkill(this) && p != use.from && !p->hasFlag("woraoInvoked"))
+                if (p->isAlive() && p->hasSkill(this) && p != use.from && !p->hasFlag("woraoInvoked"))
                     d << SkillInvokeDetail(this, p, p, nullptr, false, use.from);
             }
         }

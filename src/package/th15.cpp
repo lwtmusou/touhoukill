@@ -1054,7 +1054,10 @@ public:
             ServerPlayer *thrower = room->findPlayerByObjectName(move.reason.m_playerId);
             if (player != nullptr && player->isAlive() && move.to_place == Player::DiscardPile && thrower != nullptr && player == thrower) {
                 QList<int> ids;
-                foreach (int id, move.card_ids) {
+                for (int i = 0; i < move.card_ids.length(); ++i) {
+                    if (i < move.from_places.length() && move.from_places.at(i) == Player::PlaceDelayedTrick)
+                        continue;
+                    int id = move.card_ids.at(i);
                     if (room->getCardPlace(id) == Player::DiscardPile)
                         ids << id;
                 }
@@ -1077,7 +1080,10 @@ public:
         CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
         ServerPlayer *target = invoke->targets.first();
         QList<int> ids;
-        foreach (int id, move.card_ids) {
+        for (int i = 0; i < move.card_ids.length(); ++i) {
+            if (i < move.from_places.length() && move.from_places.at(i) == Player::PlaceDelayedTrick)
+                continue;
+            int id = move.card_ids.at(i);
             if (room->getCardPlace(id) == Player::DiscardPile)
                 ids << id;
         }
