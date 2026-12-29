@@ -1059,7 +1059,7 @@ public:
     Xiubu()
         : TriggerSkill("xiubu")
     {
-        events << CardResponded << CardUsed << EventPhaseChanging << EventPhaseEnd << PreCardUsed;
+        events << CardResponded << CardUsed << EventPhaseChanging << EventPhaseStart << EventPhaseEnd << PreCardUsed;
     }
 
     void record(TriggerEvent triggerEvent, Room *room, QVariant &data) const override
@@ -1099,6 +1099,13 @@ public:
                 change.player->setFlags("-xiubu_first");
                 change.player->setFlags("-xiubu_second");
                 room->setPlayerMark(change.player, "xiubu", 0);
+            }
+        } else if (triggerEvent == EventPhaseStart) {
+            ServerPlayer *player = data.value<ServerPlayer *>();
+            if (player->getPhase() == Player::Play) {
+                player->setFlags("-xiubu_first");
+                player->setFlags("-xiubu_second");
+                room->setPlayerMark(player, "xiubu", 0);
             }
         }
     }
