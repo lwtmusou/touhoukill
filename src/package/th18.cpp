@@ -1575,15 +1575,20 @@ public:
                                 if (!usedIds.contains(id)) {
                                     const Card *idCard = Sanguosha->getCard(id);
                                     if (zhuyuUsable(invoke->invoker, idCard)) {
-                                        useCard = idCard;
+                                        ServerPlayer *candidateTarget = nullptr;
                                         if (!idCard->targetFixed(invoke->invoker)) {
                                             foreach (ServerPlayer *t, room->getAlivePlayers()) {
                                                 if (idCard->targetFilter({}, t, invoke->invoker) && !invoke->invoker->isProhibited(t, idCard)) {
-                                                    target = t;
+                                                    candidateTarget = t;
                                                     break;
                                                 }
                                             }
+                                            if (candidateTarget == nullptr)
+                                                continue;
                                         }
+
+                                        useCard = idCard;
+                                        target = candidateTarget;
                                     }
                                 }
                                 if (useCard != nullptr)
@@ -1995,7 +2000,8 @@ public:
         if (invoke->invoker->askForSkillInvoke(this, QVariant::fromValue(use.card), "i:::" + colorStr(use.card) + ":" + use.card->objectName())) {
             QList<int> ids = r->getNCards(1, true, true);
             CardMoveReason reason(CardMoveReason::S_REASON_PUT, invoke->invoker->objectName(), objectName(), {});
-            r->throwCard(Sanguosha->getCard(ids.first()), reason, nullptr);
+            CardsMoveStruct move(ids, nullptr, nullptr, Player::DrawPile, Player::DiscardPile, reason);
+            r->moveCardsAtomic(move, true);
             invoke->tag["realId"] = ids.first();
             return true;
         }
@@ -2163,7 +2169,16 @@ public:
     bool effect(TriggerEvent /*triggerEvent*/, Room *room, QSharedPointer<SkillInvokeDetail> invoke, QVariant & /*data*/) const override
     {
         QList<int> ids = room->getNCards(3, false, true);
-        room->returnToDrawPile(ids, true);
+        CardsMoveStruct reveal(ids, nullptr, Player::PlaceTable,
+                               CardMoveReason(CardMoveReason::S_REASON_TURNOVER,
+                                              invoke->invoker->objectName(), objectName(), QString()));
+        room->moveCardsAtomic(reveal, true);
+
+        LogMessage logShowCard;
+        logShowCard.type = "$ShowCard";
+        logShowCard.from = invoke->invoker;
+        logShowCard.card_str = IntList2StringList(ids).join("+");
+        room->sendLog(logShowCard);
 
         QList<int> disabled;
         QList<int> enabled;
@@ -2183,15 +2198,31 @@ public:
             selected = room->askForAG(invoke->invoker, enabled, false, objectName());
 
         try {
-            if (selected != -1)
-                room->takeAG(invoke->invoker, selected, true, {invoke->invoker});
+            if (selected != -1) {
+                CardsMoveStruct obtain(selected, nullptr, invoke->invoker, Player::PlaceTable, Player::PlaceHand,
+                                       CardMoveReason(CardMoveReason::S_REASON_GOTCARD,
+                                                      invoke->invoker->objectName(), objectName(), QString()));
+                room->moveCardsAtomic(obtain, true);
+
+                QList<int> rest = ids;
+                rest.removeOne(selected);
+                if (!rest.isEmpty()) {
+                    CardsMoveStruct move(rest, nullptr, nullptr, Player::PlaceTable, Player::DrawPile,
+                                         CardMoveReason(CardMoveReason::S_REASON_PUT,
+                                                        invoke->invoker->objectName(), objectName(), QString()));
+                    room->moveCardsAtomic(move, false);
+                }
+            } else {
+                room->getThread()->delay();
+                CardsMoveStruct move(ids, nullptr, nullptr, Player::PlaceTable, Player::DrawPile,
+                                     CardMoveReason(CardMoveReason::S_REASON_PUT,
+                                                    invoke->invoker->objectName(), objectName(), QString()));
+                room->moveCardsAtomic(move, false);
+            }
         } catch (TriggerEvent) {
             room->clearAG(invoke->invoker);
             throw;
         }
-
-        if (selected == -1)
-            room->getThread()->delay();
 
         room->clearAG(invoke->invoker);
 
