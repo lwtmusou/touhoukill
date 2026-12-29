@@ -778,7 +778,10 @@ public:
         foreach (const Card *card, cards) {
             if ((card->isNDTrick() || card->isKindOf("BasicCard")) && !ban_list.contains(card->getPackage())) { //&& !ServerInfo.Extensions.contains("!" + card->getPackage())
                 QString p = card->objectName();
-                if (!checkedPatterns.contains(p) && (pattern != nullptr && pattern->match(Self, card)) && !Self->isCardLimited(card, method))
+                Card *check_card = Sanguosha->cloneCard(p);
+                DELETE_OVER_SCOPE(Card, check_card)
+                check_card->addSubcards(Self->getHandcards());
+                if (!checkedPatterns.contains(p) && (pattern != nullptr && pattern->match(Self, check_card)) && !Self->isCardLimited(check_card, method))
                     checkedPatterns << p;
             }
         }
