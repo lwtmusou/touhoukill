@@ -41,7 +41,8 @@ public:
     {
         room->recover(invoke->invoker, RecoverStruct());
         invoke->invoker->drawCards(1);
-        if (!room->getThread()->hasExtraTurn())
+        ServerPlayer *nextExtraTurn = room->getThread()->getNextExtraTurn();
+        if (nextExtraTurn == nullptr || nextExtraTurn == invoke->invoker)
             invoke->invoker->gainAnExtraTurn();
         else {
             LogMessage log;
