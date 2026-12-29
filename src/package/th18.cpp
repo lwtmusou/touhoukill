@@ -332,7 +332,7 @@ public:
     Liuneng()
         : TriggerSkill("liuneng")
     {
-        events = {BeforeCardsMove, CardsMoveOneTime, EventPhaseChanging, EventAcquireSkill, EventLoseSkill, PreCardUsed};
+        events = {BeforeCardsMove, CardsMoveOneTime, EventPhaseChanging, EventAcquireSkill, EventLoseSkill, PreCardUsed, CardResponded};
         global = true;
         view_as_skill = new LiunengVS(objectName());
     }
@@ -367,10 +367,43 @@ public:
             if (use.card->getSkillName() == objectName())
                 room->setPlayerFlag(use.from, objectName());
 
+            // Remember the card actually used. Subcards of a virtual card move on their own and
+            // would otherwise be recorded by their physical names (e.g. a Jink played as a Slash).
+            if (use.from != nullptr && use.card != nullptr) {
+                QVariantMap m;
+                if (use.from->tag.contains(LiunengBeforeTagName))
+                    m = use.from->tag[LiunengBeforeTagName].toMap();
+                QList<int> usedIds;
+                if (use.card->isVirtualCard())
+                    usedIds = use.card->getSubcards();
+                else
+                    usedIds << use.card->getEffectiveId();
+                foreach (int id, usedIds) {
+                    if (id >= 0)
+                        m[QString::number(id)] = use.card->objectName();
+                }
+                use.from->tag[LiunengBeforeTagName] = m;
+            }
+
             return;
         }
 
         bool modified = false;
+
+        if (triggerEvent == CardResponded) {
+            CardResponseStruct response = data.value<CardResponseStruct>();
+            if (response.m_from != nullptr && response.m_card != nullptr && response.m_isUse) {
+                QStringList c;
+                if (response.m_from->tag.contains(LiunengAfterTagName))
+                    c = response.m_from->tag[LiunengAfterTagName].toStringList();
+                if (!c.contains(response.m_card->objectName())) {
+                    c << response.m_card->objectName();
+                    response.m_from->tag[LiunengAfterTagName] = c;
+                    modified = true;
+                }
+            }
+        }
+
         if (triggerEvent == BeforeCardsMove || triggerEvent == CardsMoveOneTime) {
             CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
             for (int i = 0; i < move.card_ids.length(); ++i) {
@@ -386,7 +419,8 @@ public:
                     QString cardKey = QString::number(move.card_ids.at(i));
 
                     if (triggerEvent == BeforeCardsMove) {
-                        m[cardKey] = card->objectName();
+                        if (!m.contains(cardKey))
+                            m[cardKey] = card->objectName();
                     } else {
                         QString className = card->objectName();
 
@@ -1190,6 +1224,8 @@ bool zhuyuUsable(const Player *p, const Card *c)
         return false;
     if (!StringList2IntList(p->property("zhuyu").toString().split("+")).contains(c->getId()))
         return false;
+    if (StringList2IntList(p->property("zhuyuUsed").toString().split("+")).contains(c->getId()))
+        return false;
     if (c->getSuitString() != p->property("zhuyuSuit").toString())
         return false;
     if (p->isCardLimited(c, Card::MethodUse))
@@ -1706,8 +1742,10 @@ void TiaosuoCard::use(Room *room, const CardUseStruct &card_use) const
 
     c->obtainCard(this);
 
+    // Both characters end up in the same chain state: either both are chained or both are unchained.
+    bool chained = !c->isChained();
     for (ServerPlayer *i : {c, card_use.to.first()})
-        room->setPlayerProperty(i, "chained", !i->isChained());
+        room->setPlayerProperty(i, "chained", chained);
 
     room->setPlayerMark(c, "tiaosuo1", 1);
 

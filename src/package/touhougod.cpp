@@ -2706,7 +2706,7 @@ public:
                 const Card *card = Sanguosha->getCard(id);
                 // TODO: CHECK isAvailable FUNCTION OF ALL CARDS!!!!!!
                 // TODO: add 3rd parameter to isProhibited
-                if (Sanguosha->matchExpPattern(pattern, player, card) && !player->isCardLimited(card, Card::MethodUse)) {
+                if (Sanguosha->matchExpPattern(pattern, player, card) && card->isAvailable(player) && !player->isCardLimited(card, Card::MethodUse)) {
                     canUse = card->targetFixed(player);
                     if (canUse)
                         break;
@@ -2735,7 +2735,7 @@ public:
                         const Card *card = Sanguosha->getCard(id);
                         // TODO: CHECK isAvailable FUNCTION OF ALL CARDS!!!!!!
                         // TODO: add 3rd parameter to isProhibited
-                        if (Sanguosha->matchExpPattern(pattern, player, card) && !player->isCardLimited(card, Card::MethodUse)) {
+                        if (Sanguosha->matchExpPattern(pattern, player, card) && card->isAvailable(player) && !player->isCardLimited(card, Card::MethodUse)) {
                             if (card->targetFixed(player)) {
                                 useCard = card;
                                 break;
@@ -6550,8 +6550,26 @@ public:
     Xiuye()
         : TriggerSkill("xiuye")
     {
-        events << CardFinished << EventPhaseChanging;
+        events << CardFinished << EventPhaseChanging << EventLoseSkill;
         view_as_skill = new XiuyeVS;
+    }
+
+    void record(TriggerEvent e, Room *room, QVariant &data) const override
+    {
+        if (e != EventLoseSkill)
+            return;
+
+        SkillAcquireDetachStruct st = data.value<SkillAcquireDetachStruct>();
+        if (st.skill == nullptr || st.skill->objectName() != objectName() || st.player == nullptr)
+            return;
+
+        QList<int> pile = st.player->getPile("xiuye");
+        if (pile.isEmpty())
+            return;
+
+        DummyCard dummy(pile);
+        CardMoveReason reason(CardMoveReason::S_REASON_NATURAL_ENTER, st.player->objectName());
+        room->throwCard(&dummy, reason, nullptr);
     }
 
     QList<SkillInvokeDetail> triggerable(TriggerEvent e, const Room *room, const QVariant &data) const override
