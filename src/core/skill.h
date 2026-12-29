@@ -22,9 +22,18 @@ QString formatSkillDescriptionTable(const QStringList &rows);
 class Skill : public QObject
 {
     Q_OBJECT
+    Q_ENUMS(ShowType)
 
 public:
-    explicit Skill(const QString &name, const QString &showType = "trigger");
+    enum ShowType
+    {
+        Trigger,
+        Static,
+        ViewAs
+    };
+
+    explicit Skill(const QString &name, ShowType showType = Trigger);
+    explicit Skill(const QString &name, const QString &showType);
     bool isLordSkill() const;
     bool isAttachedLordSkill() const;
     bool isFrequent() const;
@@ -48,6 +57,7 @@ public:
     QString getRelatedPileName() const;
     QStringList getSources() const;
     QString getShowType() const; //nue_god
+    ShowType getShowTypeEnum() const;
     virtual bool canPreshow() const; //hegemony
     virtual bool relateToPlace(bool head = true) const;
     inline void setRelateToPlace(const QString &rtp)
@@ -72,7 +82,7 @@ protected:
     QString related_mark; //while changing hero, this will be removed
     QString related_pile;
     bool attached_lord_skill;
-    QString show_type;
+    ShowType show_type;
     QString relate_to_place;
     bool equip_skill;
 

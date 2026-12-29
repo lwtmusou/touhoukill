@@ -470,7 +470,7 @@ public:
         : TriggerSkill("yuanhu")
     {
         events << EventPhaseEnd;
-        show_type = "static";
+        show_type = Static;
     }
 
     QList<SkillInvokeDetail> triggerable(TriggerEvent /*triggerEvent*/, const Room *room, const QVariant &data) const override

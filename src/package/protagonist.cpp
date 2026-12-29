@@ -553,7 +553,7 @@ public:
         : TriggerSkill("saiqian")
     {
         events << GameStart << EventAcquireSkill << EventLoseSkill << EventPhaseChanging << Death << Debut << Revive << GeneralShown;
-        show_type = "static";
+        show_type = Static;
     }
 
     void record(TriggerEvent triggerEvent, Room *room, QVariant &data) const override

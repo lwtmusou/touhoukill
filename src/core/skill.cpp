@@ -8,7 +8,7 @@
 
 #include <QFile>
 
-Skill::Skill(const QString &name, const QString &showType)
+Skill::Skill(const QString &name, ShowType showType)
     : frequent(false)
     , compulsory(false)
     , limited(false)
@@ -29,6 +29,11 @@ Skill::Skill(const QString &name, const QString &showType)
         setObjectName(name);
         lord_skill = false;
     }
+}
+
+Skill::Skill(const QString &name, const QString &showType)
+    : Skill(name, showType == "static" ? Static : (showType == "viewas" ? ViewAs : Trigger))
+{
 }
 
 bool Skill::isLordSkill() const
@@ -171,6 +176,19 @@ void Skill::playAudioEffect(int index) const
 
 QString Skill::getShowType() const
 {
+    switch (show_type) {
+    case Static:
+        return "static";
+    case ViewAs:
+        return "viewas";
+    case Trigger:
+    default:
+        return "trigger";
+    }
+}
+
+Skill::ShowType Skill::getShowTypeEnum() const
+{
     return show_type;
 }
 
@@ -249,7 +267,7 @@ bool Skill::isEquipSkill() const
 }
 
 ViewAsSkill::ViewAsSkill(const QString &name)
-    : Skill(name, "viewas")
+    : Skill(name, ViewAs)
     , response_or_use(false)
 {
 }
@@ -390,7 +408,7 @@ FilterSkill::FilterSkill(const QString &name)
     : OneCardViewAsSkill(name)
 {
     setCompulsory();
-    show_type = "static";
+    show_type = Static;
 }
 
 TriggerSkill::TriggerSkill(const QString &name)
@@ -514,7 +532,7 @@ ProhibitSkill::ProhibitSkill(const QString &name)
 }
 
 DistanceSkill::DistanceSkill(const QString &name)
-    : Skill(name, "static")
+    : Skill(name, Static)
 {
     setCompulsory();
     view_as_skill = new ShowDistanceSkill(objectName());
@@ -551,7 +569,7 @@ bool ShowDistanceSkill::isEnabledAtPlay(const Player *player) const
 }
 
 MaxCardsSkill::MaxCardsSkill(const QString &name)
-    : Skill(name, "static")
+    : Skill(name, Static)
 {
     setCompulsory();
     view_as_skill = new ShowDistanceSkill(objectName());
@@ -590,7 +608,7 @@ int TargetModSkill::getExtraTargetNum(const Player * /*unused*/, const Card * /*
 }
 
 AttackRangeSkill::AttackRangeSkill(const QString &name)
-    : Skill(name, "static")
+    : Skill(name, Static)
 {
     setCompulsory();
     view_as_skill = new ShowDistanceSkill(objectName()); //alternative method: add ShowDistanceSkill to specific AttackRangeSkills.

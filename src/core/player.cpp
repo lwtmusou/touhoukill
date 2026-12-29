@@ -717,7 +717,7 @@ bool Player::hasSkill(const Skill *skill, bool include_lose, bool include_hidden
     if (include_hidden && !isSkillInvalid("anyun")
         && (skills.contains("anyun") || skills2.contains("anyun") || acquired_skills.contains("anyun") || acquired_skills2.contains("anyun")) && !skill->isLordSkill()
         && !skill->isAttachedLordSkill() && !skill->isLimited() && !skill->isWake() && !skill->isEternal()
-        && (skill->getShowType() != "static" || hasFlag("has_anyu_state"))) {
+        && (skill->getShowTypeEnum() != Skill::Static || hasFlag("has_anyu_state"))) {
         QString shown = shown_hidden_general;
         if (shown == nullptr) {
             foreach (QString hidden, hidden_generals) {

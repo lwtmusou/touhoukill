@@ -161,7 +161,7 @@ public:
     Qiankun()
         : MaxCardsSkill("qiankun")
     {
-        show_type = "static";
+        show_type = Static;
     }
 
     int getExtra(const Player *target) const override
@@ -967,7 +967,7 @@ public:
     FengsuDistance()
         : DistanceSkill("#fengsu-distance")
     {
-        show_type = "static";
+        show_type = Static;
     }
 
     int getCorrect(const Player *from, const Player *to) const override
@@ -1644,7 +1644,7 @@ public:
     {
         events << TrickCardCanceling;
         setCompulsory();
-        show_type = "static";
+        show_type = Static;
     }
 
     QList<SkillInvokeDetail> triggerable(TriggerEvent /*triggerEvent*/, const Room * /*room*/, const QVariant &data) const override

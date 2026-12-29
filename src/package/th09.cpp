@@ -52,7 +52,7 @@ public:
         : TriggerSkill("huiwu")
     {
         events << TargetConfirmed;
-        show_type = "static";
+        show_type = Static;
     }
 
     bool canPreshow() const override
@@ -1906,7 +1906,7 @@ public:
     {
         setCompulsory();
         events = {NumOfEvents};
-        show_type = "static";
+        show_type = Static;
     }
 
     void record(TriggerEvent /*triggerEvent*/, Room *room, QVariant & /*data*/) const override

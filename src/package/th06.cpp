@@ -79,7 +79,7 @@ public:
         : TriggerSkill("skltkexue")
     {
         events << GameStart << EventAcquireSkill << EventLoseSkill << Death << Debut << Revive << GeneralShown << Dying;
-        show_type = "static";
+        show_type = Static;
     }
 
     void record(TriggerEvent e, Room *room, QVariant & /*data*/) const override

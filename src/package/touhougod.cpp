@@ -2429,7 +2429,7 @@ public:
         : TriggerSkill("chaoren")
     {
         events << NumOfEvents;
-        show_type = "static";
+        show_type = Static;
     }
 
     void record(TriggerEvent triggerEvent, Room *room, QVariant &data) const override
@@ -4159,7 +4159,7 @@ public:
     {
         events << HpChanged;
         setCompulsory();
-        show_type = "static";
+        show_type = Static;
     }
 
     void record(TriggerEvent /*triggerEvent*/, Room *room, QVariant &data) const override
@@ -4226,7 +4226,7 @@ public:
     {
         events << PostHpReduced;
         setCompulsory();
-        show_type = "static";
+        show_type = Static;
     }
 
     void record(TriggerEvent /*triggerEvent*/, Room *room, QVariant &data) const override
@@ -5236,7 +5236,7 @@ public:
         foreach (const QString &name, generals) {
             const General *p = Sanguosha->getGeneral(name);
             foreach (const Skill *skill, p->getSkillList()) {
-                if (skill->getShowType() == "static" && !skill->isLordSkill() && !skill->isAttachedLordSkill() && !skill->isLimited() && !skill->isWake() && !skill->isEternal())
+                if (skill->getShowTypeEnum() == Skill::Static && !skill->isLordSkill() && !skill->isAttachedLordSkill() && !skill->isLimited() && !skill->isWake() && !skill->isEternal())
                     show << skill;
             }
         }

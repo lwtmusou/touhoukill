@@ -1251,7 +1251,7 @@ class StaticCompulsorySkill : public Skill
 {
 public:
     explicit StaticCompulsorySkill(const QString &name)
-        : Skill(name, "static")
+        : Skill(name, Static)
     {
         setCompulsory();
     }
