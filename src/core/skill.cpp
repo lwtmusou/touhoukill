@@ -93,6 +93,21 @@ QString Skill::getDescription(bool yellow, bool addHegemony) const
     return desc;
 }
 
+QString formatSkillDescriptionRow(const QString &skill_name, const QString &desc, const QString &color,
+                                  const QString &prefix)
+{
+    return QStringLiteral("<tr><td valign=\"top\" align=\"left\" style=\"padding-right:4px;\">"
+                          "%1<font color=%2><b>%3</b>:</font></td>"
+                          "<td valign=\"top\" align=\"left\">%4</td></tr>")
+        .arg(prefix, color, skill_name, desc);
+}
+
+QString formatSkillDescriptionTable(const QStringList &rows)
+{
+    return QStringLiteral("<table cellspacing=\"0\" cellpadding=\"0\" border=\"0\">%1</table>")
+        .arg(rows.join(QStringLiteral("<tr><td colspan=\"2\" style=\"height:8px;\"></td></tr>")));
+}
+
 QString Skill::getNotice(int index) const
 {
     if (index == -1)

@@ -458,6 +458,63 @@ bool AITest::load(const QString &path, QString *error)
 // Role mode / hegemony options: written into Config, the rules read them during settlement
 void AITest::applyOptions() const
 {
+    if (roleOptions.contains("ruleMode")) {
+        Config.RoleRuleMode = roleOptions.value("ruleMode").toString();
+        if (Config.RoleRuleMode != "reform")
+            Config.RoleRuleMode = "classic";
+        Config.setValue("RoleRuleMode", Config.RoleRuleMode);
+    }
+    if (roleOptions.contains("renegadeWin")) {
+        Config.RoleRuleRenegadeWin = roleOptions.value("renegadeWin").toBool();
+        Config.setValue("RoleRuleRenegadeWin", Config.RoleRuleRenegadeWin);
+    }
+    if (roleOptions.contains("loyalistKill")) {
+        Config.RoleRuleLoyalistKill = roleOptions.value("loyalistKill").toBool();
+        Config.setValue("RoleRuleLoyalistKill", Config.RoleRuleLoyalistKill);
+    }
+    if (roleOptions.contains("loyalistDraw")) {
+        Config.RoleRuleLoyalistDraw = roleOptions.value("loyalistDraw").toBool();
+        Config.setValue("RoleRuleLoyalistDraw", Config.RoleRuleLoyalistDraw);
+    }
+    if (roleOptions.contains("loyalistRecover")) {
+        Config.RoleRuleLoyalistRecover = roleOptions.value("loyalistRecover").toBool();
+        Config.setValue("RoleRuleLoyalistRecover", Config.RoleRuleLoyalistRecover);
+    }
+    if (roleOptions.contains("renegadeKill")) {
+        Config.RoleRuleRenegadeKill = roleOptions.value("renegadeKill").toBool();
+        Config.setValue("RoleRuleRenegadeKill", Config.RoleRuleRenegadeKill);
+    }
+    if (roleOptions.contains("lordEnhance")) {
+        Config.RoleRuleLordEnhance = roleOptions.value("lordEnhance").toBool();
+        Config.setValue("RoleRuleLordEnhance", Config.RoleRuleLordEnhance);
+    }
+    if (roleOptions.contains("loyalistDrawNum")) {
+        Config.RoleRuleLoyalistDrawNum = qBound(1, roleOptions.value("loyalistDrawNum").toInt(), 10);
+        Config.setValue("RoleRuleLoyalistDrawNum", Config.RoleRuleLoyalistDrawNum);
+    }
+    if (roleOptions.contains("loyalistRecoverNum")) {
+        Config.RoleRuleLoyalistRecoverNum = qBound(1, roleOptions.value("loyalistRecoverNum").toInt(), 10);
+        Config.setValue("RoleRuleLoyalistRecoverNum", Config.RoleRuleLoyalistRecoverNum);
+    }
+    if (roleOptions.contains("renegadeKillHp")) {
+        Config.RoleRuleRenegadeKillLoseHp = qBound(1, roleOptions.value("renegadeKillHp").toInt(), 10);
+        Config.setValue("RoleRuleRenegadeKillLoseHp", Config.RoleRuleRenegadeKillLoseHp);
+    }
+    for (int i = 1; i <= 4; i++) {
+        const QString key = QString("initialDrawLast%1").arg(i);
+        if (!roleOptions.contains(key))
+            continue;
+        const int value = qBound(0, roleOptions.value(key).toInt(), 10);
+        if (i == 1)
+            Config.RoleInitialDrawLast1 = value;
+        else if (i == 2)
+            Config.RoleInitialDrawLast2 = value;
+        else if (i == 3)
+            Config.RoleInitialDrawLast3 = value;
+        else
+            Config.RoleInitialDrawLast4 = value;
+        Config.setValue("RoleInitialDrawLast" + QString::number(i), value);
+    }
     if (roleOptions.contains("renegadeWinLoyalist")) {
         Config.RoleRenegadeWinLoyalistNum = roleOptions.value("renegadeWinLoyalist").toInt();
         Config.setValue("RoleRenegadeWinLoyalistNum", Config.RoleRenegadeWinLoyalistNum);

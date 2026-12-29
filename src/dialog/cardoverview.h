@@ -95,14 +95,16 @@ private:
 
     // Every card id, before the mode and condition split; empty while the table shows an ad hoc list
     QList<int> all_card_ids;
-    // Whether the table currently shows the hegemony cards
-    bool hegemony_page = false;
+    // Which card pool the table currently lists
+    enum Page { NormalPage, HegemonyPage, ReformPage };
+    Page current_page = NormalPage;
 
     QAction *basic_filter_action;
     QAction *trick_filter_action;
     QAction *equip_filter_action;
 
     void addCard(int i, const Card *card);
+    bool cardInPage(const Card *card) const;
     void refreshList();
     void fillRows(const QList<int> &card_ids);
     bool isTypeShown(Card::CardType type) const;

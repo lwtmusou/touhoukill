@@ -63,6 +63,7 @@ config = {
 		"WashOut",
 		"Maneuvering",
 		"HegemonyCard",
+		"TestCard",
 
 		--武将包
 		"PeasantsVSLandlord",

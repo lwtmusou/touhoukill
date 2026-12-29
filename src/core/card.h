@@ -120,6 +120,10 @@ public:
     virtual void clearFlags() const;
 
     virtual QString getPackage() const;
+    // True for physical cards of the test card pack and for virtual cards while
+    // that pack is enabled (the test pack's changed rules then apply to both).
+    bool isTestCard() const;
+    bool testCardTargetReachable(const Player *to_select, const Player *Self) const;
     inline virtual QString getClassName() const
     {
         return metaObject()->className();

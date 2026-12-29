@@ -8,6 +8,111 @@
 #include "washout.h"
 #include <QTime>
 
+static bool isRoleReformEnabled(const Room *room)
+{
+    return isNormalGameMode(room->getMode()) && Config.RoleRuleMode == "reform";
+}
+
+int reformRearInitialDraw(const Room *room, int seat)
+{
+    if (!isRoleReformEnabled(room))
+        return -1;
+    const int total = room->getPlayers().length();
+    if (total < 4 || seat < 1 || seat > total)
+        return -1;
+    // Seat 1 acts first, so the last seat carries the largest seat number.
+    switch (total - seat) {
+    case 0:
+        return Config.RoleInitialDrawLast1;
+    case 1:
+        return Config.RoleInitialDrawLast2;
+    case 2:
+        return Config.RoleInitialDrawLast3;
+    case 3:
+        return Config.RoleInitialDrawLast4;
+    default:
+        return -1;
+    }
+}
+
+bool roleReformLordEnhanceActive(const Room *room, const Player *player)
+{
+    return isRoleReformEnabled(room) && Config.RoleRuleLordEnhance && player != nullptr && player->isAlive()
+        && player->isLord() && player->getMark("RoleReformLordFirstRound") > 0;
+}
+
+// Reform mode lord enhancement: in the first round the lord can invoke this skill
+// after taking damage to draw one card.
+class RoleReformLordTianming : public TriggerSkill
+{
+public:
+    RoleReformLordTianming()
+        : TriggerSkill("tianming")
+    {
+        events << Damaged;
+    }
+
+    QList<SkillInvokeDetail> triggerable(TriggerEvent /*triggerEvent*/, const Room *room, const QVariant &data) const override
+    {
+        const DamageStruct damage = data.value<DamageStruct>();
+        ServerPlayer *player = damage.to;
+        if (player == nullptr || !player->isAlive() || !player->hasSkill(this))
+            return {};
+        if (!roleReformLordEnhanceActive(room, player))
+            return {};
+        return QList<SkillInvokeDetail>() << SkillInvokeDetail(this, player, player);
+    }
+
+    bool cost(TriggerEvent /*triggerEvent*/, Room *room, QSharedPointer<SkillInvokeDetail> invoke, QVariant &data) const override
+    {
+        return room->askForSkillInvoke(invoke->invoker, this, data);
+    }
+
+    bool effect(TriggerEvent /*triggerEvent*/, Room * /*room*/, QSharedPointer<SkillInvokeDetail> invoke, QVariant & /*data*/) const override
+    {
+        invoke->invoker->drawCards(1, objectName());
+        return false;
+    }
+};
+
+// Reform mode lord enhancement: during the first round the lord is not a legal target of delayed tricks.
+// The server keeps the mark in sync with clients, so the same rule filters targets in the UI.
+class RoleReformLordTianmingProhibit : public ProhibitSkill
+{
+public:
+    RoleReformLordTianmingProhibit()
+        : ProhibitSkill("#tianming-prohibit")
+    {
+    }
+
+    bool isProhibited(const Player * /*from*/, const Player *to, const Card *card, const QList<const Player *> & /*others*/,
+                      bool /*include_hidden*/) const override
+    {
+        return to != nullptr && card != nullptr && card->isKindOf("DelayedTrick") && to->getMark("RoleReformLordFirstRound") > 0;
+    }
+};
+
+QList<const Skill *> roleReformLordSkills()
+{
+    return QList<const Skill *>() << new RoleReformLordTianming << new RoleReformLordTianmingProhibit;
+}
+
+void updateRoleReformLordFirstRoundMark(Room *room, ServerPlayer *lord)
+{
+    const int round = room->getTag("Global_RoundCount").toInt();
+    if (round == 1) {
+        if (isRoleReformEnabled(room) && Config.RoleRuleLordEnhance) {
+            room->setPlayerMark(lord, "RoleReformLordFirstRound", 1);
+            if (!lord->hasSkill("tianming"))
+                room->acquireSkill(lord, "tianming");
+        }
+    } else if (round > 1) {
+        if (lord->getMark("RoleReformLordFirstRound") > 0)
+            room->setPlayerMark(lord, "RoleReformLordFirstRound", 0);
+        room->detachSkillFromPlayer(lord, "tianming", false, false, false);
+    }
+}
+
 GameRule::GameRule(QObject * /*unused*/)
     : TriggerSkill("game_rule")
 {
@@ -178,6 +283,10 @@ bool GameRule::effect(TriggerEvent triggerEvent, Room *room, QSharedPointer<Skil
                         n++;
                 }
 
+                int rear_draw = reformRearInitialDraw(room, p->getSeat());
+                if (rear_draw >= 0)
+                    n = rear_draw;
+
                 DrawNCardsStruct s;
                 s.player = p;
                 s.isInitial = true;
@@ -210,8 +319,10 @@ bool GameRule::effect(TriggerEvent triggerEvent, Room *room, QSharedPointer<Skil
 
         if (player->isLord() && !player->tag.value("touhou-extra", false).toBool()) {
             QString mode = Config.GameMode;
-            if (!mode.endsWith("1v1") && !mode.endsWith("1v3") && mode != "06_XMode")
+            if (!mode.endsWith("1v1") && !mode.endsWith("1v3") && mode != "06_XMode") {
                 room->setTag("Global_RoundCount", room->getTag("Global_RoundCount").toInt() + 1);
+                updateRoleReformLordFirstRoundMark(room, player);
+            }
         }
 
         LogMessage log;
@@ -1354,10 +1465,38 @@ void GameRule::rewardAndPunish(ServerPlayer *killer, ServerPlayer *victim) const
         } else
             killer->throwAllHandCardsAndEquips();
     } else {
+        const bool reform = isRoleReformEnabled(room);
         if (victim->getRole() == "rebel" && killer != victim)
             killer->drawCards(3);
-        else if (victim->getRole() == "loyalist" && killer->getRole() == "lord")
-            killer->throwAllHandCardsAndEquips();
+        else if (victim->getRole() == "loyalist") {
+            if (killer->getRole() == "lord") {
+                killer->throwAllHandCardsAndEquips();
+            } else if (killer != victim && reform && Config.RoleRuleLoyalistKill) {
+                bool draw = Config.RoleRuleLoyalistDraw;
+                bool recover = Config.RoleRuleLoyalistRecover;
+                if (draw && recover) {
+                    if (killer->isWounded()) {
+                        QString choice = room->askForChoice(killer, "role_kill_reward", "draw+recover");
+                        if (choice == "recover")
+                            draw = false;
+                        else
+                            recover = false;
+                    } else {
+                        recover = false;
+                    }
+                }
+                if (draw) {
+                    killer->drawCards(Config.RoleRuleLoyalistDrawNum);
+                } else if (recover && killer->isWounded()) {
+                    RecoverStruct r;
+                    r.who = killer;
+                    r.recover = Config.RoleRuleLoyalistRecoverNum;
+                    room->recover(killer, r);
+                }
+            }
+        } else if (victim->getRole() == "renegade" && killer != victim && reform && Config.RoleRuleRenegadeKill) {
+            room->loseHp(killer, Config.RoleRuleRenegadeKillLoseHp);
+        }
     }
 }
 
@@ -1483,7 +1622,13 @@ QString GameRule::getWinner(ServerPlayer *victim) const
         case Player::Lord: {
             winner = "rebel";
             if (alive_roles.count("renegade") == 1) {
-                if (alive_roles.count("loyalist") <= Config.RoleRenegadeWinLoyalistNum && alive_roles.count("rebel") <= Config.RoleRenegadeWinRebelNum) {
+                int max_loyalist = 0;
+                int max_rebel = 0;
+                if (isRoleReformEnabled(room) && Config.RoleRuleRenegadeWin) {
+                    max_loyalist = Config.RoleRenegadeWinLoyalistNum;
+                    max_rebel = Config.RoleRenegadeWinRebelNum;
+                }
+                if (alive_roles.count("loyalist") <= max_loyalist && alive_roles.count("rebel") <= max_rebel) {
                     foreach (ServerPlayer *p, room->getAlivePlayers()) {
                         if (p->getRoleEnum() == Player::Renegade) {
                             winner = p->objectName();

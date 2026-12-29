@@ -12,13 +12,14 @@ QProgressBar::chunk{
 
 QToolTip{
     /* Qt 5.6 的 QToolTip 不把样式表里的 border/padding 算进尺寸，加了会把文字裁掉，
-       只保留细边框和底色，再用 min-height 撑出上下留白。 */
+       只保留细边框和底色，再用 min-height 撑出上下留白。
+       不要加 qproperty-alignment: AlignCenter：它会让提示框里的标题行和单技能描述整体居中，
+       只有表格里的技能列表被单元格 align=left 挡住，结果就是部分居中、部分左对齐。默认左对齐。 */
     background: rgb(0,0,0);
     color: rgb(245,240,215);
     border: 1px solid darkkhaki;
     padding: 0px;
     min-height: 24px;
-    qproperty-alignment: AlignCenter;
 }
 
 

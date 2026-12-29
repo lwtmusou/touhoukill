@@ -8,6 +8,7 @@
 #include "general.h"
 #include "settings.h"
 #include "standard.h"
+#include "util.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -57,6 +58,7 @@ struct DeckEntry
     QString name;
     QString suit;
     int number = 0;
+    QString package;      // card package, tells a test-pack copy from the original card
     Card::CardType type = Card::TypeBasic;
     bool delayed = false; // delayed trick
     int slot = -1;        // EquipCard::Location, -1 when not equipping
@@ -65,25 +67,27 @@ struct DeckEntry
     bool broken = false;  // equip: broken
 };
 
-// Only packs ticked in "game pack selection"; hegemony and non-hegemony are exclusive (hegemony standard cards are only usable in hegemony)
-static QList<DeckEntry> deckPool(bool hegemony)
+// Hegemony scenes always use the hegemony card pack, whether or not it is ticked in the
+// card package selection; other scenes use exactly the ticked (non-banned) card packs.
+static QList<DeckEntry> deckPool(bool hegemony, const QStringList &banned_packages)
 {
     QList<DeckEntry> pool;
-    const QStringList banned = Sanguosha->getBanPackages();
     for (int i = 0; i < Sanguosha->getCardCount(); ++i) {
         const Card *card = Sanguosha->getEngineCard(i);
         if (card == nullptr)
             continue;
         const QString package = card->getPackage();
-        if (banned.contains(package))
+        if (hegemony) {
+            if (!isHegemonyPackage(package))
+                continue;
+        } else if (isHegemonyPackage(package) || banned_packages.contains(package)) {
             continue;
-        const bool hegemony_card = (package == QLatin1String("hegemony_card"));
-        if (hegemony_card != hegemony)
-            continue;
+        }
 
         DeckEntry entry;
         entry.name = card->objectName();
         entry.suit = card->getSuitString();
+        entry.package = package;
         entry.number = card->getNumber();
         entry.type = card->getTypeId();
         entry.delayed = card->isKindOf("DelayedTrick");
@@ -264,6 +268,35 @@ static QString cardKey(const QString &name, const QString &suit, int number)
 static QString cardKey(const DeckEntry &entry)
 {
     return cardKey(entry.name, entry.suit, entry.number);
+}
+
+// Tooltip for a card row: the same description shown when hovering a card in the game
+static QString cardTip(const DeckEntry &entry)
+{
+    for (int i = 0; i < Sanguosha->getCardCount(); ++i) {
+        const Card *card = Sanguosha->getEngineCard(i);
+        if (card == nullptr || card->objectName() != entry.name)
+            continue;
+        if (!entry.suit.isEmpty()
+            && (card->getSuitString() != entry.suit || card->getNumber() != entry.number))
+            continue;
+        if (!entry.package.isEmpty() && card->getPackage() != entry.package)
+            continue;
+        return card->getDescription();
+    }
+    return QString();
+}
+
+// Put the same tip on every plain cell of one table row
+static void setRowTip(QTableWidget *table, int row, const QString &tip)
+{
+    if (tip.isEmpty())
+        return;
+    for (int column = 0; column < table->columnCount(); ++column) {
+        QTableWidgetItem *cell = table->item(row, column);
+        if (cell != nullptr)
+            cell->setToolTip(tip);
+    }
 }
 
 // The project does not load Qt's own Chinese translation, so QDialogButtonBox shows OK / Cancel by default;
@@ -499,6 +532,7 @@ public:
                 table->setItem(i, 0, new QTableWidgetItem(Sanguosha->translate(entry.name)));
                 table->setItem(i, 1, new QTableWidgetItem(suitName(entry.suit)));
                 table->setItem(i, 2, new QTableWidgetItem(pointName(entry.number)));
+                setRowTip(table, i, cardTip(entry));
             }
             entries_of.insert(table, entries);
             tabs->addTab(table, pages.at(p).second);
@@ -589,7 +623,8 @@ private:
                 return; // the same card is not added twice
         }
         chosen << entry;
-        new QListWidgetItem(cardLabel(entry), chosen_view);
+        QListWidgetItem *item = new QListWidgetItem(cardLabel(entry), chosen_view);
+        item->setToolTip(cardTip(entry));
     }
 
     void applyFilter(const QString &text)
@@ -623,8 +658,9 @@ class AITestHandDialog : public QDialog
     Q_DECLARE_TR_FUNCTIONS(AITestHandDialog)
 
 public:
-    AITestHandDialog(int count, const QJsonArray &spec, bool hegemony, const QSet<QString> &blocked, QWidget *parent)
-        : QDialog(parent), pool(deckPool(hegemony)), blocked_keys(blocked)
+    AITestHandDialog(int count, const QJsonArray &spec, bool hegemony, const QStringList &banned_packages,
+                     const QSet<QString> &blocked, QWidget *parent)
+        : QDialog(parent), pool(deckPool(hegemony, banned_packages)), blocked_keys(blocked)
     {
         setWindowTitle(tr("Initial hand"));
         resize(760, 460);
@@ -779,11 +815,15 @@ private:
                                   ? tr("Any")
                                   : suitName(entry.suit) + pointName(entry.number);
         table->setItem(row, 1, new QTableWidgetItem(where));
+        const QString tip = cardTip(entry);
+        setRowTip(table, row, tip);
 
         QSpinBox *amount_spin = new QSpinBox(table);
         // Limit = how many copies the draw pile actually holds, so no config that can never be dealt is accepted
         amount_spin->setRange(1, qMax(1, copiesInPool(pool, entry.name, entry.suit, entry.number)));
         amount_spin->setValue(qBound(1, amount, amount_spin->maximum()));
+        if (!tip.isEmpty())
+            amount_spin->setToolTip(tip);
         table->setCellWidget(row, 2, amount_spin);
         connect(amount_spin, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), this, [this](int) {
             updateHint();
@@ -813,6 +853,7 @@ private:
                 entry.type = one.type;
                 entry.delayed = one.delayed;
                 entry.slot = one.slot;
+                entry.package = one.package;
                 return;
             }
         }
@@ -1107,6 +1148,7 @@ private:
                                   ? tr("Any")
                                   : suitName(entry.suit) + pointName(entry.number);
         table->setItem(row, 1, new QTableWidgetItem(where));
+        setRowTip(table, row, cardTip(entry));
         if (kind == Judge) {
             table->setItem(row, 2, new QTableWidgetItem(entry.as.isEmpty() ? QString()
                                                                             : Sanguosha->translate(entry.as)));
@@ -1133,6 +1175,7 @@ private:
                 entry.type = one.type;
                 entry.delayed = one.delayed;
                 entry.slot = one.slot;
+                entry.package = one.package;
                 return;
             }
         }
@@ -1290,8 +1333,8 @@ class AITestMarkDialog : public QDialog
 
 public:
     AITestMarkDialog(const QMap<QString, int> &marks, const QMap<QString, AITestPileSpec> &piles,
-                     const QSet<QString> &blocked, bool hegemony, QWidget *parent)
-        : QDialog(parent), pool(deckPool(hegemony)), blocked_keys(blocked)
+                     const QSet<QString> &blocked, bool hegemony, const QStringList &banned_packages, QWidget *parent)
+        : QDialog(parent), pool(deckPool(hegemony, banned_packages)), blocked_keys(blocked)
     {
         setWindowTitle(tr("Marks and mark cards"));
         resize(580, 540);
@@ -1657,6 +1700,11 @@ void AITestDialog::setDoubleGeneral(bool on)
         updateGeneralColumns();
 }
 
+void AITestDialog::setCardPackageBanList(const QStringList &banned_packages)
+{
+    banned_card_packages = banned_packages;
+}
+
 static QSpinBox *makeStatSpin(int value, const QString &special, QWidget *parent)
 {
     QSpinBox *spin = new QSpinBox(parent);
@@ -1944,6 +1992,8 @@ void AITestDialog::newScene(int count, const QString &modeType)
 
     preset_info->setText(tr("Create new scene (all random)"));
     refreshModeUi();
+
+    baseline_scene = collectScene();
 }
 
 void AITestDialog::clearSeats()
@@ -2559,7 +2609,8 @@ void AITestDialog::editHand(int index)
         return;
 
     SeatRow &row = rows[index];
-    AITestHandDialog dialog(row.handCount, row.handSpec, isHegemony(), usedCardKeys(index, 0), this);
+    AITestHandDialog dialog(row.handCount, row.handSpec, isHegemony(), banned_card_packages,
+                            usedCardKeys(index, 0), this);
     if (dialog.exec() != QDialog::Accepted)
         return;
 
@@ -2574,7 +2625,7 @@ void AITestDialog::editCardSlot(int index, int slot)
         return;
 
     SeatRow &row = rows[index];
-    const QList<DeckEntry> pool = deckPool(isHegemony());
+    const QList<DeckEntry> pool = deckPool(isHegemony(), banned_card_packages);
     const bool equip = (slot == 0);
 
     AITestCardListDialog dialog(equip ? AITestCardListDialog::Equips : AITestCardListDialog::Judge,
@@ -2598,7 +2649,8 @@ void AITestDialog::editMarks(int index)
         return;
 
     SeatRow &row = rows[index];
-    AITestMarkDialog dialog(row.markValues, row.pileValues, usedCardKeys(index, 3), isHegemony(), this);
+    AITestMarkDialog dialog(row.markValues, row.pileValues, usedCardKeys(index, 3), isHegemony(),
+                            banned_card_packages, this);
     if (dialog.exec() != QDialog::Accepted)
         return;
 
@@ -2705,6 +2757,20 @@ QJsonObject AITestDialog::collectScene() const
 
     if (modeType() == QLatin1String("normal")) {
         QJsonObject role;
+        role.insert(QStringLiteral("ruleMode"), Config.RoleRuleMode);
+        role.insert(QStringLiteral("renegadeWin"), Config.RoleRuleRenegadeWin);
+        role.insert(QStringLiteral("loyalistKill"), Config.RoleRuleLoyalistKill);
+        role.insert(QStringLiteral("loyalistDraw"), Config.RoleRuleLoyalistDraw);
+        role.insert(QStringLiteral("loyalistRecover"), Config.RoleRuleLoyalistRecover);
+        role.insert(QStringLiteral("renegadeKill"), Config.RoleRuleRenegadeKill);
+        role.insert(QStringLiteral("lordEnhance"), Config.RoleRuleLordEnhance);
+        role.insert(QStringLiteral("loyalistDrawNum"), Config.RoleRuleLoyalistDrawNum);
+        role.insert(QStringLiteral("loyalistRecoverNum"), Config.RoleRuleLoyalistRecoverNum);
+        role.insert(QStringLiteral("renegadeKillHp"), Config.RoleRuleRenegadeKillLoseHp);
+        role.insert(QStringLiteral("initialDrawLast1"), Config.RoleInitialDrawLast1);
+        role.insert(QStringLiteral("initialDrawLast2"), Config.RoleInitialDrawLast2);
+        role.insert(QStringLiteral("initialDrawLast3"), Config.RoleInitialDrawLast3);
+        role.insert(QStringLiteral("initialDrawLast4"), Config.RoleInitialDrawLast4);
         role.insert(QStringLiteral("renegadeWinLoyalist"), renegade_loyalist->value());
         role.insert(QStringLiteral("renegadeWinRebel"), renegade_rebel->value());
         root.insert(QStringLiteral("roleOptions"), role);
@@ -2745,16 +2811,21 @@ bool AITestDialog::writeScene(const QString &path)
 
 void AITestDialog::saveAs()
 {
+    saveSceneAs();
+}
+
+bool AITestDialog::saveSceneAs()
+{
     QString path = QFileDialog::getSaveFileName(this, tr("Save scene"),
                                                 sceneDir() + QStringLiteral("/scene-custom.json"),
                                                 QStringLiteral("JSON (*.json)"));
     if (path.isEmpty())
-        return;
+        return false;
     if (!path.endsWith(QLatin1String(".json"), Qt::CaseInsensitive))
         path += QStringLiteral(".json");
 
     if (!writeScene(path))
-        return;
+        return false;
 
     reloadPresets();
     const int index = preset_combo->findData(path);
@@ -2764,9 +2835,11 @@ void AITestDialog::saveAs()
     QString error;
     if (!AITest::instance()->load(path, &error)) {
         QMessageBox::warning(this, tr("Config unavailable"), error);
-        return;
+        return false;
     }
     preset_info->setText(tr("Saved and loaded: %1").arg(QFileInfo(path).fileName()));
+    baseline_scene = collectScene();
+    return true;
 }
 
 void AITestDialog::importScene()
@@ -2832,6 +2905,22 @@ void AITestDialog::apply()
     if (rows.isEmpty()) {
         QMessageBox::warning(this, tr("Cannot apply"), tr("At least one seat must remain."));
         return;
+    }
+
+    if (collectScene() != baseline_scene) {
+        QMessageBox question(QMessageBox::Question, tr("Unsaved changes"),
+                             tr("The scene has been changed. Save it as a preset?"),
+                             QMessageBox::NoButton, this);
+        QPushButton *save_button = question.addButton(tr("Save as..."), QMessageBox::AcceptRole);
+        QPushButton *skip_button = question.addButton(tr("Apply without saving"), QMessageBox::DestructiveRole);
+        question.addButton(tr("Cancel"), QMessageBox::RejectRole);
+        question.exec();
+        if (question.clickedButton() == save_button) {
+            if (!saveSceneAs())
+                return;
+        } else if (question.clickedButton() != skip_button) {
+            return;
+        }
     }
 
     const QString path = customScenePath();
@@ -2997,4 +3086,6 @@ void AITestDialog::loadPreset(int index)
     }
     refreshModeUi();
     preset_info->setText(tr("Loaded: %1").arg(QFileInfo(data).fileName()));
+
+    baseline_scene = collectScene();
 }

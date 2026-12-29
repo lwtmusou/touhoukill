@@ -398,6 +398,7 @@ CardOverview::CardOverview(QWidget *parent)
     ui->horizontalLayout_2->setStretch(0, 1);
     connect(ui->normalModeRadio, SIGNAL(toggled(bool)), this, SLOT(onModeToggled(bool)));
     connect(ui->hegemonyModeRadio, SIGNAL(toggled(bool)), this, SLOT(onModeToggled(bool)));
+    connect(ui->reformModeRadio, SIGNAL(toggled(bool)), this, SLOT(onModeToggled(bool)));
 
     // The three card types double as the filter; the menu closes after each pick, which is the
     // usual behaviour of a checkable menu and keeps the row one button wide. Right-clicking one
@@ -448,13 +449,22 @@ void CardOverview::loadFromAll()
             all_card_ids << i;
     }
 
-    hegemony_page = ServerInfo.DuringGame && isHegemonyGameMode(ServerInfo.GameMode);
+    current_page = NormalPage;
+    if (ServerInfo.DuringGame) {
+        if (isHegemonyGameMode(ServerInfo.GameMode))
+            current_page = HegemonyPage;
+        else if (Sanguosha->isTestCardPackEnabled())
+            current_page = ReformPage;
+    }
     ui->normalModeRadio->blockSignals(true);
     ui->hegemonyModeRadio->blockSignals(true);
-    ui->hegemonyModeRadio->setChecked(hegemony_page);
-    ui->normalModeRadio->setChecked(!hegemony_page);
+    ui->reformModeRadio->blockSignals(true);
+    ui->normalModeRadio->setChecked(current_page == NormalPage);
+    ui->hegemonyModeRadio->setChecked(current_page == HegemonyPage);
+    ui->reformModeRadio->setChecked(current_page == ReformPage);
     ui->normalModeRadio->blockSignals(false);
     ui->hegemonyModeRadio->blockSignals(false);
+    ui->reformModeRadio->blockSignals(false);
 
     // Opening the table starts from a clean slate: every type shown, no keyword and no drop-down
     // left over from the last visit. Setting the actions does not emit triggered(), so a single
@@ -470,10 +480,25 @@ void CardOverview::loadFromAll()
     ui->modeLabel->show();
     ui->normalModeRadio->show();
     ui->hegemonyModeRadio->show();
+    ui->reformModeRadio->show();
     ui->filterButton->show();
     ui->searchButton->show();
 
     refreshList();
+}
+
+bool CardOverview::cardInPage(const Card *card) const
+{
+    const QString package = card->getPackage();
+    switch (current_page) {
+    case HegemonyPage:
+        return isHegemonyPackage(package);
+    case ReformPage:
+        return package == "test_cards";
+    case NormalPage:
+    default:
+        return !isHegemonyPackage(package) && package != "test_cards";
+    }
 }
 
 void CardOverview::refreshList()
@@ -485,7 +510,7 @@ void CardOverview::refreshList()
         const Card *card = Sanguosha->getEngineCard(card_id);
         if (card == nullptr)
             continue;
-        if (isHegemonyPackage(card->getPackage()) != hegemony_page)
+        if (!cardInPage(card))
             continue;
         if (!isTypeShown(card->getTypeId()))
             continue;
@@ -545,13 +570,17 @@ void CardOverview::onModeToggled(bool)
 {
     if (all_card_ids.isEmpty())
         return;
-    const bool hegemony = ui->hegemonyModeRadio->isChecked();
-    if (hegemony == hegemony_page)
+    Page page = NormalPage;
+    if (ui->hegemonyModeRadio->isChecked())
+        page = HegemonyPage;
+    else if (ui->reformModeRadio->isChecked())
+        page = ReformPage;
+    if (page == current_page)
         return;
-    hegemony_page = hegemony;
+    current_page = page;
 
     // A keyword may name a package of the mode that was just left, so it goes with the list it was
-    // meant for; the type filter applies to both modes and stays as the player set it
+    // meant for; the type filter applies to every mode and stays as the player set it
     relayoutSearchChoices();
 
     refreshList();
@@ -564,7 +593,7 @@ void CardOverview::relayoutSearchChoices()
     QList<int> visible_ids;
     foreach (int card_id, all_card_ids) {
         const Card *card = Sanguosha->getEngineCard(card_id);
-        if ((card != nullptr) && (isHegemonyPackage(card->getPackage()) == hegemony_page))
+        if ((card != nullptr) && cardInPage(card))
             visible_ids << card_id;
     }
     card_search->setAvailableCards(visible_ids);
@@ -599,6 +628,7 @@ void CardOverview::loadFromList(const QList<const Card *> &list)
     ui->modeLabel->hide();
     ui->normalModeRadio->hide();
     ui->hegemonyModeRadio->hide();
+    ui->reformModeRadio->hide();
     // The ad hoc list is shown as it was handed in, so the conditions of the full table make no
     // sense here
     ui->filterButton->hide();

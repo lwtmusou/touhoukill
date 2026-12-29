@@ -1477,6 +1477,8 @@ Duel::Duel(Suit suit, int number)
 bool Duel::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
     int total_num = 1 + Sanguosha->correctCardTarget(TargetModSkill::ExtraTarget, Self, this);
+    if (isTestCard() && !testCardTargetReachable(to_select, Self))
+        return false;
     return targets.length() < total_num && to_select != Self;
 }
 

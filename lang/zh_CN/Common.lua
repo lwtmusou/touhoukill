@@ -272,6 +272,11 @@ CommonTranslationTable = {
 	["#CompanionEffect"] = "%from 触发珠联璧合，可以选择回复1点体力或者摸两张牌",
 	["CompanionEffect:recover"] = "回复1点体力",
 	["CompanionEffect:draw"] = "摸两张牌",
+	["role_kill_reward"] = "击杀忠臣奖惩",
+	["role_kill_reward:draw"] = "摸牌",
+	["role_kill_reward:recover"] = "回复体力",
+	["tianming"] = "天命",
+	[":tianming"] = "当你受到伤害后，你可以摸一张牌；你不是延时类锦囊的合法目标。当第一轮结束后，你失去此技能。",
 	
 	["#contest2v2Buff"]= "%from 执行队友阵亡效果。",
 	["04_2v2"] = "欢乐2v2",

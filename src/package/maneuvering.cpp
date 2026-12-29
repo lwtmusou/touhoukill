@@ -513,6 +513,8 @@ bool FireAttack::targetFilter(const QList<const Player *> &targets, const Player
     int total_num = 1 + Sanguosha->correctCardTarget(TargetModSkill::ExtraTarget, Self, this);
     if (targets.length() >= total_num)
         return false;
+    if (isTestCard() && !testCardTargetReachable(to_select, Self))
+        return false;
     bool ignore = (Self->hasSkill("tianqu") && Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY && to_select != Self && !hasFlag("IgnoreFailed"));
     return !(to_select->isKongcheng() && !ignore);
 }
@@ -596,9 +598,11 @@ QString IronChain::getSubtype() const
     return "damage_spread";
 }
 
-bool IronChain::targetFilter(const QList<const Player *> &targets, const Player * /*to_select*/, const Player *Self) const
+bool IronChain::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
     int total_num = 2 + Sanguosha->correctCardTarget(TargetModSkill::ExtraTarget, Self, this);
+    if (isTestCard() && !testCardTargetReachable(to_select, Self))
+        return false;
     return targets.length() < total_num && !Self->isCardLimited(this, Card::MethodUse);
 }
 

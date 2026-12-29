@@ -1,6 +1,7 @@
 #include "engine.h"
 #include "RoomState.h"
 #include "ai.h"
+#include "gamerule.h"
 #include "audio.h"
 #include "card.h"
 #include "client.h"
@@ -9,6 +10,7 @@
 #include "protocol.h"
 #include "settings.h"
 #include "structs.h"
+#include "testcards.h"
 
 #include <QApplication>
 #include <QDir>
@@ -42,6 +44,9 @@ void Engine::init()
     QStringList package_names = GetConfigFromLuaState(lua, "package_names").toStringList();
     foreach (const QString &name, package_names)
         addPackage(name);
+
+    addSkills(roleReformLordSkills());
+    related_skills.insertMulti("tianming", "#tianming-prohibit");
 
     metaobjects.insert(SurrenderCard::staticMetaObject.className(), &SurrenderCard::staticMetaObject);
     metaobjects.insert(CheatCard::staticMetaObject.className(), &CheatCard::staticMetaObject);
@@ -174,6 +179,12 @@ void Engine::addPackage(Package *package)
     patterns.unite(package->getPatterns());
     related_skills.unite(package->getRelatedSkills());
 
+    if (package->objectName() == "test_cards") {
+        TestCardPackage *test_package = qobject_cast<TestCardPackage *>(package);
+        if (test_package != nullptr)
+            test_package->populateCards();
+    }
+
     QList<Card *> all_cards = package->findChildren<Card *>();
     foreach (Card *card, all_cards) {
         card->setId(cards.length());
@@ -279,6 +290,15 @@ QStringList Engine::getBanPackages() const
             return ban;
         }
     }
+}
+
+bool Engine::isTestCardPackEnabled() const
+{
+    // The client never fills Engine::ban_package, so mid-game it must read the
+    // package list that the server put into the setup string.
+    if (ServerInfo.DuringGame)
+        return ServerInfo.Extensions.contains("test_cards");
+    return !getBanPackages().contains("test_cards") && !Config.BanPackages.contains("test_cards");
 }
 
 QList<const Package *> Engine::getPackages() const
@@ -1167,9 +1187,16 @@ QList<int> Engine::getRandomCards() const
     if (Config.GameMode == "04_1v3")
         exclude_disaters = true;
 
+    const QStringList ban_packages = getBanPackages();
+    const bool test_cards_enabled = !ban_packages.contains("test_cards");
+
     QList<int> list;
     foreach (Card *card, cards) {
         card->clearFlags();
+
+        // The test card pack is mutually exclusive with every other card pack.
+        if (test_cards_enabled && card->getPackage() != "test_cards")
+            continue;
 
         if (exclude_disaters && card->isKindOf("Disaster"))
             continue;
@@ -1189,7 +1216,7 @@ QList<int> Engine::getRandomCards() const
             && card->getPackage() != "standard_cards" && card->getPackage() != "standard_ex_cards")
             continue; */
 
-        if (!getBanPackages().contains(card->getPackage())) {
+        if (!ban_packages.contains(card->getPackage())) {
             if (card->getPackage() == "standard_ex_cards" && (ServerInfo.GameMode == "03_1v2" || ServerInfo.GameMode == "04_2v2")) {
                 QStringList ex;
                 ex << "IceSword"

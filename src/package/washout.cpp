@@ -695,6 +695,8 @@ bool BoneHealing::targetFilter(const QList<const Player *> &targets, const Playe
     int total_num = 1 + Sanguosha->correctCardTarget(TargetModSkill::ExtraTarget, Self, this);
     if (targets.length() >= total_num || to_select == Self)
         return false;
+    if (isTestCard() && !testCardTargetReachable(to_select, Self))
+        return false;
     bool ignore = (Self->hasSkill("tianqu") && Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY && to_select != Self && !hasFlag("IgnoreFailed"));
     if (ignore)
         return true;

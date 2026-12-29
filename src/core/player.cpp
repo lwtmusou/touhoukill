@@ -1602,6 +1602,7 @@ QString Player::getSkillDescription(bool yellow, const QString &flag) const
     // The same skill can reach this list under a base name and its hegemony variant, and
     // both print the same paragraph. Keep one copy so a tooltip never repeats an entry.
     QSet<QString> printed;
+    QStringList rows;
 
     foreach (const Skill *skill, skillList) {
         if (skill->isAttachedLordSkill())
@@ -1624,13 +1625,16 @@ QString Player::getSkillDescription(bool yellow, const QString &flag) const
             continue;
         printed.insert(entry);
 
+        QString prefix;
         if (isSkillInvalid(skill))
-            description.append(QString(QStringLiteral("<font color=gray>%1</font>")).arg(tr("Invalidated")));
-        description.append(QString("<font color=%1><b>%2</b>:</font> %3 <br/> <br/>").arg(color, skill_name, desc));
+            prefix = QString(QStringLiteral("<font color=gray>%1</font>")).arg(tr("Invalidated"));
+        rows << formatSkillDescriptionRow(skill_name, desc, color, prefix);
     }
 
-    if (description.isEmpty())
+    if (rows.isEmpty())
         description = tr("<font color=%1>No skills</font>").arg(color);
+    else
+        description = formatSkillDescriptionTable(rows);
     return description;
 }
 

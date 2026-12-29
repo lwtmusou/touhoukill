@@ -21,6 +21,15 @@ private:
     QString getWinner(ServerPlayer *victim) const;
 };
 
+// Reform-mode starting hand count for the last seats; -1 when the rule does not apply.
+int reformRearInitialDraw(const Room *room, int seat);
+// Reform-mode lord enhancement: whether a damage victim triggers the first-round bonus.
+bool roleReformLordEnhanceActive(const Room *room, const Player *player);
+// Reform-mode lord enhancement: skills granted to the lord during the first round.
+QList<const Skill *> roleReformLordSkills();
+// Reform-mode lord enhancement: refresh the lord's first-round mark and skill at the start of a round.
+void updateRoleReformLordFirstRoundMark(Room *room, ServerPlayer *lord);
+
 class HulaoPassMode : public GameRule
 {
     Q_OBJECT

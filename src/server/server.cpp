@@ -15,6 +15,7 @@
 #include <QComboBox>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHostInfo>
@@ -189,6 +190,9 @@ QWidget *ServerDialog::createPackageTab()
     box1->addTitleTools(createPackageTools(box1));
     box2->addTitleTools(createPackageTools(box2));
 
+    QList<QCheckBox *> card_package_boxes;
+    QCheckBox *test_card_box = nullptr;
+
     int i = 0;
     int j = 0;
     int row = 0;
@@ -224,11 +228,52 @@ QWidget *ServerDialog::createPackageTab()
             j++;
 
             layout2->addWidget(checkbox, row, column + 1);
+            if (extension == "test_cards")
+                test_card_box = checkbox;
+            else
+                card_package_boxes << checkbox;
             break;
         }
         default:
             break;
         }
+    }
+
+    if (test_card_box != nullptr) {
+        const QStringList forbidden_packages = Config.value("ForbidPackages").toStringList();
+        auto apply_test_exclusive = [test_card_box, card_package_boxes, forbidden_packages](bool test_checked,
+                                                                                           bool record_selection) {
+            if (test_checked) {
+                // Remember what was selected before the test pack replaced it, so unchecking the
+                // test pack restores the player's card packs instead of leaving everything empty.
+                if (record_selection && !test_card_box->property("hasSavedSelection").toBool()) {
+                    foreach (QCheckBox *checkbox, card_package_boxes)
+                        checkbox->setProperty("savedChecked", checkbox->isChecked());
+                    test_card_box->setProperty("hasSavedSelection", true);
+                }
+                foreach (QCheckBox *checkbox, card_package_boxes) {
+                    if (checkbox->isChecked())
+                        checkbox->setChecked(false);
+                    if (!forbidden_packages.contains(checkbox->objectName()))
+                        checkbox->setEnabled(false);
+                }
+            } else {
+                const bool has_saved = test_card_box->property("hasSavedSelection").toBool();
+                foreach (QCheckBox *checkbox, card_package_boxes) {
+                    const bool forbidden = forbidden_packages.contains(checkbox->objectName());
+                    if (!forbidden)
+                        checkbox->setEnabled(true);
+                    if (has_saved)
+                        checkbox->setChecked(checkbox->property("savedChecked").toBool());
+                    else if (!forbidden)
+                        checkbox->setChecked(true);
+                }
+                test_card_box->setProperty("hasSavedSelection", false);
+            }
+        };
+        QObject::connect(test_card_box, &QCheckBox::toggled, this,
+                         [apply_test_exclusive](bool test_checked) { apply_test_exclusive(test_checked, true); });
+        apply_test_exclusive(test_card_box->isChecked(), false);
     }
 
     QWidget *widget = new QWidget;
@@ -947,6 +992,16 @@ QGroupBox *ServerDialog::createRoleBox()
     box->setEnabled(isNormalGameMode(Config.GameMode));
     box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
+    QComboBox *rule_mode = new QComboBox;
+    rule_mode->addItem(tr("Regular"), "classic");
+    rule_mode->addItem(tr("Reform Mode"), "reform");
+    int mode_index = rule_mode->findData(Config.RoleRuleMode);
+    rule_mode->setCurrentIndex(mode_index >= 0 ? mode_index : 0);
+    role_rule_mode = rule_mode;
+
+    QPushButton *rule_setup = new QPushButton(tr("Reform rules..."));
+    rule_setup->setObjectName(QStringLiteral("roleRuleSetupButton"));
+
     QSpinBox *royalist = new QSpinBox;
     royalist->setMinimum(0);
     royalist->setMaximum(3);
@@ -959,11 +1014,179 @@ QGroupBox *ServerDialog::createRoleBox()
     role_renegade_win_rebel_num = rebel;
     rebel->setValue(Config.RoleRenegadeWinRebelNum);
 
-    QFormLayout *l = new QFormLayout;
-    l->addRow(tr("Renegade Win with at Most Numbers of Royalists"), royalist);
-    l->addRow(tr("Renegade Win with at Most Numbers of Rebels"), rebel);
+    QCheckBox *renegade_win = new QCheckBox(tr("Renegade win condition"));
+    renegade_win->setChecked(Config.RoleRuleRenegadeWin);
+    role_rule_renegade_win = renegade_win;
 
-    box->setLayout(l);
+    QCheckBox *loyalist_kill = new QCheckBox(tr("Reward for killing a loyalist"));
+    loyalist_kill->setChecked(Config.RoleRuleLoyalistKill);
+    role_rule_loyalist_kill = loyalist_kill;
+
+    QCheckBox *loyalist_draw = new QCheckBox(tr("Draw cards"));
+    loyalist_draw->setChecked(Config.RoleRuleLoyalistDraw);
+    role_rule_loyalist_draw = loyalist_draw;
+
+    QSpinBox *loyalist_draw_num = new QSpinBox;
+    loyalist_draw_num->setRange(1, 10);
+    loyalist_draw_num->setValue(Config.RoleRuleLoyalistDrawNum);
+    role_rule_loyalist_draw_num = loyalist_draw_num;
+
+    QCheckBox *loyalist_recover = new QCheckBox(tr("Recover HP"));
+    loyalist_recover->setChecked(Config.RoleRuleLoyalistRecover);
+    role_rule_loyalist_recover = loyalist_recover;
+
+    QSpinBox *loyalist_recover_num = new QSpinBox;
+    loyalist_recover_num->setRange(1, 10);
+    loyalist_recover_num->setValue(Config.RoleRuleLoyalistRecoverNum);
+    role_rule_loyalist_recover_num = loyalist_recover_num;
+
+    QCheckBox *renegade_kill = new QCheckBox(tr("Killer loses HP for killing a renegade"));
+    renegade_kill->setChecked(Config.RoleRuleRenegadeKill);
+    role_rule_renegade_kill = renegade_kill;
+
+    QSpinBox *renegade_kill_hp = new QSpinBox;
+    renegade_kill_hp->setRange(1, 10);
+    renegade_kill_hp->setValue(Config.RoleRuleRenegadeKillLoseHp);
+    role_rule_renegade_kill_hp = renegade_kill_hp;
+
+    QCheckBox *lord_enhance = new QCheckBox(tr("Lord enhancement"));
+    lord_enhance->setChecked(Config.RoleRuleLordEnhance);
+    role_rule_lord_enhance = lord_enhance;
+
+    const int initial_draw_default = 4;
+    QSpinBox *initial_draw_last1 = new QSpinBox;
+    QSpinBox *initial_draw_last2 = new QSpinBox;
+    QSpinBox *initial_draw_last3 = new QSpinBox;
+    QSpinBox *initial_draw_last4 = new QSpinBox;
+    const int initial_draw_values[4] = {Config.RoleInitialDrawLast1, Config.RoleInitialDrawLast2,
+                                        Config.RoleInitialDrawLast3, Config.RoleInitialDrawLast4};
+    QSpinBox *initial_draw_spins[4] = {initial_draw_last1, initial_draw_last2, initial_draw_last3, initial_draw_last4};
+    for (int i = 0; i < 4; i++) {
+        initial_draw_spins[i]->setRange(0, 10);
+        initial_draw_spins[i]->setValue(initial_draw_values[i]);
+    }
+    role_initial_draw_last1 = initial_draw_last1;
+    role_initial_draw_last2 = initial_draw_last2;
+    role_initial_draw_last3 = initial_draw_last3;
+    role_initial_draw_last4 = initial_draw_last4;
+
+    QDialog *dialog = new QDialog(this);
+    dialog->setObjectName(QStringLiteral("roleRuleDialog"));
+    dialog->setWindowTitle(tr("Reform rules"));
+    dialog->setMinimumWidth(380);
+
+    QVBoxLayout *dialog_layout = new QVBoxLayout;
+    dialog_layout->setSpacing(6);
+
+    dialog_layout->addWidget(renegade_win);
+    QFormLayout *renegade_layout = new QFormLayout;
+    renegade_layout->setContentsMargins(18, 0, 0, 0);
+    renegade_layout->addRow(tr("Renegade Win with at Most Numbers of Royalists"), royalist);
+    renegade_layout->addRow(tr("Renegade Win with at Most Numbers of Rebels"), rebel);
+    dialog_layout->addLayout(renegade_layout);
+
+    dialog_layout->addWidget(loyalist_kill);
+    QHBoxLayout *loyalist_layout = new QHBoxLayout;
+    loyalist_layout->setContentsMargins(18, 0, 0, 0);
+    loyalist_layout->addWidget(loyalist_draw);
+    loyalist_layout->addWidget(loyalist_draw_num);
+    loyalist_layout->addSpacing(12);
+    loyalist_layout->addWidget(loyalist_recover);
+    loyalist_layout->addWidget(loyalist_recover_num);
+    loyalist_layout->addStretch();
+    dialog_layout->addLayout(loyalist_layout);
+
+    QHBoxLayout *renegade_kill_layout = new QHBoxLayout;
+    renegade_kill_layout->setContentsMargins(18, 0, 0, 0);
+    renegade_kill_layout->addWidget(renegade_kill);
+    renegade_kill_layout->addWidget(renegade_kill_hp);
+    renegade_kill_layout->addStretch();
+    dialog_layout->addLayout(renegade_kill_layout);
+
+    dialog_layout->addWidget(lord_enhance);
+    QLabel *lord_enhance_hint = new QLabel(tr("In the first round the lord gains the skill \"Destiny\": after taking damage, you may draw 1 card, and the lord is not a legal target of delayed tricks."));
+    lord_enhance_hint->setWordWrap(true);
+    QHBoxLayout *lord_enhance_layout = new QHBoxLayout;
+    lord_enhance_layout->setContentsMargins(18, 0, 0, 0);
+    lord_enhance_layout->addWidget(lord_enhance_hint);
+    dialog_layout->addLayout(lord_enhance_layout);
+
+    QWidget *initial_draw_widget = new QWidget;
+    QGridLayout *initial_draw_layout = new QGridLayout(initial_draw_widget);
+    initial_draw_layout->setContentsMargins(0, 0, 0, 0);
+    initial_draw_layout->setHorizontalSpacing(6);
+    initial_draw_layout->setVerticalSpacing(4);
+    initial_draw_layout->addWidget(new QLabel(tr("Last seat")), 0, 0);
+    initial_draw_layout->addWidget(initial_draw_last1, 0, 1);
+    initial_draw_layout->addWidget(new QLabel(tr("2nd from last")), 0, 2);
+    initial_draw_layout->addWidget(initial_draw_last2, 0, 3);
+    initial_draw_layout->addWidget(new QLabel(tr("3rd from last")), 1, 0);
+    initial_draw_layout->addWidget(initial_draw_last3, 1, 1);
+    initial_draw_layout->addWidget(new QLabel(tr("4th from last")), 1, 2);
+    initial_draw_layout->addWidget(initial_draw_last4, 1, 3);
+    initial_draw_layout->setColumnStretch(4, 1);
+
+    QLabel *initial_draw_label = new QLabel(tr("Rear-seat initial hand cards"));
+    initial_draw_label->setToolTip(tr("Only takes effect in Reform Mode with at least 4 players"));
+    QFormLayout *initial_draw_row = new QFormLayout;
+    initial_draw_row->setContentsMargins(18, 0, 0, 0);
+    initial_draw_row->addRow(initial_draw_label, initial_draw_widget);
+    dialog_layout->addLayout(initial_draw_row);
+
+    QHBoxLayout *dialog_buttons = new QHBoxLayout;
+    dialog_buttons->addStretch();
+    QPushButton *close_button = new QPushButton(tr("Close"));
+    connect(close_button, &QPushButton::clicked, dialog, &QDialog::accept);
+    dialog_buttons->addWidget(close_button);
+    dialog_layout->addLayout(dialog_buttons);
+
+    dialog->setLayout(dialog_layout);
+
+    connect(rule_setup, &QPushButton::clicked, this, [dialog]() { dialog->exec(); });
+
+    auto update_rule_ui = [=]() {
+        const bool reform = (rule_mode->currentData().toString() == "reform");
+        rule_setup->setEnabled(reform);
+        if (!reform) {
+            royalist->setValue(0);
+            rebel->setValue(0);
+            initial_draw_last1->setValue(initial_draw_default);
+            initial_draw_last2->setValue(initial_draw_default);
+            initial_draw_last3->setValue(initial_draw_default);
+            initial_draw_last4->setValue(initial_draw_default);
+            loyalist_draw_num->setValue(2);
+            loyalist_recover_num->setValue(1);
+            renegade_kill_hp->setValue(1);
+        }
+        const bool win_enabled = reform && renegade_win->isChecked();
+        royalist->setEnabled(win_enabled);
+        rebel->setEnabled(win_enabled);
+        const bool kill_enabled = reform && loyalist_kill->isChecked();
+        loyalist_draw->setEnabled(kill_enabled);
+        loyalist_recover->setEnabled(kill_enabled);
+        loyalist_draw_num->setEnabled(kill_enabled && loyalist_draw->isChecked());
+        loyalist_recover_num->setEnabled(kill_enabled && loyalist_recover->isChecked());
+        renegade_kill_hp->setEnabled(reform && renegade_kill->isChecked());
+    };
+    connect(rule_mode, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, [update_rule_ui](int) { update_rule_ui(); });
+    connect(renegade_win, &QCheckBox::toggled, this, [update_rule_ui](bool) { update_rule_ui(); });
+    connect(loyalist_kill, &QCheckBox::toggled, this, [update_rule_ui](bool) { update_rule_ui(); });
+    connect(loyalist_draw, &QCheckBox::toggled, this, [update_rule_ui](bool) { update_rule_ui(); });
+    connect(loyalist_recover, &QCheckBox::toggled, this, [update_rule_ui](bool) { update_rule_ui(); });
+    connect(renegade_kill, &QCheckBox::toggled, this, [update_rule_ui](bool) { update_rule_ui(); });
+    update_rule_ui();
+
+    QWidget *mode_widget = new QWidget;
+    QHBoxLayout *mode_layout = new QHBoxLayout(mode_widget);
+    mode_layout->setContentsMargins(0, 0, 0, 0);
+    mode_layout->addWidget(rule_mode);
+    mode_layout->addWidget(rule_setup);
+    QFormLayout *top = new QFormLayout;
+    top->addRow(tr("Rule mode"), mode_widget);
+
+    QVBoxLayout *box_layout = new QVBoxLayout;
+    box_layout->addLayout(top);
+    box->setLayout(box_layout);
     return box;
 }
 
@@ -1055,6 +1278,14 @@ QGroupBox *ServerDialog::createGameModeBox()
                 // The table splits the general column only while double generals are on, and
                 // the check box is the state that will be written to Config on OK
                 dialog->setDoubleGeneral(second_general_checkbox->isChecked());
+                QStringList banned_card_packages;
+                if (extension_group != nullptr) {
+                    foreach (QAbstractButton *button, extension_group->buttons()) {
+                        if (!button->isChecked())
+                            banned_card_packages << button->objectName();
+                    }
+                }
+                dialog->setCardPackageBanList(banned_card_packages);
                 dialog->exec();
             });
             h->addWidget(button, 0, Qt::AlignVCenter);
@@ -1398,8 +1629,34 @@ bool ServerDialog::config()
         Config.HegemonyHalfHpReward = hegemony_half_hp_draw->itemData(hegemony_half_hp_draw->currentIndex()).toString();
         Config.HegemonyCareeristKillReward = hegemony_careerist_kill->itemData(hegemony_careerist_kill->currentIndex()).toString();
     } else if (isNormalGameMode(Config.GameMode)) {
-        Config.RoleRenegadeWinLoyalistNum = role_renegade_win_loyalist_num->value();
-        Config.RoleRenegadeWinRebelNum = role_renegade_win_rebel_num->value();
+        Config.RoleRuleMode = role_rule_mode->currentData().toString();
+        Config.RoleRuleRenegadeWin = role_rule_renegade_win->isChecked();
+        Config.RoleRuleLoyalistKill = role_rule_loyalist_kill->isChecked();
+        Config.RoleRuleLoyalistDraw = role_rule_loyalist_draw->isChecked();
+        Config.RoleRuleLoyalistRecover = role_rule_loyalist_recover->isChecked();
+        Config.RoleRuleRenegadeKill = role_rule_renegade_kill->isChecked();
+        Config.RoleRuleLordEnhance = role_rule_lord_enhance->isChecked();
+        if (Config.RoleRuleMode == "reform") {
+            Config.RoleRenegadeWinLoyalistNum = role_renegade_win_loyalist_num->value();
+            Config.RoleRenegadeWinRebelNum = role_renegade_win_rebel_num->value();
+            Config.RoleRuleLoyalistDrawNum = qBound(1, role_rule_loyalist_draw_num->value(), 10);
+            Config.RoleRuleLoyalistRecoverNum = qBound(1, role_rule_loyalist_recover_num->value(), 10);
+            Config.RoleRuleRenegadeKillLoseHp = qBound(1, role_rule_renegade_kill_hp->value(), 10);
+            Config.RoleInitialDrawLast1 = role_initial_draw_last1->value();
+            Config.RoleInitialDrawLast2 = role_initial_draw_last2->value();
+            Config.RoleInitialDrawLast3 = role_initial_draw_last3->value();
+            Config.RoleInitialDrawLast4 = role_initial_draw_last4->value();
+        } else {
+            Config.RoleRenegadeWinLoyalistNum = 0;
+            Config.RoleRenegadeWinRebelNum = 0;
+            Config.RoleRuleLoyalistDrawNum = 2;
+            Config.RoleRuleLoyalistRecoverNum = 1;
+            Config.RoleRuleRenegadeKillLoseHp = 1;
+            Config.RoleInitialDrawLast1 = 4;
+            Config.RoleInitialDrawLast2 = 4;
+            Config.RoleInitialDrawLast3 = 4;
+            Config.RoleInitialDrawLast4 = 4;
+        }
     }
 
     Config.setValue("ServerName", Config.ServerName);
@@ -1471,6 +1728,20 @@ bool ServerDialog::config()
         Config.setValue("RoleRenegadeWinLoyalistNum", Config.RoleRenegadeWinLoyalistNum);
         Config.setValue("RoleRenegadeWinRebelNum", Config.RoleRenegadeWinRebelNum);
     }
+    Config.setValue("RoleRuleMode", Config.RoleRuleMode);
+    Config.setValue("RoleRuleRenegadeWin", Config.RoleRuleRenegadeWin);
+    Config.setValue("RoleRuleLoyalistKill", Config.RoleRuleLoyalistKill);
+    Config.setValue("RoleRuleLoyalistDraw", Config.RoleRuleLoyalistDraw);
+    Config.setValue("RoleRuleLoyalistRecover", Config.RoleRuleLoyalistRecover);
+    Config.setValue("RoleRuleRenegadeKill", Config.RoleRuleRenegadeKill);
+    Config.setValue("RoleRuleLordEnhance", Config.RoleRuleLordEnhance);
+    Config.setValue("RoleRuleLoyalistDrawNum", Config.RoleRuleLoyalistDrawNum);
+    Config.setValue("RoleRuleLoyalistRecoverNum", Config.RoleRuleLoyalistRecoverNum);
+    Config.setValue("RoleRuleRenegadeKillLoseHp", Config.RoleRuleRenegadeKillLoseHp);
+    Config.setValue("RoleInitialDrawLast1", Config.RoleInitialDrawLast1);
+    Config.setValue("RoleInitialDrawLast2", Config.RoleInitialDrawLast2);
+    Config.setValue("RoleInitialDrawLast3", Config.RoleInitialDrawLast3);
+    Config.setValue("RoleInitialDrawLast4", Config.RoleInitialDrawLast4);
 
     QSet<QString> ban_packages;
     // The in-process host reads its banned packages from the engine copy, which only ever

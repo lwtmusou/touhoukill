@@ -283,7 +283,8 @@ function SmartAI:useCardBoneHealing(card, use)
 	local targets = {}
 
 	for _,e in ipairs(enemies) do
-		if e:isDebuffStatus() then
+		if e:isDebuffStatus()
+			and (not sgs.isTestCardRestricted(card) or sgs.isTestCardTargetInRange(self.player, e)) then
 			table.insert(targets, e)
 		end
 	end

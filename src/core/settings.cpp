@@ -95,6 +95,13 @@ void Settings::init()
     GameMode = value("GameMode", "08p").toString();
 
     QStringList banpackagelist = value("BanPackages").toStringList();
+    if (!contains("TestCardPackDefaultBanApplied")) {
+        // The test card pack is opt-in: existing and fresh installs start with it
+        // banned, otherwise every other card pack would be turned off by default.
+        if (!banpackagelist.contains("test_cards"))
+            banpackagelist << "test_cards";
+        setValue("TestCardPackDefaultBanApplied", true);
+    }
 
     setValue("BanPackages", banpackagelist);
 
@@ -166,6 +173,23 @@ void Settings::init()
 
     RoleRenegadeWinLoyalistNum = value("RoleRenegadeWinLoyalistNum", 0).toInt();
     RoleRenegadeWinRebelNum = value("RoleRenegadeWinRebelNum", 0).toInt();
+
+    RoleRuleMode = value("RoleRuleMode", "classic").toString();
+    if (RoleRuleMode != "reform")
+        RoleRuleMode = "classic";
+    RoleRuleRenegadeWin = value("RoleRuleRenegadeWin", true).toBool();
+    RoleRuleLoyalistKill = value("RoleRuleLoyalistKill", true).toBool();
+    RoleRuleLoyalistDraw = value("RoleRuleLoyalistDraw", true).toBool();
+    RoleRuleLoyalistRecover = value("RoleRuleLoyalistRecover", true).toBool();
+    RoleRuleRenegadeKill = value("RoleRuleRenegadeKill", true).toBool();
+    RoleRuleLordEnhance = value("RoleRuleLordEnhance", true).toBool();
+    RoleRuleLoyalistDrawNum = qBound(1, value("RoleRuleLoyalistDrawNum", 2).toInt(), 10);
+    RoleRuleLoyalistRecoverNum = qBound(1, value("RoleRuleLoyalistRecoverNum", 1).toInt(), 10);
+    RoleRuleRenegadeKillLoseHp = qBound(1, value("RoleRuleRenegadeKillLoseHp", 1).toInt(), 10);
+    RoleInitialDrawLast1 = qBound(0, value("RoleInitialDrawLast1", 4).toInt(), 10);
+    RoleInitialDrawLast2 = qBound(0, value("RoleInitialDrawLast2", 4).toInt(), 10);
+    RoleInitialDrawLast3 = qBound(0, value("RoleInitialDrawLast3", 4).toInt(), 10);
+    RoleInitialDrawLast4 = qBound(0, value("RoleInitialDrawLast4", 4).toInt(), 10);
 
     EnableHotKey = value("EnableHotKey", true).toBool();
     NeverNullifyMyTrick = value("NeverNullifyMyTrick", true).toBool();

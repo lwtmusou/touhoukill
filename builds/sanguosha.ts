@@ -1021,6 +1021,21 @@
         <source>Deleted: %1</source>
         <translation>已删除：%1</translation>
     </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2922"/>
+        <source>Unsaved changes</source>
+        <translation>方案已修改</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2923"/>
+        <source>The scene has been changed. Save it as a preset?</source>
+        <translation>方案数据已被调整，是否另存为预设保存？</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2926"/>
+        <source>Apply without saving</source>
+        <translation>不保存直接应用</translation>
+    </message>
 </context>
 <context>
     <name>AITestHandDialog</name>
@@ -1451,6 +1466,11 @@
         <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="29"/>
         <source>Hegemony mode</source>
         <translation>国战模式</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.ui" line="44"/>
+        <source>Reform mode</source>
+        <translation>改革模式</translation>
     </message>
     <message>
         <location filename="../TouhouSatsu-dev/src/dialog/cardoverview.cpp" line="204"/>
@@ -5269,6 +5289,101 @@ P = 你自己, R = 你所在的房间</translation>
         <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1022"/>
         <source>The general pool is not large enough for two generals: %1 generals available, %2 required.</source>
         <translation>人物包人数不足以支持双将：当前 %1 名武将，需要 %2 名。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Rule mode</source>
+        <translation>规则模式</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Regular</source>
+        <translation>常规</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Reform Mode</source>
+        <translation>改革模式</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Renegade win condition</source>
+        <translation>内奸胜利条件</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Reward for killing a loyalist</source>
+        <translation>击杀忠臣奖惩</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Draw cards</source>
+        <translation>摸牌数</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Recover HP</source>
+        <translation>回复体力</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Killer loses HP for killing a renegade</source>
+        <translation>击杀内奸的击杀者失去体力</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Rear-seat initial hand cards</source>
+        <translation>后置位初始手牌</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Last seat</source>
+        <translation>倒数第一</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>2nd from last</source>
+        <translation>倒数第二</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>3rd from last</source>
+        <translation>倒数第三</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>4th from last</source>
+        <translation>倒数第四</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Only takes effect in Reform Mode with at least 4 players</source>
+        <translation>仅改革模式且人数不少于4人时生效</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Reform rules...</source>
+        <translation>改革模式细则…</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Reform rules</source>
+        <translation>改革模式细则</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Lord enhancement</source>
+        <translation>主公增强</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>In the first round the lord gains the skill &quot;Destiny&quot;: after taking damage, you may draw 1 card, and the lord is not a legal target of delayed tricks.</source>
+        <translation>第一轮主公获得技能「天命」：当你受到伤害后，你可以摸一张牌；且不是延时类锦囊的合法目标。</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/server.cpp" line="1"/>
+        <source>Close</source>
+        <translation>关闭</translation>
     </message>
 </context>
 <context>

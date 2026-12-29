@@ -224,8 +224,22 @@ private:
     QComboBox *hegemony_careerist_kill;
 
     QGroupBox *roleBox;
+    QComboBox *role_rule_mode;
+    QCheckBox *role_rule_renegade_win;
+    QCheckBox *role_rule_loyalist_kill;
+    QCheckBox *role_rule_loyalist_draw;
+    QCheckBox *role_rule_loyalist_recover;
+    QCheckBox *role_rule_renegade_kill;
+    QCheckBox *role_rule_lord_enhance;
     QSpinBox *role_renegade_win_loyalist_num;
     QSpinBox *role_renegade_win_rebel_num;
+    QSpinBox *role_rule_loyalist_draw_num;
+    QSpinBox *role_rule_loyalist_recover_num;
+    QSpinBox *role_rule_renegade_kill_hp;
+    QSpinBox *role_initial_draw_last1;
+    QSpinBox *role_initial_draw_last2;
+    QSpinBox *role_initial_draw_last3;
+    QSpinBox *role_initial_draw_last4;
 
 private slots:
     void onOkButtonClicked();

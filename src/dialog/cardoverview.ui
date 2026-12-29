@@ -40,6 +40,13 @@
 </widget>
 </item>
 <item>
+<widget class="QRadioButton" name="reformModeRadio">
+<property name="text">
+<string>Reform mode</string>
+</property>
+</widget>
+</item>
+<item>
 <widget class="QPushButton" name="filterButton">
 <property name="text">
 <string>Filter</string>

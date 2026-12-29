@@ -52,6 +52,28 @@ sgs.ai_skill_invoke =       {}
 sgs.ai_skill_suit =         {}
 sgs.ai_skill_cardask =      {}
 sgs.ai_skill_choice =       {}
+
+-- The test card pack restricts a few cards to the user's attack range. Physical
+-- cards of the pack always follow that rule; virtual cards do while the pack is on.
+function sgs.isTestCardRestricted(card)
+	if not card:isVirtualCard() then
+		local id = card:getEffectiveId()
+		if id >= 0 then
+			local engine_card = sgs.Sanguosha:getEngineCard(id)
+			if engine_card and engine_card:getPackage() == "test_cards" then return true end
+		end
+		return card:getPackage() == "test_cards"
+	end
+	local ban = table.concat(sgs.Sanguosha:getBanPackages(), "|")
+	return not ("|" .. ban .. "|"):find("|test_cards|", 1, true)
+end
+
+-- Test card pack target range: self, distance <= 2, or within the attack range.
+function sgs.isTestCardTargetInRange(from, target)
+	if from:objectName() == target:objectName() then return true end
+	local dist = from:distanceTo(target)
+	return dist >= 0 and (dist <= 2 or from:inMyAttackRange(target))
+end
 sgs.ai_skill_askforag =     {}
 sgs.ai_skill_askforyiji =   {}
 sgs.ai_skill_pindian =      {}

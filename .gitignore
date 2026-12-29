@@ -102,3 +102,6 @@ QSanguosha_resource.rc
 /cardtables.json
 /workspace/
 /winrate_cache/
+
+# Runtime winner logs written by the server
+/etc/winner/

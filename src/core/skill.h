@@ -13,6 +13,12 @@ class QDialog;
 #include <QDialog>
 #include <QObject>
 
+// Lay out one skill name/description pair as a table row so wrapped lines stay
+// aligned with the description column instead of sliding under the skill name.
+QString formatSkillDescriptionRow(const QString &skill_name, const QString &desc, const QString &color,
+                                  const QString &prefix = QString());
+QString formatSkillDescriptionTable(const QStringList &rows);
+
 class Skill : public QObject
 {
     Q_OBJECT

@@ -2022,6 +2022,9 @@ function SmartAI:useCardDuel(duel, use)
 	local targets = {}
 
 	local canUseDuelTo=function(target)
+		if sgs.isTestCardRestricted(duel) and not sgs.isTestCardTargetInRange(self.player, target) then
+			return false
+		end
 		local prohibit=self:trickProhibit(duel, target, self.player)
 		if not prohibit and  not self:isFriend(target)
 		and self:touhouCardAttackWaste(duel,self.player,target) then

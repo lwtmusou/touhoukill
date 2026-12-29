@@ -39,6 +39,8 @@ public:
         // The server settings page owns the switch; the table splits the general column in two
         // only while double generals are on
     void setDoubleGeneral(bool on);
+        // Card packages unticked in the server dialog; the card pickers only offer cards from the ticked packs
+    void setCardPackageBanList(const QStringList &banned_packages);
 
         // Directory holding presets and custom scenes
     static QString sceneDir();
@@ -101,6 +103,8 @@ private:
     QJsonObject collectSeat(int index) const;
     QJsonObject collectScene() const;
     bool writeScene(const QString &path);
+    // Prompts for a file and saves; false when cancelled or failed
+    bool saveSceneAs();
     void refreshSeatButton(int index);
     void updateXColumn();
     // Show "General 1 / General 2" and the second column only in double-general mode
@@ -156,6 +160,9 @@ private:
     QVector<SeatRow> rows;
     bool loading = false;
     bool double_general = false;
+    // Scene as loaded/last saved; Apply asks to save as when the scene no longer matches it
+    QJsonObject baseline_scene;
+    QStringList banned_card_packages;
 };
 
 #endif // AITESTDIALOG_H

@@ -527,7 +527,8 @@ function SmartAI:useCardIronChain(card, use)
 
 	self:sort(self.friends, "defense")
 	for _, friend in ipairs(self.friends) do
-		if not (use.current_targets and table.contains(use.current_targets, friend:objectName())) then
+		if not (use.current_targets and table.contains(use.current_targets, friend:objectName()))
+			and (not sgs.isTestCardRestricted(card) or sgs.isTestCardTargetInRange(self.player, friend)) then
 			if friend:isChained() and not self:isGoodChainPartner(friend) and self:hasTrickEffective(card, friend) then
 				if not self:needWakeYueshi(friend) then
 					table.insert(friendtargets, friend)
@@ -547,6 +548,7 @@ function SmartAI:useCardIronChain(card, use)
 	for _, enemy in ipairs(self.enemies) do
 		if (not use.current_targets or not table.contains(use.current_targets, enemy:objectName()))
 			and not enemy:isChained() and not self.room:isProhibited(self.player, enemy, card)
+			and (not sgs.isTestCardRestricted(card) or sgs.isTestCardTargetInRange(self.player, enemy))
 			and not enemy:hasSkill("jingdian")
 			and self:hasTrickEffective(card, enemy) and not (self:objectiveLevel(enemy) <= 3)
 			and not self:getDamagedEffects(enemy) and not self:needToLoseHp(enemy) and sgs.isGoodTarget(enemy, self.enemies, self) then
@@ -710,6 +712,9 @@ function SmartAI:useCardFireAttack(fire_attack, use) --尼玛 吃酒+火攻+丢�
 	end]]
 	local can_attack = function(enemy)
 		if self.player:hasFlag("FireAttackFailed_" .. enemy:objectName()) then
+			return false
+		end
+		if sgs.isTestCardRestricted(fire_attack) and not sgs.isTestCardTargetInRange(self.player, enemy) then
 			return false
 		end
 		local damage = 1

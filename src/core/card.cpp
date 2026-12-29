@@ -296,6 +296,35 @@ QString Card::getPackage() const
         return {};
 }
 
+bool Card::isTestCard() const
+{
+    if (!isVirtualCard()) {
+        // Cards in a room are WrappedCards whose inner clone has no parent, so
+        // getPackage() is empty there; look up the engine card by id instead.
+        const int id = getEffectiveId();
+        if (id >= 0) {
+            const Card *engine_card = Sanguosha->getEngineCard(id);
+            if (engine_card != nullptr && engine_card->getPackage() == "test_cards")
+                return true;
+        }
+        return getPackage() == "test_cards";
+    }
+    return Sanguosha->isTestCardPackEnabled();
+}
+
+bool Card::testCardTargetReachable(const Player *to_select, const Player *Self) const
+{
+    if (Self == nullptr || to_select == nullptr)
+        return false;
+    if (to_select == Self)
+        return true;
+    if (!to_select->isAlive())
+        return false;
+    // Test-pack cards reach targets within distance 2 or inside the attack range.
+    const int distance = Self->distanceTo(to_select);
+    return (distance >= 0 && distance <= 2) || Self->inMyAttackRange(to_select);
+}
+
 QString Card::getFullName(bool include_suit) const
 {
     QString name = getName();
@@ -366,7 +395,13 @@ void Card::setSkillName(const QString &name)
 
 QString Card::getDescription(bool yellow) const
 {
-    QString desc = Sanguosha->translate(":" + objectName());
+    QString key = ":" + objectName();
+    if (isTestCard()) {
+        const QString name = objectName();
+        if (name == "duel" || name == "fire_attack" || name == "iron_chain" || name == "bone_healing")
+            key = ":test_" + name;
+    }
+    QString desc = Sanguosha->translate(key);
     desc.replace("\n", "<br/>");
     return tr("<font color=%1><b>[%2]</b> %3</font>").arg((yellow ? "#FFFF33" : "#FF0080"), getName(), desc);
 }
