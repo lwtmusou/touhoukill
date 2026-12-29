@@ -3513,7 +3513,7 @@ void RoomScene::doCancelButton()
 
         if (!pattern.startsWith("@")) {
             const ViewAsSkill *skill = dashboard->currentSkill();
-            if (!skill->inherits("ResponseSkill")) {
+            if (skill != nullptr && !skill->inherits("ResponseSkill")) {
                 cancelViewAsSkill();
                 break;
             }

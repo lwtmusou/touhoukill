@@ -571,6 +571,10 @@ public:
                 room->setPlayerFlag(p, "Global_TribladeFailed");
         }
         room->askForUseCard(invoke->invoker, "@@Triblade", "@Triblade");
+        foreach (ServerPlayer *p, room->getAllPlayers()) {
+            if (p->hasFlag("Global_TribladeFailed"))
+                room->setPlayerFlag(p, "-Global_TribladeFailed");
+        }
         return false;
     }
 };
