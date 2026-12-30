@@ -1752,6 +1752,11 @@ void TiaosuoCard::use(Room *room, const CardUseStruct &card_use) const
     for (ServerPlayer *i : {c, card_use.to.first()})
         room->setPlayerProperty(i, "chained", chained);
 
+    if (c->isChained())
+        room->setPlayerMark(c, "tiaosuo_prohibit", 1);
+    else
+        room->setPlayerMark(c, "tiaosuo_prohibit", 2);
+
     room->setPlayerMark(c, "tiaosuo1", 1);
 
     // TODO: Is a log message needed here?
@@ -1785,8 +1790,11 @@ public:
 
     bool isProhibited(const Player *from, const Player *to, const Card *card, const QList<const Player *> & /*others*/, bool /*include_hidden*/) const override
     {
-        if (from != nullptr && from->getMark("tiaosuo1") > 0 && (card->isKindOf("Slash") || card->isKindOf("Duel")))
-            return from->isChained() != to->isChained();
+        if (from != nullptr && (card->isKindOf("Slash") || card->isKindOf("Duel"))) {
+            int state = from->getMark("tiaosuo_prohibit");
+            if (state > 0)
+                return (state == 1) != to->isChained();
+        }
 
         return false;
     }
@@ -1832,8 +1840,10 @@ public:
     {
         if (triggerEvent == EventPhaseChanging) {
             PhaseChangeStruct s = data.value<PhaseChangeStruct>();
-            if (s.from == Player::Play)
+            if (s.from == Player::Play) {
                 room->setPlayerMark(s.player, "tiaosuo1", 0);
+                room->setPlayerMark(s.player, "tiaosuo_prohibit", 0);
+            }
         }
     }
 
