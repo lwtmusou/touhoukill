@@ -2091,9 +2091,8 @@ public:
     void record(TriggerEvent triggerEvent, Room *room, QVariant &data) const override
     {
         if (triggerEvent == TurnStart) {
-            // The text limits it to "not used this turn", so the record is cleared at the start of every turn (same pattern as th99 ShituRecord)
-            foreach (ServerPlayer *p, room->getAllPlayers())
-                p->tag[b] = 0;
+            // The text refers to categories used by anyone during the current turn.
+            room->setTag(b, 0);
             return;
         }
 
@@ -2113,10 +2112,10 @@ public:
         }
 
         if (c != nullptr && p != nullptr) {
-            int t = p->tag[b].toInt();
+            int t = room->getTag(b).toInt();
             int type = static_cast<int>(c->getTypeId());
             t = t | (1 << type);
-            p->tag[b] = t;
+            room->setTag(b, t);
         }
     }
 
@@ -2168,25 +2167,19 @@ public:
 
     bool effect(TriggerEvent /*triggerEvent*/, Room *room, QSharedPointer<SkillInvokeDetail> invoke, QVariant & /*data*/) const override
     {
+        // Peek privately and restore the original order before moving the chosen card.
         QList<int> ids = room->getNCards(3, false, true);
-        CardsMoveStruct reveal(ids, nullptr, Player::PlaceTable,
-                               CardMoveReason(CardMoveReason::S_REASON_TURNOVER,
-                                              invoke->invoker->objectName(), objectName(), QString()));
-        room->moveCardsAtomic(reveal, true);
+        QList<int> bottom;
+        foreach (int id, ids)
+            bottom.prepend(id);
+        room->returnToDrawPile(bottom, true);
 
-        LogMessage logShowCard;
-        logShowCard.type = "$ShowCard";
-        logShowCard.from = invoke->invoker;
-        logShowCard.card_str = IntList2StringList(ids).join("+");
-        room->sendLog(logShowCard);
-
+        const int used = room->getTag(objectName()).toInt();
         QList<int> disabled;
         QList<int> enabled;
         foreach (int id, ids) {
-            const Card *c = Sanguosha->getCard(id);
-            int type = static_cast<int>(c->getTypeId());
-            int t = invoke->invoker->tag[objectName()].toInt();
-            if ((t & (1 << type)) != 0)
+            int type = static_cast<int>(Sanguosha->getCard(id)->getTypeId());
+            if ((used & (1 << type)) != 0)
                 disabled << id;
             else
                 enabled << id;
@@ -2194,37 +2187,20 @@ public:
 
         room->fillAG(ids, invoke->invoker, disabled);
         int selected = -1;
-        if (!enabled.isEmpty())
-            selected = room->askForAG(invoke->invoker, enabled, false, objectName());
-
         try {
-            if (selected != -1) {
-                CardsMoveStruct obtain(selected, nullptr, invoke->invoker, Player::PlaceTable, Player::PlaceHand,
-                                       CardMoveReason(CardMoveReason::S_REASON_GOTCARD,
-                                                      invoke->invoker->objectName(), objectName(), QString()));
-                room->moveCardsAtomic(obtain, true);
-
-                QList<int> rest = ids;
-                rest.removeOne(selected);
-                if (!rest.isEmpty()) {
-                    CardsMoveStruct move(rest, nullptr, nullptr, Player::PlaceTable, Player::DrawPile,
-                                         CardMoveReason(CardMoveReason::S_REASON_PUT,
-                                                        invoke->invoker->objectName(), objectName(), QString()));
-                    room->moveCardsAtomic(move, false);
-                }
-            } else {
+            if (!enabled.isEmpty())
+                selected = room->askForAG(invoke->invoker, enabled, false, objectName());
+            else
                 room->getThread()->delay();
-                CardsMoveStruct move(ids, nullptr, nullptr, Player::PlaceTable, Player::DrawPile,
-                                     CardMoveReason(CardMoveReason::S_REASON_PUT,
-                                                    invoke->invoker->objectName(), objectName(), QString()));
-                room->moveCardsAtomic(move, false);
-            }
         } catch (TriggerEvent) {
             room->clearAG(invoke->invoker);
             throw;
         }
-
         room->clearAG(invoke->invoker);
+        if (selected != -1) {
+            CardMoveReason reason(CardMoveReason::S_REASON_GOTCARD, invoke->invoker->objectName(), objectName(), QString());
+            room->obtainCard(invoke->invoker, Sanguosha->getCard(selected), reason, false);
+        }
 
         return false;
     }
