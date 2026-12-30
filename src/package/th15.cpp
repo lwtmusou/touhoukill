@@ -1058,6 +1058,8 @@ public:
                     if (i < move.from_places.length() && move.from_places.at(i) == Player::PlaceDelayedTrick)
                         continue;
                     int id = move.card_ids.at(i);
+                    if (Sanguosha->getCard(id)->isKindOf("DelayedTrick"))
+                        continue;
                     if (room->getCardPlace(id) == Player::DiscardPile)
                         ids << id;
                 }
@@ -1084,6 +1086,8 @@ public:
             if (i < move.from_places.length() && move.from_places.at(i) == Player::PlaceDelayedTrick)
                 continue;
             int id = move.card_ids.at(i);
+            if (Sanguosha->getCard(id)->isKindOf("DelayedTrick"))
+                continue;
             if (room->getCardPlace(id) == Player::DiscardPile)
                 ids << id;
         }
@@ -1100,6 +1104,8 @@ public:
 
         ids.clear();
         foreach (int id, move.card_ids) {
+            if (Sanguosha->getCard(id)->isKindOf("DelayedTrick"))
+                continue;
             if (room->getCardPlace(id) == Player::DiscardPile)
                 ids << id;
         }
