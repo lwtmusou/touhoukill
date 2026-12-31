@@ -2576,11 +2576,15 @@ void RoomScene::addSkillButton(const Skill *skill, bool head)
         connect(btn, SIGNAL(skill_activated()), dialog, SLOT(popup()));
         connect(btn, SIGNAL(skill_deactivated()), dialog, SLOT(reject()));
         disconnect(btn, SIGNAL(skill_activated()), this, SLOT(onSkillActivated()));
-        connect(dialog, SIGNAL(onButtonClick()), this, SLOT(onSkillActivated()));
+        // The dialog outlives the buttons: a dock rebuild (skill gain/loss, perspective change)
+        // adds a new button and would connect the same signal again, so a single click
+        // would run onSkillActivated twice and the second run would hit useSelectedCard()
+        // after the first one already switched the client to NotActive.
+        connect(dialog, SIGNAL(onButtonClick()), this, SLOT(onSkillActivated()), Qt::UniqueConnection);
         if (dialog->objectName() == "qiji")
-            connect(dialog, SIGNAL(onButtonClick()), dashboard, SLOT(selectAll()));
+            connect(dialog, SIGNAL(onButtonClick()), dashboard, SLOT(selectAll()), Qt::UniqueConnection);
         else if (dialog->objectName() == "anyun")
-            connect(dialog, SIGNAL(onButtonClick()), this, SLOT(anyunSelectSkill()));
+            connect(dialog, SIGNAL(onButtonClick()), this, SLOT(anyunSelectSkill()), Qt::UniqueConnection);
     }
 
     m_skillButtons.append(btn);
