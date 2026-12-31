@@ -451,15 +451,19 @@ bool AITest::load(const QString &path, QString *error)
             }
         }
     }
-    // Draw pile top repeats are separate copies of the same card, so they only clash with other areas
+    // Draw pile top repeats are separate copies of the same card, so they only clash with other areas;
+    // report a clashing card once no matter how many copies the top lists
+    QSet<QString> top_clash_reported;
     foreach (const CardSpec &spec, drawPileTop) {
         if (spec.suit.isEmpty())
             continue;
         const QString key = card_key(spec);
         if (placed_at.contains(key)) {
-            if (placed_at.value(key) != top_where)
+            if (placed_at.value(key) != top_where && !top_clash_reported.contains(key)) {
+                top_clash_reported.insert(key);
                 problems << QCoreApplication::translate("AITest", "\"%1\" appears in both %2 and %3: one card may be placed only once")
                                 .arg(Sanguosha->translate(spec.name)).arg(placed_at.value(key)).arg(top_where);
+            }
         } else {
             placed_at.insert(key, top_where);
         }
