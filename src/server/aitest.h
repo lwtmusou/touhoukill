@@ -116,6 +116,8 @@ private:
 
     QMap<QString, QVariant> roleOptions;
     QMap<QString, QVariant> hegemonyOptions;
+    // Top of the draw pile in draw order: the first entry is drawn first (scenario field "drawPileTop")
+    QList<CardSpec> drawPileTop;
 
     int takeCardFromPile(Room *room, const QString &name, QStringList *missing, QSet<int> *exclude = nullptr) const;
     int takeCardFromPile(Room *room, const CardSpec &spec, QStringList *missing, QSet<int> *exclude = nullptr) const;

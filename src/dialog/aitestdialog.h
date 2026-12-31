@@ -115,7 +115,7 @@ private:
     void refreshRenegadeCombo(bool reset = false);
     int renegadeCount() const;
         // Cards already used by "another seat / another area" (name + suit and rank); hidden in the card picker.
-        // region: 0 hand / 1 equip / 2 judge / 3 mark card
+        // region: 0 hand / 1 equip / 2 judge / 3 mark card / 4 draw pile top
     QSet<QString> usedCardKeys(int exceptSeat, int exceptRegion) const;
         // The seat table is fixed at the height of 10 seats, so the window does not jump when the count changes
     void fixWindowSize();
@@ -130,6 +130,8 @@ private:
     void editCardSlot(int index, int slot); // slot: 0 equip / 1 judge
     void editMarks(int index);
     void editExtras(int index);
+    void editDeckTop();
+    void refreshDeckTopButton();
 
         // Only a real preset file can be deleted; the built-in entries are not files
     void updatePresetButtons();
@@ -158,6 +160,8 @@ private:
     QComboBox *hegemony_careerist;
 
     QVector<SeatRow> rows;
+    QJsonArray deckTopSpec;
+    QPushButton *deck_top_button = nullptr;
     bool loading = false;
     bool double_general = false;
     // Scene as loaded/last saved; Apply asks to save as when the scene no longer matches it

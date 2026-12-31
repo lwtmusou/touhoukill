@@ -117,6 +117,7 @@ bool AITest::load(const QString &path, QString *error)
     modeKey.clear();
     roleOptions.clear();
     hegemonyOptions.clear();
+    drawPileTop.clear();
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
@@ -372,6 +373,24 @@ bool AITest::load(const QString &path, QString *error)
         seats.append(seat);
     }
 
+    // Top of the draw pile in draw order: the first entry is the first card drawn
+    foreach (const QJsonValue &v, root.value("drawPileTop").toArray()) {
+        CardSpec spec = parseCardSpec(v);
+        if (spec.name.isEmpty()) {
+            problems << QCoreApplication::translate("AITest", "drawPileTop: a card needs a name");
+            continue;
+        }
+        if (spec.count <= 0)
+            spec.count = 1;
+        const int limit = cardLimit(spec);
+        if (limit == 0)
+            problems << QCoreApplication::translate("AITest", "drawPileTop contains cards the draw pile does not have: %1").arg(spec.name);
+        else if (spec.count > limit)
+            problems << QCoreApplication::translate("AITest", "drawPileTop: \"%1\" allows at most %2 cards, %3 configured")
+                            .arg(spec.name).arg(limit).arg(spec.count);
+        drawPileTop << spec;
+    }
+
     // One card (name + suit + rank) may be placed in only one area of one seat
     QMap<QString, QString> placed_at;
     const auto place_card = [&placed_at, &problems](const AITest::CardSpec &spec, const QString &where) {
@@ -404,6 +423,8 @@ bool AITest::load(const QString &path, QString *error)
             }
         }
     }
+    foreach (const CardSpec &spec, drawPileTop)
+        place_card(spec, QCoreApplication::translate("AITest", "draw pile top"));
 
     modeKey = root.value("mode").toString();
     if (modeKey.isEmpty())
@@ -717,7 +738,8 @@ void AITest::applyScene(Room *room) const
     // so both server and client keep the original 4 opening cards, which looks like "draw 4 first, then extra preset cards".
     QVector<QList<int> > kept_hands(players.size());
     QList<int> all_hand_ids;
-    bool any_hand_config = false;
+    // Top cards of the draw pile may currently sit in someone's opening hand as well, so they take the same deal-again path
+    bool any_hand_config = !drawPileTop.isEmpty();
     foreach (const Seat &seat, seats) {
         if (seat.handCount >= 0) {
             any_hand_config = true;
@@ -743,6 +765,18 @@ void AITest::applyScene(Room *room) const
     QVector<QList<int> > shown_ids(seats.size());
     QVector<QList<int> > broken_ids(seats.size());
     QSet<int> reserved;
+
+    // Draw pile top cards are reserved first so no seat or random fill may take them
+    QList<int> top_ids;
+    foreach (const CardSpec &spec, drawPileTop) {
+        for (int k = 0; k < spec.count; ++k) {
+            const int id = takeCardFromPile(room, spec, &missing, &reserved);
+            if (id < 0)
+                break;
+            reserved.insert(id);
+            top_ids << id;
+        }
+    }
 
     for (int i = 0; i < seats.size(); ++i) {
         const Seat &seat = seats.at(i);
@@ -985,6 +1019,16 @@ void AITest::applyScene(Room *room) const
         // Draw switch: without a config no tag is written, which means normal drawing
         if (!seat.drawEnabled)
             room->setTag(seatDrawTag(player), QString::number(seat.resumeRound));
+    }
+
+    // Move the specified top cards to the front of the draw pile in the listed order:
+    // the first entry ends up first, so it is the first card drawn
+    if (!top_ids.isEmpty()) {
+        QList<int> &pile = room->getDrawPile();
+        foreach (int id, top_ids)
+            pile.removeOne(id);
+        for (int k = top_ids.size() - 1; k >= 0; --k)
+            pile.prepend(top_ids.at(k));
     }
 
     if (!missing.isEmpty())

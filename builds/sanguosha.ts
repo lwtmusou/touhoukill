@@ -213,6 +213,26 @@
         <source>Seats random</source>
         <translation>座位随机</translation>
     </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/aitest.cpp" line="379"/>
+        <source>drawPileTop: a card needs a name</source>
+        <translation>牌堆顶：每张牌都需要有牌名</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/aitest.cpp" line="386"/>
+        <source>drawPileTop contains cards the draw pile does not have: %1</source>
+        <translation>牌堆顶里有牌堆中不存在的牌：%1</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/aitest.cpp" line="388"/>
+        <source>drawPileTop: "%1" allows at most %2 cards, %3 configured</source>
+        <translation>牌堆顶「%1」最多 %2 张，配置了 %3 张</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/aitest.cpp" line="419"/>
+        <source>draw pile top</source>
+        <translation>牌堆顶</translation>
+    </message>
 </context>
 <context>
     <name>AITestCardListDialog</name>
@@ -1035,6 +1055,21 @@
         <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2926"/>
         <source>Apply without saving</source>
         <translation>不保存直接应用</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2046"/>
+        <source>Deck top</source>
+        <translation>牌堆顶</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2047"/>
+        <source>Set the top cards of the draw pile in draw order</source>
+        <translation>按摸牌顺序设置牌堆顶的牌</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2808"/>
+        <source>Deck top (%1)</source>
+        <translation>牌堆顶 (%1)</translation>
     </message>
 </context>
 <context>
@@ -6907,6 +6942,45 @@ Games counted: %2, draws: %3, invalid records skipped: %4.</source>
     <message>
         <source>No matching row found.</source>
         <translation>未找到匹配的行。</translation>
+    </message>
+</context>
+<context>
+    <name>AITestDeckTopDialog</name>
+    <message>
+        <source>Draw pile top</source>
+        <translation>牌堆顶</translation>
+    </message>
+    <message>
+        <source>The first row is the top card of the draw pile; the rest are drawn in order. Cards not listed keep their random order.</source>
+        <translation>第一行是牌堆顶第一张，其余按顺序依次摸到；未列出的牌保持原本的随机顺序。</translation>
+    </message>
+    <message>
+        <source>Card name</source>
+        <translation>牌名</translation>
+    </message>
+    <message>
+        <source>Suit and rank</source>
+        <translation>花色点数</translation>
+    </message>
+    <message>
+        <source>Add cards...</source>
+        <translation>添加牌...</translation>
+    </message>
+    <message>
+        <source>Remove selected</source>
+        <translation>删除选中</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>上移</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>下移</translation>
+    </message>
+    <message>
+        <source>Select draw pile top cards</source>
+        <translation>选择牌堆顶的牌</translation>
     </message>
 </context>
 </TS>

@@ -945,6 +945,185 @@ private:
     QSet<QString> blocked_keys;
 };
 
+// ---------------------------------------------------------------- draw pile top
+
+// Top cards of the draw pile: listed in draw order, the first row is the first card drawn
+class AITestDeckTopDialog : public QDialog
+{
+    Q_DECLARE_TR_FUNCTIONS(AITestDeckTopDialog)
+
+public:
+    AITestDeckTopDialog(const QJsonArray &spec, bool hegemony, const QStringList &banned_packages,
+                        const QSet<QString> &blocked, QWidget *parent)
+        : QDialog(parent), pool(deckPool(hegemony, banned_packages)), blocked_keys(blocked)
+    {
+        setWindowTitle(tr("Draw pile top"));
+        resize(660, 420);
+
+        hint_label = new QLabel(tr("The first row is the top card of the draw pile; the rest are drawn in order. Cards not listed keep their random order."), this);
+        hint_label->setWordWrap(true);
+
+        table = new QTableWidget(0, 2, this);
+        table->setHorizontalHeaderLabels(QStringList() << tr("Card name") << tr("Suit and rank"));
+        table->setSelectionBehavior(QAbstractItemView::SelectRows);
+        table->setSelectionMode(QAbstractItemView::SingleSelection);
+        table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        QHeaderView *header = table->horizontalHeader();
+        header->setSectionResizeMode(0, QHeaderView::Stretch);
+        header->setSectionResizeMode(1, QHeaderView::Fixed);
+        table->setColumnWidth(1, 120);
+
+        foreach (const QJsonValue &value, spec) {
+            if (value.isObject())
+                appendSpec(value.toObject());
+            else if (value.isString())
+                appendName(value.toString());
+        }
+        rebuildTable();
+
+        QPushButton *add_button = new QPushButton(tr("Add cards..."), this);
+        QPushButton *del_button = new QPushButton(tr("Remove selected"), this);
+        QPushButton *up_button = new QPushButton(tr("Move up"), this);
+        QPushButton *down_button = new QPushButton(tr("Move down"), this);
+        connect(add_button, &QPushButton::clicked, this, [this]() { addCards(); });
+        connect(del_button, &QPushButton::clicked, this, [this]() { removeSelected(); });
+        connect(up_button, &QPushButton::clicked, this, [this]() { moveSelected(-1); });
+        connect(down_button, &QPushButton::clicked, this, [this]() { moveSelected(1); });
+
+        QDialogButtonBox *buttons = makeOkCancelBox(this);
+        connect(buttons, &QDialogButtonBox::accepted, this, [this]() { accept(); });
+        connect(buttons, &QDialogButtonBox::rejected, this, [this]() { reject(); });
+
+        QHBoxLayout *tools = new QHBoxLayout;
+        tools->addWidget(add_button);
+        tools->addWidget(del_button);
+        tools->addSpacing(12);
+        tools->addWidget(up_button);
+        tools->addWidget(down_button);
+        tools->addStretch();
+
+        QVBoxLayout *layout = new QVBoxLayout(this);
+        layout->addWidget(hint_label);
+        layout->addWidget(table, 1);
+        layout->addLayout(tools);
+        layout->addWidget(buttons);
+    }
+
+    QJsonArray spec() const { return result_spec; }
+
+    void accept() override
+    {
+        QJsonArray result;
+        foreach (const DeckEntry &entry, entries) {
+            QJsonObject item;
+            item.insert(QStringLiteral("name"), entry.name);
+            item.insert(QStringLiteral("suit"), entry.suit);
+            item.insert(QStringLiteral("number"), entry.number);
+            result.append(item);
+        }
+        result_spec = result;
+        QDialog::accept();
+    }
+
+private:
+    void appendSpec(const QJsonObject &spec)
+    {
+        DeckEntry entry;
+        entry.name = canonicalCardName(pool, spec.value(QStringLiteral("name")).toString());
+        entry.suit = spec.value(QStringLiteral("suit")).toString();
+        entry.number = spec.value(QStringLiteral("number")).toInt(0);
+        appendEntry(entry);
+    }
+
+    void appendName(const QString &name)
+    {
+        DeckEntry entry;
+        entry.name = canonicalCardName(pool, name);
+        appendEntry(entry);
+    }
+
+    void appendEntry(DeckEntry entry)
+    {
+        if (entry.name.isEmpty())
+            return;
+        // A name-only entry takes the suit and rank of the first copy of that name in the pool
+        foreach (const DeckEntry &one, pool) {
+            if (one.name != entry.name)
+                continue;
+            if (entry.suit.isEmpty()) {
+                entry.suit = one.suit;
+                entry.number = one.number;
+            } else if (one.suit == entry.suit && one.number == entry.number) {
+                entry.type = one.type;
+                entry.delayed = one.delayed;
+                entry.slot = one.slot;
+                entry.package = one.package;
+            }
+        }
+        entries << entry;
+    }
+
+    void rebuildTable()
+    {
+        table->setRowCount(entries.size());
+        for (int i = 0; i < entries.size(); ++i) {
+            const DeckEntry &entry = entries.at(i);
+            table->setItem(i, 0, new QTableWidgetItem(Sanguosha->translate(entry.name)));
+            table->setItem(i, 1, new QTableWidgetItem(suitName(entry.suit) + pointName(entry.number)));
+            setRowTip(table, i, cardTip(entry));
+        }
+    }
+
+    int selectedRow() const
+    {
+        const QList<QTableWidgetItem *> items = table->selectedItems();
+        return items.isEmpty() ? -1 : items.first()->row();
+    }
+
+    void addCards()
+    {
+        AITestCardPickDialog dialog(tr("Select draw pile top cards"), pool,
+                                    (1 << Card::TypeBasic) | (1 << Card::TypeTrick) | (1 << Card::TypeEquip),
+                                    entries, blocked_keys, this);
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        // The card picker keeps the order in which cards were added, which is the draw order
+        entries = dialog.selection();
+        rebuildTable();
+    }
+
+    void removeSelected()
+    {
+        const int row = selectedRow();
+        if (row < 0 || row >= entries.size())
+            return;
+        entries.removeAt(row);
+        rebuildTable();
+        if (!entries.isEmpty())
+            table->selectRow(qMin(row, entries.size() - 1));
+    }
+
+    void moveSelected(int delta)
+    {
+        const int row = selectedRow();
+        const int target = row + delta;
+        if (row < 0 || target < 0 || target >= entries.size())
+            return;
+        DeckEntry tmp = entries.at(row);
+        entries[row] = entries.at(target);
+        entries[target] = tmp;
+        rebuildTable();
+        table->selectRow(target);
+    }
+
+    QList<DeckEntry> pool;
+    QList<DeckEntry> entries;
+    QLabel *hint_label;
+    QTableWidget *table;
+    QJsonArray result_spec;
+    QSet<QString> blocked_keys;
+};
+
 // ---------------------------------------------------------------- equip / judge
 
 // Equip and judge areas pick concrete cards; a non-delayed trick in the judge area must say which delayed trick it counts as, and each name may appear only once
@@ -1883,6 +2062,9 @@ void AITestDialog::buildUi()
     hegemony_layout->setColumnStretch(1, 1);
     hegemony_layout->setColumnStretch(3, 1);
 
+    deck_top_button = new QPushButton(tr("Deck top"), this);
+    deck_top_button->setToolTip(tr("Set the top cards of the draw pile in draw order"));
+
     QWidget *options_host = new QWidget(this);
     // Both option boxes share one fixed height: switching the mode does not change the window height
     options_host->setFixedHeight(qMax(72, qMax(role_box->sizeHint().height(),
@@ -1891,6 +2073,8 @@ void AITestDialog::buildUi()
     options_row->setContentsMargins(0, 0, 0, 0);
     options_row->addWidget(role_box, 0, Qt::AlignTop);
     options_row->addWidget(hegemony_box, 0, Qt::AlignTop);
+    options_row->addSpacing(12);
+    options_row->addWidget(deck_top_button, 0, Qt::AlignTop);
     options_row->addStretch();
 
     summary_label = new QLabel(this);
@@ -1930,6 +2114,7 @@ void AITestDialog::buildUi()
     connect(lock_check, &QCheckBox::toggled, this, [this]() { refreshSummary(); });
     connect(renegade_combo, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [this](int) { refreshSummary(); });
+    connect(deck_top_button, &QPushButton::clicked, this, [this]() { editDeckTop(); });
     connect(buttons, SIGNAL(accepted()), this, SLOT(apply()));
     connect(buttons, SIGNAL(rejected()), this, SLOT(reject()));
 
@@ -1980,6 +2165,7 @@ void AITestDialog::newScene(int count, const QString &modeType)
     hegemony_careerist->setCurrentIndex(qMax(0, hegemony_careerist->findData(Config.HegemonyCareeristKillReward)));
 
     clearSeats();
+    deckTopSpec = QJsonArray();
     for (int i = 0; i < count; ++i)
         appendSeatRow(QJsonObject());
     // Seat 1 is the human and the rest are bots by default, so a new scene can be played right away
@@ -1987,6 +2173,7 @@ void AITestDialog::newScene(int count, const QString &modeType)
         rows[0].controller->setCurrentIndex(1);
 
     refreshRenegadeCombo(false);
+    refreshDeckTopButton();
 
     loading = false;
 
@@ -2600,6 +2787,9 @@ QSet<QString> AITestDialog::usedCardKeys(int exceptSeat, int exceptRegion) const
                 add_specs(it.value().cards);
         }
     }
+    // Draw pile top cards are used by every seat area as well, except in the draw pile top editor itself (region 4)
+    if (exceptRegion != 4)
+        add_specs(deckTopSpec);
     return used;
 }
 
@@ -2674,6 +2864,23 @@ void AITestDialog::editExtras(int index)
 
     row.extraGenerals = dialog.selection();
     updateXColumn();
+}
+
+void AITestDialog::editDeckTop()
+{
+    AITestDeckTopDialog dialog(deckTopSpec, isHegemony(), banned_card_packages, usedCardKeys(-1, 4), this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+
+    deckTopSpec = dialog.spec();
+    refreshDeckTopButton();
+}
+
+void AITestDialog::refreshDeckTopButton()
+{
+    if (deck_top_button == nullptr)
+        return;
+    deck_top_button->setText(deckTopSpec.isEmpty() ? tr("Deck top") : tr("Deck top (%1)").arg(deckTopSpec.size()));
 }
 
 QJsonObject AITestDialog::collectSeat(int index) const
@@ -2782,6 +2989,9 @@ QJsonObject AITestDialog::collectScene() const
         hegemony.insert(QStringLiteral("careeristKill"), hegemony_careerist->currentData().toString());
         root.insert(QStringLiteral("hegemonyOptions"), hegemony);
     }
+
+    if (!deckTopSpec.isEmpty())
+        root.insert(QStringLiteral("drawPileTop"), deckTopSpec);
 
     QJsonArray seats;
     for (int i = 0; i < rows.size(); ++i)
@@ -3051,6 +3261,8 @@ void AITestDialog::loadPreset(int index)
     const QJsonValue lock_value = root.value(QStringLiteral("lockSeats"));
     lock_check->setChecked(lock_value.isBool() ? lock_value.toBool() : any_controller);
 
+    deckTopSpec = root.value(QStringLiteral("drawPileTop")).toArray();
+
     // role-mode / hegemony options
     const QJsonObject role_object = root.value(QStringLiteral("roleOptions")).toObject();
     renegade_loyalist->setValue(role_object.value(QStringLiteral("renegadeWinLoyalist")).toInt(0));
@@ -3085,6 +3297,7 @@ void AITestDialog::loadPreset(int index)
             renegade_combo->setCurrentIndex(found);
     }
     refreshModeUi();
+    refreshDeckTopButton();
     preset_info->setText(tr("Loaded: %1").arg(QFileInfo(data).fileName()));
 
     baseline_scene = collectScene();
