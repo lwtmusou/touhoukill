@@ -375,7 +375,29 @@ bool AITest::load(const QString &path, QString *error)
         seats.append(seat);
     }
 
-    // Top of the draw pile in draw order: the first entry is the first card drawn
+    // One card (name + suit + rank) may be placed in only one area of one seat
+    QMap<QString, QString> placed_at;
+    const auto card_key = [](const AITest::CardSpec &spec) {
+        return spec.name.toLower() + QLatin1Char('|') + spec.suit + QLatin1Char('|') + QString::number(spec.number);
+    };
+    const auto place_card = [&placed_at, &problems, &card_key](const AITest::CardSpec &spec, const QString &where) {
+        if (spec.suit.isEmpty())
+            return; // old configs only name a card, so the exact copy cannot be told apart
+        const QString key = card_key(spec);
+        if (placed_at.contains(key)) {
+            problems << QCoreApplication::translate("AITest", "\"%1\" appears in both %2 and %3: one card may be placed only once")
+                            .arg(Sanguosha->translate(spec.name)).arg(placed_at.value(key)).arg(where);
+        } else {
+            placed_at.insert(key, where);
+        }
+    };
+
+    // Top of the draw pile in draw order: the first entry is the first card drawn.
+    // The same card may be listed more than once here (one entry per physical copy, which is how the editor
+    // saves an expanded count), so repeats inside the top are allowed and the copy limit is checked on the sum
+    const QString top_where = QCoreApplication::translate("AITest", "draw pile top");
+    QMap<QString, int> top_by_name;
+    QMap<QString, int> top_by_triple;
     foreach (const QJsonValue &v, root.value("drawPileTop").toArray()) {
         CardSpec spec = parseCardSpec(v);
         if (spec.name.isEmpty()) {
@@ -384,29 +406,33 @@ bool AITest::load(const QString &path, QString *error)
         }
         if (spec.count <= 0)
             spec.count = 1;
-        const int limit = cardLimit(spec);
-        if (limit == 0)
-            problems << QCoreApplication::translate("AITest", "drawPileTop contains cards the draw pile does not have: %1").arg(spec.name);
-        else if (spec.count > limit)
-            problems << QCoreApplication::translate("AITest", "drawPileTop: \"%1\" allows at most %2 cards, %3 configured")
-                            .arg(spec.name).arg(limit).arg(spec.count);
+
+        const QString name = spec.name.toLower();
+        top_by_name[name] += spec.count;
+        if (spec.suit.isEmpty()) {
+            // Name-only entry: any copy of the name will do, so the sum covers every entry naming it
+            CardSpec name_only = spec;
+            name_only.suit.clear();
+            name_only.number = 0;
+            const int limit = cardLimit(name_only);
+            if (limit == 0)
+                problems << QCoreApplication::translate("AITest", "drawPileTop contains cards the draw pile does not have: %1").arg(spec.name);
+            else if (top_by_name.value(name) > limit)
+                problems << QCoreApplication::translate("AITest", "drawPileTop: \"%1\" allows at most %2 cards, %3 configured")
+                                .arg(spec.name).arg(limit).arg(top_by_name.value(name));
+        } else {
+            const QString key = card_key(spec);
+            top_by_triple[key] += spec.count;
+            const int limit = cardLimit(spec);
+            if (limit == 0)
+                problems << QCoreApplication::translate("AITest", "drawPileTop contains cards the draw pile does not have: %1").arg(spec.name);
+            else if (top_by_triple.value(key) > limit)
+                problems << QCoreApplication::translate("AITest", "drawPileTop: \"%1\" allows at most %2 cards, %3 configured")
+                                .arg(spec.name).arg(limit).arg(top_by_triple.value(key));
+        }
         drawPileTop << spec;
     }
 
-    // One card (name + suit + rank) may be placed in only one area of one seat
-    QMap<QString, QString> placed_at;
-    const auto place_card = [&placed_at, &problems](const AITest::CardSpec &spec, const QString &where) {
-        if (spec.suit.isEmpty())
-            return; // old configs only name a card, so the exact copy cannot be told apart
-        const QString key = spec.name.toLower() + QLatin1Char('|') + spec.suit + QLatin1Char('|')
-                            + QString::number(spec.number);
-        if (placed_at.contains(key)) {
-            problems << QCoreApplication::translate("AITest", "\"%1\" appears in both %2 and %3: one card may be placed only once")
-                            .arg(Sanguosha->translate(spec.name)).arg(placed_at.value(key)).arg(where);
-        } else {
-            placed_at.insert(key, where);
-        }
-    };
     for (int i = 0; i < seats.size(); ++i) {
         const Seat &seat = seats.at(i);
         const QString prefix = QCoreApplication::translate("AITest", "Seat %1").arg(i + 1);
@@ -425,8 +451,19 @@ bool AITest::load(const QString &path, QString *error)
             }
         }
     }
-    foreach (const CardSpec &spec, drawPileTop)
-        place_card(spec, QCoreApplication::translate("AITest", "draw pile top"));
+    // Draw pile top repeats are separate copies of the same card, so they only clash with other areas
+    foreach (const CardSpec &spec, drawPileTop) {
+        if (spec.suit.isEmpty())
+            continue;
+        const QString key = card_key(spec);
+        if (placed_at.contains(key)) {
+            if (placed_at.value(key) != top_where)
+                problems << QCoreApplication::translate("AITest", "\"%1\" appears in both %2 and %3: one card may be placed only once")
+                                .arg(Sanguosha->translate(spec.name)).arg(placed_at.value(key)).arg(top_where);
+        } else {
+            placed_at.insert(key, top_where);
+        }
+    }
 
     modeKey = root.value("mode").toString();
     if (modeKey.isEmpty())

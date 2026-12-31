@@ -1032,12 +1032,37 @@ private:
         entry.name = canonicalCardName(pool, spec.value(QStringLiteral("name")).toString());
         entry.suit = spec.value(QStringLiteral("suit")).toString();
         entry.number = spec.value(QStringLiteral("number")).toInt(0);
+        if (entry.name.isEmpty())
+            return;
         // A JSON entry may carry a count: expand it into one row per copy so accepting keeps every copy
         int count = spec.value(QStringLiteral("count")).toInt(1);
         if (count < 1)
             count = 1;
-        for (int k = 0; k < count; ++k)
-            appendEntry(entry);
+        if (!entry.suit.isEmpty()) {
+            // A concrete card repeats the same row, one per copy
+            for (int k = 0; k < count; ++k)
+                appendEntry(entry);
+            return;
+        }
+        // A name-only entry stands for any copy of that name: take the next unused copies in pool order
+        QSet<QString> taken;
+        foreach (const DeckEntry &one, entries)
+            taken.insert(cardKey(one));
+        for (int k = 0; k < count; ++k) {
+            DeckEntry chosen;
+            bool found = false;
+            foreach (const DeckEntry &one, pool) {
+                if (one.name == entry.name && !taken.contains(cardKey(one))) {
+                    chosen = one;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found)
+                break;
+            taken.insert(cardKey(chosen));
+            appendEntry(chosen);
+        }
     }
 
     void appendName(const QString &name)
@@ -1087,13 +1112,18 @@ private:
 
     void addCards()
     {
+        // Existing rows stay untouched: the picker's chosen list merges identical cards,
+        // which would collapse several copies of the same card back into one
+        QSet<QString> blocked = blocked_keys;
+        foreach (const DeckEntry &entry, entries)
+            blocked.insert(cardKey(entry));
         AITestCardPickDialog dialog(tr("Select draw pile top cards"), pool,
                                     (1 << Card::TypeBasic) | (1 << Card::TypeTrick) | (1 << Card::TypeEquip),
-                                    entries, blocked_keys, this);
+                                    QList<DeckEntry>(), blocked, this);
         if (dialog.exec() != QDialog::Accepted)
             return;
         // The card picker keeps the order in which cards were added, which is the draw order
-        entries = dialog.selection();
+        entries += dialog.selection();
         rebuildTable();
     }
 
