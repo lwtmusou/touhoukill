@@ -691,6 +691,9 @@ function SmartAI:getDynamicUsePriority(card)
 	if not card then return 0 end
 
 	if card:hasFlag("AIGlobal_KillOff") then return 15 end
+	if card:isKindOf("Snatch") and card:getSkillName() == "jiezou" and card:getSuit() ~= sgs.Card_Spade then
+		return 0.01
+	end
 	local class_name = card:getClassName()
 	local dynamic_value
 

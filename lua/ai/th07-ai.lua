@@ -460,7 +460,29 @@ end
 
 --[人偶]
 sgs.ai_skill_invoke.renou = true
---具体如何选人偶牌 尚没有策略。。。
+sgs.ai_skill_askforag.renou = function(self, card_ids)
+	local cards = {}
+	for _, id in pairs(card_ids) do
+		table.insert(cards, sgs.Sanguosha:getCard(id))
+	end
+	if #cards == 0 then return nil end
+	local rank = function(card)
+		if card:isKindOf("Weapon") then return 40
+		elseif card:isKindOf("Armor") then return 30
+		elseif card:isKindOf("DefensiveHorse") then return 25
+		elseif card:isKindOf("OffensiveHorse") then return 20
+		elseif card:isKindOf("EquipCard") then return 20
+		elseif card:isKindOf("TrickCard") then return 15
+		elseif card:isKindOf("Peach") or card:isKindOf("Analeptic") then return 10
+		else return 0 end
+	end
+	local best, best_value = nil, -1
+	for _, card in ipairs(cards) do
+		local value = rank(card) * 100 + (self:cardNeed(card) or 0)
+		if value > best_value then best, best_value = card, value end
+	end
+	return best:getEffectiveId()
+end
 
 --橙
 --[奇门]

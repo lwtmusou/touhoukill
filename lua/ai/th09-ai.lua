@@ -324,6 +324,60 @@ sgs.ai_skill_cardask["@weiya"] = function(self, data, pattern, target)
 	return "."
 end
 
+--[繁花]
+local fanhua_suits = function(player)
+	local suits = {}
+	local add = function(p)
+		for _, c in sgs.qlist(p:getEquips()) do suits[c:getSuitString()] = true end
+		for _, c in sgs.qlist(p:getJudgingArea()) do suits[c:getSuitString()] = true end
+	end
+	for _, p in sgs.qlist(player:getAliveSiblings()) do add(p) end
+	add(player)
+	return suits
+end
+local fanhua_skill = {}
+fanhua_skill.name = "fanhua"
+table.insert(sgs.ai_skills, fanhua_skill)
+function fanhua_skill.getTurnUseCard(self)
+	if self.player:hasFlag("fanhua") then return nil end
+	if not sgs.Slash_IsAvailable(self.player) then return nil end
+	local suits = fanhua_suits(self.player)
+	local pick = function(list)
+		list = sgs.QList2Table(list)
+		self:sortByUseValue(list, true)
+		for _, c in ipairs(list) do
+			if suits[c:getSuitString()] then return c end
+		end
+		return nil
+	end
+	local handcards = self.player:getHandcards()
+	handcards = self:touhouAppendExpandPileToList(self.player, handcards)
+	local chosen = pick(handcards)
+	if not chosen then chosen = pick(self.player:getEquips()) end
+	if not chosen then return nil end
+	local suit = chosen:getSuitString()
+	local number = chosen:getNumberString()
+	local card_id = chosen:getEffectiveId()
+	local skillcard = sgs.Card_Parse(("slash:fanhua[%s:%s]=%d"):format(suit, number, card_id))
+	assert(skillcard)
+	return skillcard
+end
+sgs.ai_view_as.fanhua = function(card, player, card_place, class_name)
+	if class_name and class_name ~= "Slash" then return nil end
+	if not class_name then
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+		if not pattern or not pattern:find("slash") then return nil end
+	end
+	if player:hasFlag("fanhua") then return nil end
+	if card_place == sgs.Player_PlaceSpecial or card:hasFlag("using") then return nil end
+	local suits = fanhua_suits(player)
+	if not suits[card:getSuitString()] then return nil end
+	local suit = card:getSuitString()
+	local number = card:getNumberString()
+	local card_id = card:getEffectiveId()
+	return ("slash:fanhua[%s:%s]=%d"):format(suit, number, card_id)
+end
+
 --梅蒂欣·梅兰可莉
 --[剧毒]
 sgs.ai_skill_invoke.judu =function(self,data)

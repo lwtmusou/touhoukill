@@ -954,6 +954,9 @@ public:
         DamageStruct damage = data.value<DamageStruct>();
         QString prompt = (e == DamageCaused) ? ("@laolong1:" + damage.to->objectName() + ":" + QString::number(damage.damage)) : ("@laolong2:" + QString::number(damage.damage));
 
+        invoke->invoker->tag[objectName()] = data; // for ai
+        invoke->invoker->tag[objectName() + "_caused"] = (e == DamageCaused);
+
         ServerPlayer *target = room->askForPlayerChosen(invoke->invoker, targets, objectName(), prompt, true, true);
         if (target != nullptr) {
             invoke->targets << target;

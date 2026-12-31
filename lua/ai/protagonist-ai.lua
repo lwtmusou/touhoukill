@@ -385,6 +385,34 @@ sgs.jiezou_suit_value = {
 	spade = 4.9
 }
 
+local jiezou_skill = {}
+jiezou_skill.name = "jiezou"
+table.insert(sgs.ai_skills, jiezou_skill)
+function jiezou_skill.getTurnUseCard(self)
+	local cards = self.player:getCards("hes")
+	cards = self:touhouAppendExpandPileToList(self.player, cards)
+	cards = sgs.QList2Table(cards)
+	self:sortByUseValue(cards, true)
+	local spade, other
+	for _, acard in ipairs(cards) do
+		if acard:getSuit() == sgs.Card_Spade then
+			spade = acard
+			break
+		elseif not other then
+			other = acard
+		end
+	end
+	local card = spade or other
+	if not card then return nil end
+	local suit = card:getSuitString()
+	local number = card:getNumberString()
+	local card_id = card:getEffectiveId()
+	local card_str = ("snatch:jiezou[%s:%s]=%d"):format(suit, number, card_id)
+	local skillcard = sgs.Card_Parse(card_str)
+	assert(skillcard)
+	return skillcard
+end
+
 --[借走 国]
 local jiezou_hegemony_skill = {}
 jiezou_hegemony_skill.name = "jiezou_hegemony"

@@ -646,8 +646,55 @@ sgs.ai_cardneed.yege = function(to, card, self)
 end
 
 --[牢笼]
---默认发动?
--- Fs：只是随便找个目标而已，askForPlayerChosen就这样
+sgs.ai_skill_playerchosen.laolong = function(self, targets)
+	local damage = self.player:getTag("laolong"):toDamage()
+	if type(damage) ~= "DamageStruct" and type(damage) ~= "userdata" and type(damage) ~= "table" then return nil end
+	if not damage.to then return nil end
+	local caused = self.player:getTag("laolong_caused"):toBool()
+	if caused and not self:isEnemy(damage.to) then return nil end
+
+	local score = function(player, card)
+		local friend = self:isFriend(player)
+		if caused then
+			if friend and card:isKindOf("SupplyShortage") then return 400
+			elseif friend and card:isKindOf("Indulgence") then return 390
+			elseif friend and card:isKindOf("Lightning") then return 380
+			elseif friend then return 300
+			else return 100 end
+		end
+		if friend and card:isKindOf("Indulgence") then return 400
+		elseif not friend and (card:isKindOf("SpringBreath") or card:isKindOf("SavingEnergy")) then return 300
+		elseif card:isKindOf("Indulgence") then return 200
+		elseif card:isKindOf("Lightning") then return 190
+		else return 100 end
+	end
+
+	local best, best_card, best_score = nil, nil, -1
+	for _, player in ipairs(sgs.QList2Table(targets)) do
+		for _, card in sgs.qlist(player:getCards("j")) do
+			local required = caused and card:isBlack() or ((not caused) and card:isRed())
+			if required and self.player:canDiscard(player, card:getEffectiveId()) then
+				local s = score(player, card)
+				if s > best_score then
+					best, best_card, best_score = player, card, s
+				end
+			end
+		end
+	end
+	if best == nil then return nil end
+	self.laolong_card = best_card:getEffectiveId()
+	return best
+end
+
+sgs.ai_skill_cardchosen.laolong = function(self, who, flags, method)
+	local card_id = self.laolong_card
+	self.laolong_card = nil
+	if not card_id then return nil end
+	for _, card in sgs.qlist(who:getCards(flags)) do
+		if card:getEffectiveId() == card_id then return card end
+	end
+	return nil
+end
 
 --莉格露·奈特巴格
 --[萤火]
