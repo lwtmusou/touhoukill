@@ -896,7 +896,102 @@ function sgs.ai_cardsview_valuable.chaoren(self, class_name, player)
 end
 
 --神 古明地恋
--- ？？？
+--[人格] renge is compulsory; it only asks for a player to receive "chaowo"
+sgs.ai_skill_playerchosen.renge = function(self, targets)
+	local best
+	for _, p in ipairs(sgs.QList2Table(targets)) do
+		if self:isFriend(p) then
+			if p == self.player then
+				if not best then best = p end
+			elseif not best or best == self.player or p:getHandcardNum() < best:getHandcardNum() then
+				best = p
+			end
+		end
+	end
+	return best
+end
+--[自我] turning off all own skills for a whole turn is almost always a loss
+sgs.ai_skill_invoke.ziwo = false
+--[本我] use a hand card at finish phase; prefer the most useful legal card
+local benwo_use = function(self, allow_slash)
+	local cards = sgs.QList2Table(self.player:getHandcards())
+	if #cards == 0 then return "." end
+	self:sortByUseValue(cards)
+	for _, card in ipairs(cards) do
+		if card:isKindOf("Jink") or card:isKindOf("Nullification") then
+			-- not usable here
+		elseif card:getTypeId() == sgs.Card_TypeEquip then
+			local dummy_use = { isDummy = true }
+			self:useEquipCard(card, dummy_use)
+			if dummy_use.card then return dummy_use.card:toString() end
+		elseif card:getTypeId() == sgs.Card_TypeTrick then
+			local dummy_use = { isDummy = true, to = sgs.SPlayerList() }
+			self:useTrickCard(card, dummy_use)
+			if dummy_use.card then
+				if dummy_use.to and not dummy_use.to:isEmpty() then
+					local names = {}
+					for _, p in sgs.qlist(dummy_use.to) do table.insert(names, p:objectName()) end
+					return dummy_use.card:toString() .. "->" .. table.concat(names, "+")
+				end
+				return dummy_use.card:toString()
+			end
+		elseif card:getTypeId() == sgs.Card_TypeBasic then
+			if (not card:isKindOf("Slash")) or allow_slash then
+				local dummy_use = { isDummy = true, to = sgs.SPlayerList() }
+				self:useBasicCard(card, dummy_use)
+				if dummy_use.card then
+					if dummy_use.to and not dummy_use.to:isEmpty() then
+						local names = {}
+						for _, p in sgs.qlist(dummy_use.to) do table.insert(names, p:objectName()) end
+						return dummy_use.card:toString() .. "->" .. table.concat(names, "+")
+					end
+					return dummy_use.card:toString()
+				end
+			end
+		end
+	end
+	return "."
+end
+sgs.ai_skill_use["BasicCard+^Jink+^Slash,TrickCard+^Nullification,EquipCard|.|.|hand,benwo!"] = function(self, prompt, method)
+	return benwo_use(self, false)
+end
+sgs.ai_skill_use["BasicCard+^Jink,TrickCard+^Nullification,EquipCard|.|.|hand,benwo!"] = function(self, prompt, method)
+	return benwo_use(self, true)
+end
+--[超我] limited: swap to another general with the same name
+-- Never use it while holding renge: leaving koishi_god loses renge and strips benwo/ziwo
+-- from everyone. Otherwise only swap when a god version of our general is still available.
+local chaowo_god_form = function(self)
+	local general = self.player:getGeneralName()
+	if general:find("_god", 1, true) then return nil end
+	local god = general:split("_")[1] .. "_god"
+	if sgs.Sanguosha:getGeneral(god) == nil then return nil end
+	for _, p in sgs.qlist(self.room:getAllPlayers(true)) do
+		if p:getGeneralName() == god then return nil end
+	end
+	return god
+end
+local chaowo_skill = {}
+chaowo_skill.name = "chaowo"
+table.insert(sgs.ai_skills, chaowo_skill)
+function chaowo_skill.getTurnUseCard(self)
+	if self.player:getMark("@chaowo") == 0 then return nil end
+	if self.player:hasSkill("renge") then return nil end
+	if not chaowo_god_form(self) then return nil end
+	return sgs.Card_Parse("@ChaowoCard=.")
+end
+sgs.ai_skill_use_func.ChaowoCard = function(card, use, self)
+	use.card = card
+end
+sgs.ai_use_value.ChaowoCard = 5
+sgs.ai_use_priority.ChaowoCard = 8
+sgs.ai_skill_choice.chaowo = function(self, choices, data)
+	local list = choices:split("+")
+	for _, choice in ipairs(list) do
+		if choice:find("_god", 1, true) then return choice end
+	end
+	return list[1]
+end
 
 --神 洩矢诹访子
 --[作祟]
@@ -1394,7 +1489,97 @@ end
 --完全随各个技能本体的ai
 
 -- 神 雾雨魔理沙
---无
+--[充能]
+local chongneng_beneficial = function(card)
+	return card:isKindOf("Peach") or card:isKindOf("GodSalvation") or card:isKindOf("AmazingGrace") or card:isKindOf("ExNihilo")
+		or card:isKindOf("BoneHealing") or card:isKindOf("AllianceFeast") or card:isKindOf("SpringBreath")
+end
+local chongneng_harmful = function(self, card)
+	if chongneng_beneficial(card) then return false end
+	return self:touhouIsDamageCard(card) or card:isKindOf("Dismantlement") or card:isKindOf("Snatch")
+end
+local chongneng_can_add = function(self, card)
+	return self.player:getMark("@star") > 0 and card:getTypeId() ~= sgs.Card_TypeEquip and not card:isKindOf("DelayedTrick")
+		and not card:isKindOf("IronChain") and not card:isKindOf("LureTiger")
+end
+local chongneng_state = {}
+local chongneng_find_target = function(self, use, friend)
+	for _, p in sgs.qlist(use.to) do
+		if friend then
+			if self:isFriend(p) then return p end
+		else
+			if self:isEnemy(p) then return p end
+		end
+	end
+	return nil
+end
+sgs.ai_skill_invoke.chongneng = function(self, data)
+	chongneng_state = {}
+	local use = data:toCardUse()
+	if not use or not use.card or not use.to or use.to:isEmpty() then return false end
+	local card = use.card
+	local harmful = chongneng_harmful(self, card)
+	if harmful and chongneng_find_target(self, use, true) then
+		-- cancel the effect on a friend and gain a star
+		chongneng_state.mode = "cancel"
+		return true
+	end
+	if chongneng_can_add(self, card) then
+		if harmful and chongneng_find_target(self, use, false) then
+			-- spend a star to boost the effect on enemies
+			chongneng_state.mode = "boost"
+			return true
+		end
+		if not harmful and chongneng_beneficial(card) then
+			chongneng_state.mode = "boost"
+			return true
+		end
+	end
+	return false
+end
+sgs.ai_skill_playerchosen.chongneng = function(self, targets)
+	local mode = chongneng_state.mode
+	chongneng_state = {}
+	local target_list = sgs.QList2Table(targets)
+	if mode == "boost" then return nil end
+	if mode == "cancel" then
+		local friend_target
+		for _, p in ipairs(target_list) do
+			if self:isFriend(p) and (not friend_target or p:getHp() < friend_target:getHp()) then
+				friend_target = p
+			end
+		end
+		return friend_target
+	end
+	if #target_list == 0 then return nil end
+	for _, p in ipairs(target_list) do
+		if self:isEnemy(p) then return p end
+	end
+	return target_list[1]
+end
+sgs.ai_skill_choice.chongneng = function(self, choices, data)
+	local opts = choices:split("+")
+	for _, opt in ipairs(opts) do
+		if opt:sub(-7) == "_second" then return opt end
+	end
+	for _, opt in ipairs(opts) do
+		if opt:sub(-6) == "_first" then return opt end
+	end
+	return opts[1]
+end
+--[彗星] spend a star to repeat the card on the next player after the target
+sgs.ai_skill_invoke.huixing = function(self, data)
+	local parts = data:toString():split(":")
+	if parts[1] ~= "target" then return false end
+	local nextp = self.room:findPlayer(parts[3])
+	if not nextp then return false end
+	local card = sgs.cloneCard(parts[4], sgs.Card_NoSuit, 0)
+	if not card then return false end
+	local beneficial = card:isKindOf("Peach") or card:isKindOf("GodSalvation") or card:isKindOf("AmazingGrace") or card:isKindOf("ExNihilo")
+	card:deleteLater()
+	if beneficial then return self:isFriend(nextp) end
+	return self:isEnemy(nextp)
+end
 
 --神 帕秋莉·诺蕾姬
 --无

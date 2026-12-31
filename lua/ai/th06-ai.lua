@@ -93,6 +93,76 @@ end
 sgs.ai_skill_invoke.skltkexue =  true
 
 --[命运]
+-- judge:isGood(card) tells whether the card gives a good result for judge.who
+local mingyun_wants_good = function(self, who)
+	if self:isFriend(who) then return true end
+	if self:isEnemy(who) then return false end
+	return nil
+end
+
+-- always worth invoking: look at the top two cards and pick one for free
+sgs.ai_skill_invoke.mingyun = true
+
+sgs.ai_skill_askforag.mingyun = function(self, card_ids)
+	local cards = {}
+	for _, id in ipairs(card_ids) do
+		table.insert(cards, sgs.Sanguosha:getCard(id))
+	end
+	if #cards == 0 then return nil end
+	if #cards == 1 then return cards[1]:getEffectiveId() end
+
+	-- at StartJudge the tag stores the judge, at play phase end it stores a player (toJudge returns nil)
+	local judge = self.player:getTag("mingyun_judge"):toJudge()
+	if judge and judge.who then
+		-- taking one card leaves the other one as the judgement card
+		local want = mingyun_wants_good(self, judge.who)
+		local best, best_value
+		for i = 1, #cards do
+			local take = cards[i]
+			local leave = cards[3 - i]
+			local value = self:getUseValue(take)
+			if want ~= nil then
+				local good = judge:isGood(leave) == want
+				value = value + (good and 6 or -6)
+			end
+			if not best_value or value > best_value then
+				best, best_value = take, value
+			end
+		end
+		return best:getEffectiveId()
+	end
+
+	-- play phase end: just keep the more useful card
+	self:sortByUseValue(cards)
+	return cards[1]:getEffectiveId()
+end
+
+sgs.ai_skill_cardask["@mingyun_overmaxhp_judge"] = function(self, data)
+	local judge = data:toJudge()
+	if not judge or not judge.who then return "." end
+	local want = mingyun_wants_good(self, judge.who)
+	if want == nil then return "." end
+	local cards = sgs.QList2Table(self.player:getHandcards())
+	if #cards == 0 then return "." end
+	local candidates = {}
+	for _, c in ipairs(cards) do
+		if judge:isGood(c) == want then table.insert(candidates, c) end
+	end
+	if #candidates == 0 then return "." end
+	self:sortByKeepValue(candidates)
+	if self:getKeepValue(candidates[1]) > 4 then return "." end
+	return "$" .. candidates[1]:getEffectiveId()
+end
+
+sgs.ai_skill_cardask["@mingyun_overmaxhp_playphase"] = function(self)
+	local nextp = self.player:getNextAlive()
+	if not nextp or not self:isEnemy(nextp) then return "." end
+	local cards = sgs.QList2Table(self.player:getHandcards())
+	if #cards == 0 then return "." end
+	-- put the least useful card on top for the enemy
+	self:sortByKeepValue(cards)
+	return "$" .. cards[1]:getEffectiveId()
+end
 
 --[血裔]
 sgs.ai_skill_invoke.xueyi = function(self, data)

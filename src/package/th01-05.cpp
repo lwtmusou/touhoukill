@@ -3560,6 +3560,7 @@ public:
             std::make_pair(Player::PlaceEquip, "PlaceEquip"),
         };
 
+        invoke->invoker->tag["yuejie_place"] = static_cast<int>(move.to_place); // for ai
         ServerPlayer *target = room->askForPlayerChosen(invoke->invoker, targets, objectName(), "@yuejie-select:::" + promptMap.value(move.to_place), true, true);
         if (target != nullptr)
             invoke->targets << target;

@@ -769,7 +769,7 @@ sgs.ai_skill_cardask["@tianren-jink"] = function(self)
 end
 
 --永江衣玖
---视为雷杀 懒了
+--[雷羽]
 sgs.ai_skill_invoke.leiyu = true
 
 sgs.ai_damageInflicted.leiyu = function(self, damage)
@@ -781,6 +781,45 @@ end
 sgs.ai_benefitBySlashed.leiyu = function(self, card,source,target)
 	if not card:isKindOf("ThunderSlash")  then return false end
 	return true
+end
+
+local leiyu_skill = {}
+leiyu_skill.name = "leiyu"
+table.insert(sgs.ai_skills, leiyu_skill)
+function leiyu_skill.getTurnUseCard(self)
+	if not sgs.Slash_IsAvailable(self.player) then return nil end
+	local cards = self.player:getCards("hes")
+	cards = self:touhouAppendExpandPileToList(self.player, cards)
+	cards = sgs.QList2Table(cards)
+	local candidates = {}
+	for _, c in ipairs(cards) do
+		if c:getSuit() == sgs.Card_Spade or c:getSuit() == sgs.Card_Heart then
+			table.insert(candidates, c)
+		end
+	end
+	if #candidates == 0 then return nil end
+	self:sortByUseValue(candidates, true)
+	local chosen = candidates[1]
+	local suit = chosen:getSuitString()
+	local number = chosen:getNumberString()
+	local card_id = chosen:getEffectiveId()
+	local skillcard = sgs.Card_Parse(("thunder_slash:leiyu[%s:%s]=%d"):format(suit, number, card_id))
+	assert(skillcard)
+	return skillcard
+end
+
+sgs.ai_view_as.leiyu = function(card, player, card_place, class_name)
+	if class_name and class_name ~= "Slash" and class_name ~= "ThunderSlash" then return nil end
+	if not class_name then
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+		if not pattern or not pattern:find("slash") then return nil end
+	end
+	if card_place == sgs.Player_PlaceSpecial or card:hasFlag("using") then return nil end
+	if card:getSuit() ~= sgs.Card_Spade and card:getSuit() ~= sgs.Card_Heart then return nil end
+	local suit = card:getSuitString()
+	local number = card:getNumberString()
+	local card_id = card:getEffectiveId()
+	return ("thunder_slash:leiyu[%s:%s]=%d"):format(suit, number, card_id)
 end
 
 local shizai_skill = {}

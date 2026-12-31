@@ -811,6 +811,82 @@ sgs.ai_skill_use["@@LingjunOtherVS"] = function(self)
 	return "."
 end
 
+-- 【军阵】
+local junzhen_slot_free = function(p, card)
+	if card:isKindOf("Weapon") then return not p:getWeapon()
+	elseif card:isKindOf("Armor") then return not p:getArmor()
+	elseif card:isKindOf("DefensiveHorse") then return not p:getDefensiveHorse()
+	elseif card:isKindOf("OffensiveHorse") then return not p:getOffensiveHorse()
+	elseif card:isKindOf("Treasure") then return not p:getTreasure() end
+	return false
+end
+sgs.ai_skill_use["@@junzhen-card1"] = function(self, prompt)
+	local owner = self.player
+	local parts = prompt:split(":")
+	if parts[1] == "@junzhen-prompt1" and parts[2] then
+		owner = self.room:findPlayer(parts[2])
+	end
+	if not owner then return "." end
+	local is_owner = (owner == self.player)
+	if not is_owner and not self:isFriend(owner) then return "." end
+
+	local candidates = {}
+	for _, c in ipairs(sgs.QList2Table(self.player:getHandcards())) do
+		if c:isKindOf("EquipCard") then table.insert(candidates, c) end
+	end
+	table.sort(candidates, function(a, b) return self:getKeepValue(a) < self:getKeepValue(b) end)
+	for _, c in ipairs(sgs.QList2Table(self.player:getEquips())) do
+		if self:getKeepValue(c) <= 4 then table.insert(candidates, c) end
+	end
+	if #candidates == 0 then return "." end
+
+	if is_owner then
+		for _, card in ipairs(candidates) do
+			local best_target, best_score = nil, -1
+			for _, p in ipairs(sgs.QList2Table(self.room:getOtherPlayers(self.player))) do
+				if self:isFriend(p) and junzhen_slot_free(p, card) then
+					local score = 0
+					if not p:isKongcheng() then score = score + 10 end
+					if self:isWeak(p) then score = score + 5 end
+					if score > best_score then best_target, best_score = p, score end
+				end
+			end
+			if best_target then
+				return "@JunzhenCard=" .. card:getEffectiveId() .. "->" .. best_target:objectName()
+			end
+		end
+	else
+		for _, card in ipairs(candidates) do
+			if junzhen_slot_free(owner, card) then
+				return "@JunzhenCard=" .. card:getEffectiveId()
+			end
+		end
+	end
+	return "."
+end
+sgs.ai_skill_use["@@junzhen-card2"] = function(self)
+	local cards = sgs.QList2Table(self.player:getCards("hes"))
+	if #cards == 0 then return "." end
+	self:sortByUseValue(cards, true)
+	for _, c in ipairs(cards) do
+		local slash = sgs.Sanguosha:cloneCard("Slash", sgs.Card_SuitToBeDecided, -1)
+		slash:addSubcard(c)
+		slash:setSkillName("_junzhen")
+		local use = {isDummy = true, to = sgs.SPlayerList()}
+		self:useCardSlash(slash, use)
+		if use.card and use.to and not use.to:isEmpty() then
+			local realUse = sgs.CardUseStruct()
+			realUse.card = slash
+			realUse.to = use.to
+			local str = realUse:toString()
+			slash:deleteLater()
+			return str
+		end
+		slash:deleteLater()
+	end
+	return "."
+end
+
 -- 【瓷偶】锁定技 当你受到伤害时，若受到的是【杀】造成的无属性伤害，此伤害结算结束后你失去1点体力，否则此伤害值-1。
 -- 本体无需AI，防御要调整
 

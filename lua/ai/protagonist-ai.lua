@@ -1279,3 +1279,79 @@ sgs.ai_card_intention.BodongCard = 20
 --幻胧现在无脑摸好了
 sgs.ai_skill_invoke.huanlong =  true
 --sgs.ai_choicemade_filter.cardChosen.huanlong = sgs.ai_choicemade_filter.cardChosen.dismantlement
+
+--神灵庙SP早苗
+--[私欲]
+local dfgzmsiyu_skill = {}
+dfgzmsiyu_skill.name = "dfgzmsiyu"
+table.insert(sgs.ai_skills, dfgzmsiyu_skill)
+function dfgzmsiyu_skill.getTurnUseCard(self)
+	if self.player:hasUsed("DfgzmSiyuCard") then return nil end
+	local cards = self.player:getCards("hs")
+	if cards:isEmpty() then return nil end
+
+	-- qishu synergy: leave exactly one usable Slash/NDTrick as the last hand card
+	local can_qishu = self.player:hasSkill("qishu") and #self.enemies >= 2
+	local qishu_card
+	if can_qishu then
+		for _, c in sgs.qlist(cards) do
+			if c:isKindOf("Jink") then
+				qishu_card = c
+				break
+			end
+		end
+	end
+	if can_qishu and cards:length() == 2 and not qishu_card then
+		local first, last = cards:first(), cards:last()
+		if first:isKindOf("Dismantlement") or first:isKindOf("Snatch") then
+			qishu_card = last
+		elseif last:isKindOf("Dismantlement") or last:isKindOf("Snatch") then
+			qishu_card = first
+		elseif first:isKindOf("Slash") and sgs.Slash_IsAvailable(self.player) then
+			qishu_card = last
+		elseif last:isKindOf("Slash") and sgs.Slash_IsAvailable(self.player) then
+			qishu_card = first
+		end
+	end
+	sgs.ai_use_priority.DfgzmSiyuCard = (qishu_card and can_qishu) and 8 or 0
+	if not qishu_card then
+		local list = sgs.QList2Table(cards)
+		self:sortByKeepValue(list)
+		qishu_card = list[1]
+	end
+	if qishu_card then
+		return sgs.Card_Parse("@DfgzmSiyuCard=" .. qishu_card:getEffectiveId())
+	end
+	return nil
+end
+sgs.ai_use_value.DfgzmSiyuCard = 6
+sgs.ai_skill_use_func.DfgzmSiyuCard = function(card, use, self)
+	local target
+	self:sort(self.enemies, "handcard")
+	for var = #self.enemies, 1, -1 do
+		if self.enemies[var]:hasSkills("chunxi|xingyun") then
+			local heart = sgs.Sanguosha:getCard(card:getSubcards():first())
+			if heart:getSuit() ~= sgs.Card_Heart then
+				target = self.enemies[var]
+				break
+			end
+		else
+			target = self.enemies[var]
+			break
+		end
+	end
+	if target then
+		use.card = card
+		if use.to then
+			use.to:append(target)
+		end
+	end
+end
+-- end of turn doGongxin: take the best card from an enemy, the cheapest from a friend
+sgs.ai_skill_cardchosen.dfgzmsiyu = function(self, who, flags)
+	local cards = sgs.QList2Table(who:getCards("hs"))
+	if #cards == 0 then return nil end
+	local inverse = not self:isFriend(who)
+	self:sortByKeepValue(cards, inverse)
+	return cards[1]
+end

@@ -1282,4 +1282,155 @@ sgs.ai_skill_invoke.moou = true
 
 -- 萨拉
 -- 魔卫: 当与你距离为1或势力与你相同的其他角色成为另一名其他角色使用具有伤害效果的牌的唯一目标时，你可以获得前者一张手牌，将该目标转移给你，然后你可以将一张牌交给前者。
+sgs.ai_skill_invoke.mowei = function(self, data)
+	local parts = data:toString():split(":")
+	local from = self.room:findPlayer(parts[2])
+	local target = self.room:findPlayer(parts[3])
+	if not from or not target then return false end
+	-- only step in for a friend against an enemy
+	if not self:isFriend(target) or not self:isEnemy(from) then return false end
+	local can_dodge = self:getCardsNum("Jink") > 0 or self:hasEightDiagramEffect(self.player)
+	if self:isWeak(target) then
+		-- target is in danger, take the hit as long as we can survive it
+		return can_dodge or self.player:getHp() > 1
+	end
+	if can_dodge then return true end
+	return not self:isWeak(self.player)
+end
+-- take the most valuable hand card from the protected friend (we return our cheapest card later)
+sgs.ai_skill_cardchosen.mowei = function(self, who)
+	local cards = sgs.QList2Table(who:getHandcards())
+	if #cards == 0 then return nil end
+	self:sortByKeepValue(cards, true)
+	return cards[1]
+end
+-- give back the cheapest card to the protected friend
+sgs.ai_skill_discard.mowei = function(self, discard_num, min_num, optional, include_equip)
+	local flag = "h"
+	if include_equip then flag = "he" end
+	local cards = sgs.QList2Table(self.player:getCards(flag))
+	if #cards == 0 then return {} end
+	self:sortByKeepValue(cards)
+	local to_discard = {}
+	for _, c in ipairs(cards) do
+		table.insert(to_discard, c:getId())
+		if #to_discard >= discard_num then break end
+	end
+	return to_discard
+end
+
 -- 门哨: 当黑色【杀】或黑色普通锦囊牌对你结算完毕后，若你下列一个数值于此牌效果结算中未发生变化，你可以执行相应效果，若执行了两项效果，你可以弃置场上一张牌：手牌数——回复1点体力；体力值——摸一张牌。每回合限一次。
+sgs.ai_skill_choice.menshao = function(self, choices, data)
+	if choices:match("recover") then return "recover" end
+	if choices:match("draw") then return "draw" end
+	if choices:match("cancel") then return "cancel" end
+end
+local menshao_card_id = nil
+local menshao_field_score = function(self, player, card)
+	if card:isKindOf("DelayedTrick") then
+		if self:isFriend(player) then
+			if card:isKindOf("Indulgence") then return 96 end
+			if card:isKindOf("SupplyShortage") then return 92 end
+			if card:isKindOf("Lightning") then return 88 end
+			return 82
+		end
+		return -20
+	elseif card:isKindOf("EquipCard") then
+		if self:isEnemy(player) then
+			local score
+			if card:isKindOf("Armor") then score = 72
+			elseif card:isKindOf("Treasure") then score = 70
+			elseif card:isKindOf("DefensiveHorse") then score = 68
+			elseif card:isKindOf("Weapon") then score = 62
+			elseif card:isKindOf("OffensiveHorse") then score = 56
+			else score = 50 end
+			if card:isKindOf("Armor") and self:evaluateArmor(card, player) < 0 then score = score + 8 end
+			return score
+		end
+		return -5 - self:getUseValue(card)
+	end
+	return -50
+end
+sgs.ai_skill_playerchosen.menshao = function(self, targets)
+	menshao_card_id = nil
+	local best, best_card, best_score = nil, nil, -1e9
+	for _, p in ipairs(sgs.QList2Table(targets)) do
+		for _, c in sgs.qlist(p:getCards("ej")) do
+			if self.player:canDiscard(p, c:getEffectiveId()) then
+				local score = menshao_field_score(self, p, c)
+				if score > best_score then
+					best, best_card, best_score = p, c, score
+				end
+			end
+		end
+	end
+	if not best then return nil end
+	menshao_card_id = best_card:getEffectiveId()
+	return best
+end
+sgs.ai_skill_cardchosen.menshao = function(self, who, flags)
+	local card_id = menshao_card_id
+	menshao_card_id = nil
+	if card_id then
+		for _, c in sgs.qlist(who:getCards(flags)) do
+			if c:getEffectiveId() == card_id then return c end
+		end
+	end
+	local cards = sgs.QList2Table(who:getCards(flags))
+	if #cards == 0 then return nil end
+	return cards[1]
+end
+
+-- 露易兹
+-- 越界: 当仅一张牌置入你的一个区域后，你可以与一名你与其该区域里牌数之差不大于X（X为你已损失的体力值+1）的其他角色交换此区域的牌。每回合限一次。
+sgs.ai_skill_playerchosen.yuejie = function(self, targets)
+	local place = self.player:getTag("yuejie_place"):toInt()
+	local zone_cards = function(p)
+		if place == sgs.Player_PlaceHand then return sgs.QList2Table(p:getHandcards())
+		elseif place == sgs.Player_PlaceEquip then return sgs.QList2Table(p:getEquips())
+		elseif place == sgs.Player_PlaceDelayedTrick then return sgs.QList2Table(p:getJudgingArea())
+		end
+		return {}
+	end
+	local my_cards = zone_cards(self.player)
+
+	local score_zone = function(cards, is_keep)
+		local sum = 0
+		for _, c in ipairs(cards) do
+			if is_keep then sum = sum + self:getKeepValue(c)
+			else sum = sum + self:getUseValue(c) end
+		end
+		return sum
+	end
+
+	local best, best_value = nil, 0
+	for _, p in ipairs(sgs.QList2Table(targets)) do
+		if self:isEnemy(p) then
+			local their_cards = zone_cards(p)
+			local value = 0
+			if place == sgs.Player_PlaceHand then
+				-- swap hands when the opponent's cards are worth more than ours
+				value = score_zone(their_cards, true) - score_zone(my_cards, true)
+			elseif place == sgs.Player_PlaceEquip then
+				value = score_zone(their_cards, false) - score_zone(my_cards, false)
+			elseif place == sgs.Player_PlaceDelayedTrick then
+				-- dump our delayed tricks onto the enemy
+				local trick_weight = function(c)
+					if c:isKindOf("Indulgence") then return 10 end
+					if c:isKindOf("SupplyShortage") then return 9 end
+					if c:isKindOf("Lightning") then return 7 end
+					return 5
+				end
+				local my_bad, their_bad = 0, 0
+				for _, c in ipairs(my_cards) do my_bad = my_bad + trick_weight(c) end
+				for _, c in ipairs(their_cards) do their_bad = their_bad + trick_weight(c) end
+				value = my_bad - their_bad
+			end
+			if value > best_value then
+				best, best_value = p, value
+			end
+		end
+	end
+	return best
+end
+

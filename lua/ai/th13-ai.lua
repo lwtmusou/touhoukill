@@ -1,4 +1,25 @@
 --丰聪耳神子
+--[敕令]
+sgs.ai_skill_invoke.chiling = function(self, data)
+	local use = data:toCardUse()
+	if not use or not use.from then return false end
+	if not self:isEnemy(use.from) then return false end
+	-- the lord takes the slash itself; only hand it to a liege when we cannot dodge
+	local can_dodge = self:getCardsNum("Jink") > 0 or self:hasEightDiagramEffect(self.player)
+	return not can_dodge or self:isWeak(self.player)
+end
+sgs.ai_skill_invoke.chiling_target = function(self, data)
+	local use = data:toCardUse()
+	if not use or not use.from or not use.to or use.to:length() < 1 then return false end
+	local lord = use.to:first()
+	-- only take the slash for a lord we protect, from an enemy
+	if not self:isFriend(lord) or not self:isEnemy(use.from) then return false end
+	local can_dodge = self:getCardsNum("Jink") > 0 or self:hasEightDiagramEffect(self.player)
+	if self:isWeak(lord) then
+		return can_dodge or self.player:getHp() > 1
+	end
+	return can_dodge and not self:isWeak(self.player)
+end
 --[圣格]
 sgs.ai_needToWake.shengge=function(self,player)
 	return "Kongcheng","StartPhase"
@@ -399,6 +420,166 @@ function sgs.ai_cardsview_valuable.shijie(self, class_name, player)
 		until true
 		if card then return "peach:shijie[to_be_decided:-1]=" .. tostring(card:getEffectiveId()) end
 	end
+end
+
+--[相地]
+local xiangdi_state = {}
+
+local xiangdi_is_delayed = function(card)
+	return card:getTypeId() == sgs.Card_TypeTrick and not card:isNDTrick()
+end
+
+local xiangdi_slot_free = function(p, card)
+	if card:isKindOf("Weapon") then return not p:getWeapon()
+	elseif card:isKindOf("Armor") then return not p:getArmor()
+	elseif card:isKindOf("DefensiveHorse") then return not p:getDefensiveHorse()
+	elseif card:isKindOf("OffensiveHorse") then return not p:getOffensiveHorse()
+	elseif card:isKindOf("Treasure") then return not p:getTreasure() end
+	return false
+end
+
+local xiangdi_can_move_to = function(card, p)
+	if xiangdi_is_delayed(card) then
+		return not p:containsTrick(card:objectName())
+	elseif card:getTypeId() == sgs.Card_TypeEquip then
+		return xiangdi_slot_free(p, card)
+	end
+	return false
+end
+
+-- find the best card move of the judged suit: (from, card, to)
+local xiangdi_best_move = function(self, suit)
+	local players = sgs.QList2Table(self.room:getAlivePlayers())
+	local best, best_score = nil, 0
+	for _, from in ipairs(players) do
+		local from_friend = self:isFriend(from)
+		local from_enemy = self:isEnemy(from)
+		for _, card in ipairs(sgs.QList2Table(from:getCards("ej"))) do
+			if card:getSuit() == suit then
+				local candidates = {}
+				for _, to in ipairs(players) do
+					if to ~= from and xiangdi_can_move_to(card, to)
+						and not (xiangdi_is_delayed(card) and to:containsTrick(card:objectName())) then
+						table.insert(candidates, to)
+					end
+				end
+				for _, to in ipairs(candidates) do
+					local score = 0
+					if xiangdi_is_delayed(card) then
+						-- move a harmful delayed trick from a friend onto an enemy
+						if from_friend and self:isEnemy(to) then
+							if card:isKindOf("Indulgence") then score = 85
+							elseif card:isKindOf("SupplyShortage") then score = 82
+							elseif card:isKindOf("Lightning") then score = 70
+							else score = 60 end
+						end
+					elseif card:getTypeId() == sgs.Card_TypeEquip then
+						-- take an enemy's equip and give it to ourselves or a friend
+						if from_enemy and self:isFriend(to) then
+							score = 40 + self:getUseValue(card)
+						end
+					end
+					if score > best_score then
+						best_score = score
+						best = {from = from, card = card, to = to}
+					end
+				end
+			end
+		end
+	end
+	return best, best_score
+end
+
+sgs.ai_skill_invoke.xiangdi = function(self, data)
+	xiangdi_state = {}
+	-- at least one friendly player to receive the judgement card
+	for _, p in ipairs(sgs.QList2Table(self.room:getOtherPlayers(self.player))) do
+		if self:isFriend(p) then return true end
+	end
+	return false
+end
+
+sgs.ai_skill_playerchosen.xiangdi_give = function(self, targets)
+	local judge = self.player:getTag("xiangdi_judge"):toJudge()
+	if not judge or not judge.card then return nil end
+	local move, move_score = xiangdi_best_move(self, judge.card:getSuit())
+
+	local give_target = nil
+	for _, p in ipairs(sgs.QList2Table(targets)) do
+		if self:isFriend(p) and (not give_target or p:getHandcardNum() < give_target:getHandcardNum()) then
+			give_target = p
+		end
+	end
+	local give_score = self:getUseValue(judge.card) + 12
+
+	if move and (not give_target or move_score > give_score) then
+		xiangdi_state.move = move
+		return nil
+	end
+	if give_target then return give_target end
+	-- must give someone (targets2 is empty), pick the least dangerous recipient
+	local fallback = nil
+	for _, p in ipairs(sgs.QList2Table(targets)) do
+		if not fallback then fallback = p end
+	end
+	return fallback
+end
+
+sgs.ai_skill_playerchosen.xiangdi_movefrom = function(self, targets)
+	local judge = self.player:getTag("xiangdi_judge"):toJudge()
+	if not judge or not judge.card then return nil end
+	if not xiangdi_state.move then
+		local move = xiangdi_best_move(self, judge.card:getSuit())
+		if move then xiangdi_state.move = move end
+	end
+	if xiangdi_state.move then
+		for _, p in ipairs(sgs.QList2Table(targets)) do
+			if p == xiangdi_state.move.from then return p end
+		end
+	end
+	return nil
+end
+
+sgs.ai_skill_cardchosen.xiangdi = function(self, who, flags)
+	if xiangdi_state.move and xiangdi_state.move.card then
+		for _, c in sgs.qlist(who:getCards(flags)) do
+			if c:getEffectiveId() == xiangdi_state.move.card:getEffectiveId() then return c end
+		end
+		return xiangdi_state.move.card
+	end
+	return nil
+end
+
+sgs.ai_skill_cardask["@xiangdi-self"] = function(self, data, pattern, target, target2, arg)
+	if xiangdi_state.move and xiangdi_state.move.card then
+		return "$" .. xiangdi_state.move.card:getEffectiveId()
+	end
+	-- fallback: any own equip/judge card matching the suit
+	local cards = sgs.QList2Table(self.player:getCards("ej"))
+	for _, c in ipairs(cards) do
+		if c:getSuitString() == arg then
+			for _, p in ipairs(sgs.QList2Table(self.room:getOtherPlayers(self.player))) do
+				if xiangdi_can_move_to(c, p) then
+					return "$" .. c:getEffectiveId()
+				end
+			end
+		end
+	end
+	return "."
+end
+
+sgs.ai_skill_playerchosen.xiangdi_moveto = function(self, targets)
+	if xiangdi_state.move then
+		for _, p in ipairs(sgs.QList2Table(targets)) do
+			if p == xiangdi_state.move.to then return p end
+		end
+	end
+	local fallback = nil
+	for _, p in ipairs(sgs.QList2Table(targets)) do
+		if self:isFriend(p) then return p end
+		if not fallback then fallback = p end
+	end
+	return fallback
 end
 
 --苏我屠自古

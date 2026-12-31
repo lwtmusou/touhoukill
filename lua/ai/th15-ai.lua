@@ -181,17 +181,81 @@ end
 
 --稀神探女
 --[舌祸]
+-- whether player holds a card of the category that can counter incoming_card
+local shehuo_counter_target = function(self, player, incoming_is_ndtrick)
+	local cards = sgs.QList2Table(player:getHandcards())
+	for _, c in ipairs(cards) do
+		if c:isKindOf("EquipCard") then return true end
+		if incoming_is_ndtrick then
+			-- only Slash-family basics can actually be used on the attacker
+			if c:isKindOf("Slash") then return true end
+		else
+			if c:isKindOf("TrickCard") and not c:isKindOf("Nullification") then return true end
+		end
+	end
+	return false
+end
+-- mode "basic": incoming card is a NDTrick; "trick": incoming card is a Slash
+local shehuo_use_counter = function(self, target, mode)
+	local cards = self:getCards("sqchuangshi", "hs")
+	local equip_cards = {}
+	for _, c in ipairs(cards) do
+		local dummy_use
+		if mode == "trick" and c:getTypeId() == sgs.Card_TypeTrick and not c:isKindOf("Nullification") then
+			dummy_use = { isDummy = true, to = sgs.SPlayerList() }
+			self:useTrickCard(c, dummy_use)
+		elseif mode == "basic" and c:getTypeId() == sgs.Card_TypeBasic and not c:isKindOf("Jink") then
+			dummy_use = { isDummy = true, to = sgs.SPlayerList() }
+			self:useBasicCard(c, dummy_use)
+		elseif c:getTypeId() == sgs.Card_TypeEquip then
+			table.insert(equip_cards, c)
+		end
+		if dummy_use and dummy_use.card and dummy_use.to and not dummy_use.to:isEmpty() then
+			local names = {}
+			local targeted = false
+			for _, p in sgs.qlist(dummy_use.to) do
+				table.insert(names, p:objectName())
+				if p == target then targeted = true end
+			end
+			if targeted then
+				return dummy_use.card:toString() .. "->" .. table.concat(names, "+")
+			end
+		end
+	end
+	-- fallback: using an equip card is also a different category and cancels the target
+	for _, c in ipairs(equip_cards) do
+		local dummy_use = { isDummy = true }
+		self:useEquipCard(c, dummy_use)
+		if dummy_use.card then
+			return dummy_use.card:toString()
+		end
+	end
+	return "."
+end
+sgs.ai_skill_invoke.shehuo = function(self, data)
+	local parts = data:toString():split(":")
+	if parts[1] ~= "target" then return false end
+	local from = self.room:findPlayer(parts[2])
+	local to = self.room:findPlayer(parts[3])
+	if not from or not to then return false end
+	local incoming = sgs.cloneCard(parts[4], sgs.Card_NoSuit, 0)
+	if not incoming then return false end
+	local ndtrick = incoming:isNDTrick()
+	incoming:deleteLater()
+	if self.player == from then
+		-- attacker: the target will counter us if it can, so only invoke when it cannot
+		return self:isEnemy(to) and not shehuo_counter_target(self, to, ndtrick)
+	elseif self.player == to then
+		-- target: cancel and counter the attacker when possible
+		return self:isEnemy(from) and shehuo_counter_target(self, self.player, ndtrick)
+	end
+	return false
+end
 sgs.ai_skill_use["BasicCard+^Jink,EquipCard|.|.|sqchuangshi"] = function(self, prompt, method)
 	if string.sub(prompt, 1, #"@shehuo_use") == "@shehuo_use" then
 		local target = self.player:getTag("shehuo_target"):toPlayer()
 		if not target or not self:isEnemy(target) then return "." end
-		local cards =  self:getCards("Slash", "hs")
-		local target_objectname = {}
-
-		if #cards > 0 then
-			table.insert(target_objectname, target:objectName())
-			return cards[1]:toString() .. "->" .. table.concat(target_objectname, "+")
-		end
+		return shehuo_use_counter(self, target, "basic")
 	elseif string.sub(prompt, 1, #"@bengluo-use") == "@bengluo-use" then
 		local cards =  self:getCards("sqchuangshi", "hs")
 		self:sortByUseValue(cards)
@@ -223,15 +287,11 @@ sgs.ai_skill_use["BasicCard+^Jink,EquipCard|.|.|sqchuangshi"] = function(self, p
 end
 --反手使用锦囊 （弃疗、、、）
 sgs.ai_skill_use["TrickCard+^Nullification,EquipCard|.|.|sqchuangshi"] = function(self, prompt, method)
-	local target = self.player:getTag("shehuo_target"):toPlayer()
-	if not target or not self:isEnemy(target) then return "." end
-	--local cards =  self:getCards("Slash", "hs")
-	--local target_objectname = {}
-
-	--if #cards > 0 then
-	--    table.insert(target_objectname, target:objectName())
-	--  return cards[1]:toString() .. "->" .. table.concat(target_objectname, "+")
-	--end
+	if string.sub(prompt, 1, #"@shehuo_use") == "@shehuo_use" then
+		local target = self.player:getTag("shehuo_target"):toPlayer()
+		if not target or not self:isEnemy(target) then return "." end
+		return shehuo_use_counter(self, target, "trick")
+	end
 	return "."
 end
 

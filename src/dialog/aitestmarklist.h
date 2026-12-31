@@ -5,6 +5,41 @@
 #define AITESTMARKLIST_H
 
 static const char *const AITestKnownMarks[] = {
+    "@", // touhougod.cpp
+    "@chaowo", // touhougod.cpp
+    "@clock", // touhougod.cpp
+    "@CompanionEffect", // hegemonyGeneral.cpp
+    "@dimai_displaying", // touhougod.cpp
+    "@disableShowRole", // touhougod.cpp
+    "@dongzhi", // hegemonyGeneral.cpp
+    "@door", // th16.cpp
+    "@flying", // playground.cpp
+    "@HalfLife", // hegemonyGeneral.cpp
+    "@huanming", // touhougod.cpp
+    "@huanzai", // touhougod.cpp
+    "@ice", // touhougod.cpp
+    "@jijing", // th99.cpp
+    "@jinxi", // th08.cpp
+    "@juxian", // hegemonyGeneral.cpp
+    "@kinki", // touhougod.cpp
+    "@mizong", // th06.cpp
+    "@moyan", // th01-05.cpp
+    "@Pioneer", // hegemonyGeneral.cpp
+    "@qiannian", // touhougod.cpp
+    "@qianqiang", // touhougod.cpp
+    "@qingting", // hegemonyGeneral.cpp,th13.cpp
+    "@rumo", // touhougod.cpp
+    "@shanghun", // touhougod.cpp
+    "@sishu", // th06.cpp
+    "@star", // touhougod.cpp
+    "@tongling", // touhougod.cpp
+    "@waked", // playground.cpp
+    "@xianji", // touhougod.cpp
+    "@xinyang", // touhougod.cpp
+    "@xiufudebug", // th99.cpp
+    "@ye", // touhougod.cpp
+    "@yu", // protagonist.cpp
+    "@zhongyan", // th10.cpp
     "Armor_Nullified", // maneuvering.cpp
     "beishui", // hegemonyGeneral.cpp,th06.cpp
     "benwouse", // touhougod.cpp
@@ -60,6 +95,7 @@ static const char *const AITestKnownMarks[] = {
     "sqchuangshi", // th01-05.cpp
     "tansuo", // th12.cpp
     "tiaosuo1", // th18.cpp
+    "tiaosuo_prohibit", // th18.cpp
     "wanshen", // th99.cpp
     "xiangdi_used", // th13.cpp
     "ximshangsuits", // th09.cpp
