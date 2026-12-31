@@ -1445,10 +1445,12 @@ void YucanDialog::popup()
             validPatterns << card->objectName();
     }
 
-    Card::HandlingMethod method = Card::MethodUse;
-
     const CardPattern *cardPattern = Sanguosha->getPattern(pattern);
-    bool play = (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY);
+    CardUseStruct::CardUseReason reason = Sanguosha->currentRoomState()->getCurrentCardUseReason();
+    bool play = (reason == CardUseStruct::CARD_USE_REASON_PLAY);
+    Card::HandlingMethod method = Card::MethodUse;
+    if (reason == CardUseStruct::CARD_USE_REASON_RESPONSE)
+        method = Card::MethodResponse;
 
     const Player *user = Self;
 
@@ -1553,7 +1555,8 @@ QList<int> YucanCard::do_yucan(Room *room, ServerPlayer *eat) const
             for (int n = 0; n < i; ++n)
                 ps << p;
         }
-    } else {
+    } else if (eat->getAI() != nullptr) {
+        // Scripted seats cannot answer the custom player-selection card; keep their skill usable.
         foreach (ServerPlayer *p, room->getAllPlayers()) {
             int i = qMin(p->getHandcardNum(), 3 - ps.length());
             for (int n = 0; n < i; ++n)
@@ -1562,6 +1565,9 @@ QList<int> YucanCard::do_yucan(Room *room, ServerPlayer *eat) const
             if (ps.length() >= 3)
                 break;
         }
+    } else {
+        room->setPlayerFlag(eat, "-" + getSkillName());
+        return {};
     }
 
     Q_ASSERT(ps.length() == 3);
@@ -1771,7 +1777,7 @@ public:
 
     static bool enoughHandcards(const Player *player)
     {
-        int total = 0;
+        int total = player->getHandcardNum();
         foreach (const Player *p, player->getAliveSiblings())
             total += p->getHandcardNum();
 
