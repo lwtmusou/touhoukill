@@ -2341,8 +2341,11 @@ function SmartAI:useCardSnatchOrDismantlement(card, use)
 	local name = card:objectName()
 	local using_2013 = (name == "dismantlement") and self.room:getMode() == "02_1v1" and sgs.GetConfig("1v1/Rule", "Classical") ~= "Classical"
 	local is_jiezou = (card:getSkillName() == "jiezou")
+	-- only a spade jiezou needs to protect the play phase; a non-spade jiezou is
+	-- already scheduled last and terminates the play phase anyway
+	local jiezou_spade = is_jiezou and card:getSuit() == sgs.Card_Spade
 	local jiezou_risky = function(player, cardid)
-		if not is_jiezou then return false end
+		if not jiezou_spade then return false end
 		local chosen = sgs.Sanguosha:getCard(cardid)
 		if chosen:getSuit() ~= sgs.Card_Spade then return false end
 		for _, equip in sgs.qlist(player:getEquips()) do
@@ -2590,7 +2593,7 @@ function SmartAI:useCardSnatchOrDismantlement(card, use)
 			local equips = enemy:getEquips()
 			if not enemy:isNude() and self:hasTrickEffective(card, enemy) and not self:doNotDiscard(enemy, "hes") then
 				local cardchosen
-				if is_jiezou then
+				if jiezou_spade then
 					local safe_equips = {}
 					for _, equip in sgs.qlist(equips) do
 						if equip:getSuit() ~= sgs.Card_Spade then table.insert(safe_equips, equip) end
