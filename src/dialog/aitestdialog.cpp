@@ -2977,7 +2977,17 @@ void AITestDialog::refreshDeckTopButton()
 {
     if (deck_top_button == nullptr)
         return;
-    deck_top_button->setText(deckTopSpec.isEmpty() ? tr("Deck top") : tr("Deck top (%1)").arg(deckTopSpec.size()));
+    // A raw entry may still carry a count (preset files are loaded as written): the label counts cards, not entries
+    int cards = 0;
+    foreach (const QJsonValue &value, deckTopSpec) {
+        if (value.isObject()) {
+            const int count = value.toObject().value(QStringLiteral("count")).toInt(1);
+            cards += count > 0 ? count : 1;
+        } else {
+            cards += 1;
+        }
+    }
+    deck_top_button->setText(cards == 0 ? tr("Deck top") : tr("Deck top (%1)").arg(cards));
 }
 
 QJsonObject AITestDialog::collectSeat(int index) const
