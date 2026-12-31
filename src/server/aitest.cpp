@@ -934,21 +934,27 @@ void AITest::applyScene(Room *room) const
         }
     }
 
-    // Take a card the draw pile has not reserved and give it to the player, to fill the opening hand at random
-    const auto give_random_card = [&room, &reserved](ServerPlayer *player) {
+    // Pick a card the draw pile has not reserved, to fill the opening hand at random
+    const auto take_random_card = [&room, &reserved]() -> int {
         QList<int> &pile = room->getDrawPile();
         for (int k = 0; k < pile.size(); ++k) {
             const int id = pile.at(k);
             if (reserved.contains(id))
                 continue;
-            CardsMoveStruct move(id, nullptr, player, Player::DrawPile, Player::PlaceHand,
-                                 CardMoveReason(CardMoveReason::S_REASON_DRAW, player->objectName()));
-            move.reason.m_extraData = "aitest";
-            room->moveCardsAtomic(move, false);
             reserved.insert(id);
-            return true;
+            return id;
         }
-        return false;
+        return -1;
+    };
+    // Hand cards of one seat are moved in one batch: the client logs a single "draw N cards"
+    // line instead of one per card, and the AI face/keep evaluation runs once instead of per card.
+    const auto give_hand_cards = [&room](ServerPlayer *player, const QList<int> &ids) {
+        if (ids.isEmpty())
+            return;
+        CardsMoveStruct move(ids, nullptr, player, Player::DrawPile, Player::PlaceHand,
+                             CardMoveReason(CardMoveReason::S_REASON_DRAW, player->objectName()));
+        move.reason.m_extraData = "aitest";
+        room->moveCardsAtomic(move, false);
     };
 
     // Hegemony derives max HP from the factions, not from the two-general scheme
@@ -980,49 +986,39 @@ void AITest::applyScene(Room *room) const
         // Hand: an exact match when configured; random cards fill in beyond the named ones.
         // Seats without a hand config get their opening cards back from the draw pile.
         if (seat.handCount >= 0) {
-            int given = 0;
-            foreach (int id, hand_ids.at(i)) {
-                CardsMoveStruct move(id, nullptr, player, Player::DrawPile, Player::PlaceHand,
-                                     CardMoveReason(CardMoveReason::S_REASON_DRAW, player->objectName()));
-                move.reason.m_extraData = "aitest";
-                room->moveCardsAtomic(move, false);
-                ++given;
-            }
-
-            while (given < seat.handCount) {
-                if (!give_random_card(player))
+            QList<int> all_ids = hand_ids.at(i);
+            while (all_ids.size() < seat.handCount) {
+                const int id = take_random_card();
+                if (id < 0)
                     break;
-                ++given;
+                all_ids << id;
             }
+            give_hand_cards(player, all_ids);
         } else if (any_hand_config && i < kept_hands.size()) {
             // Seats without a hand config: put the opening cards back (nothing was taken when nothing was configured, skip)
-            QList<int> restore;
+            QList<int> all_ids;
             foreach (int id, kept_hands.at(i)) {
                 if (!specified_ids.contains(id))
-                    restore << id;
-            }
-            if (!restore.isEmpty()) {
-                CardsMoveStruct move(restore, nullptr, player, Player::DrawPile, Player::PlaceHand,
-                                     CardMoveReason(CardMoveReason::S_REASON_DRAW, player->objectName()));
-                move.reason.m_extraData = "aitest";
-                room->moveCardsAtomic(move, false);
+                    all_ids << id;
             }
             // Opening cards taken by another seat's naming are replaced with random ones, keeping the original hand size
-            int given = restore.size();
-            while (given < kept_hands.at(i).size()) {
-                if (!give_random_card(player))
+            while (all_ids.size() < kept_hands.at(i).size()) {
+                const int id = take_random_card();
+                if (id < 0)
                     break;
-                ++given;
+                all_ids << id;
             }
+            give_hand_cards(player, all_ids);
         }
 
-        foreach (int id, equip_ids.at(i)) {
-            CardsMoveStruct move(id, nullptr, player, Player::DrawPile, Player::PlaceEquip,
+        if (!equip_ids.at(i).isEmpty()) {
+            CardsMoveStruct move(equip_ids.at(i), nullptr, player, Player::DrawPile, Player::PlaceEquip,
                                  CardMoveReason(CardMoveReason::S_REASON_DRAW, player->objectName()));
             move.reason.m_extraData = "aitest";
             room->moveCardsAtomic(move, false);
         }
 
+        QList<int> judge_move_ids;
         for (int k = 0; k < judge_ids.at(i).size(); ++k) {
             const int id = judge_ids.at(i).at(k).first;
             const QString as = judge_ids.at(i).at(k).second;
@@ -1044,7 +1040,10 @@ void AITest::applyScene(Room *room) const
                 room->broadcastUpdateCard(room->getPlayers(), id, wrapped);
             }
 
-            CardsMoveStruct move(id, nullptr, player, Player::DrawPile, Player::PlaceDelayedTrick,
+            judge_move_ids << id;
+        }
+        if (!judge_move_ids.isEmpty()) {
+            CardsMoveStruct move(judge_move_ids, nullptr, player, Player::DrawPile, Player::PlaceDelayedTrick,
                                  CardMoveReason(CardMoveReason::S_REASON_DRAW, player->objectName()));
             move.reason.m_extraData = "aitest";
             room->moveCardsAtomic(move, false);
