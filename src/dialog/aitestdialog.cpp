@@ -1032,7 +1032,12 @@ private:
         entry.name = canonicalCardName(pool, spec.value(QStringLiteral("name")).toString());
         entry.suit = spec.value(QStringLiteral("suit")).toString();
         entry.number = spec.value(QStringLiteral("number")).toInt(0);
-        appendEntry(entry);
+        // A JSON entry may carry a count: expand it into one row per copy so accepting keeps every copy
+        int count = spec.value(QStringLiteral("count")).toInt(1);
+        if (count < 1)
+            count = 1;
+        for (int k = 0; k < count; ++k)
+            appendEntry(entry);
     }
 
     void appendName(const QString &name)
@@ -2115,7 +2120,11 @@ void AITestDialog::buildUi()
     connect(seed_lock, &QCheckBox::toggled, seed_spin, &QSpinBox::setEnabled);
     connect(lock_check, &QCheckBox::toggled, this, [this]() { refreshSummary(); });
     connect(renegade_combo, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
-            this, [this](int) { refreshSummary(); });
+            this, [this](int) {
+                // The renegade count picks the engine mode (08p / 08pd / 08pz), which changes the roles on offer
+                refreshRoleCombos();
+                refreshSummary();
+            });
     connect(deck_top_button, &QPushButton::clicked, this, [this]() { editDeckTop(); });
     connect(buttons, SIGNAL(accepted()), this, SLOT(apply()));
     connect(buttons, SIGNAL(rejected()), this, SLOT(reject()));
