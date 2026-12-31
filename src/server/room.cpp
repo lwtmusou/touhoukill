@@ -2948,6 +2948,9 @@ void Room::prepareForStart()
         else
             qShuffle(m_players);
 
+        // Freeze config row -> player before roles are dealt: a specified role may rotate the lord to seat 1
+        test->rememberSeatOrder(this);
+
         test->applyOptions();
 
         // Hegemony: in dual-general mode the faction comes from the native choosing flow; otherwise roles are dealt here as usual
@@ -4053,9 +4056,12 @@ void Room::assignRoles()
     int n = m_players.count();
 
     QStringList roles = Sanguosha->getRoleList(mode);
-    // Custom test: deal roles in seat order without shuffling, so the same config is reproducible
+    // Custom test: deal roles in seat order without shuffling, so the same config is reproducible;
+    // seats named in the scene keep their role and the rest share what is left
     if (mode != "04_2v2" && !getTag("AITest").toBool())
         qShuffle(roles);
+    else if (getTag("AITest").toBool() && AITest::instance()->isLoaded())
+        roles = AITest::instance()->seatRoles(this, roles);
 
     for (int i = 0; i < n; i++) {
         ServerPlayer *player = m_players[i];

@@ -35,6 +35,7 @@ public:
     struct Seat
     {
         QString controller; // human / ai: only takes effect when seats are locked
+        QString role;       // lord / loyalist / rebel / renegade; empty keeps the mode's seat-order deal
         QString general;
         QString general2;
         int hp = -1;
@@ -82,13 +83,20 @@ public:
         // Config row -> real player, indexed by seats. With locked seats this is the seat order;
         // unlocked seats are shuffled, so map humans/bots onto the human / ai rows by the Control column
         // to keep the presets (general, hand) following the player instead of the seat number.
+        // The row order frozen by rememberSeatOrder wins once role mode rotates the lord to seat 1.
     QList<ServerPlayer *> playersForSeats(Room *room) const;
+        // Freeze the config row -> player mapping right after the seats are arranged (called in prepareForStart
+        // before roles are dealt), so the role-mode lord rotation does not shift the rows onto other players
+    void rememberSeatOrder(Room *room) const;
         // Whether seat locking is on: an explicit lockSeats wins; without it, one controller entry turns it on
     bool isSeatLocked() const { return seatLocked; }
         // Reset the random sequence from seed (keep system randomness when seed == 0)
     void reseed() const;
         // Write role mode / hegemony options into Config (called before the game starts)
     void applyOptions() const;
+        // Per-seat roles from the scene: seats with a role keep it, the rest take the remaining roles
+        // in seat order. Returns a list aligned with the room's player order; roles is the mode's role list.
+    QStringList seatRoles(Room *room, const QStringList &roles) const;
         // Choose generals (called before startGame; skills are attached in preparePlayers from the final generals)
     void applyGenerals(Room *room) const;
         // Lay out the scene (called after the opening deal, triggered by AITestSetupSkill)

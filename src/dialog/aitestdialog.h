@@ -71,6 +71,7 @@ private:
     struct SeatRow
     {
         QComboBox *controller = nullptr;
+        QComboBox *role = nullptr;
         QComboBox *general = nullptr;
         QComboBox *general2 = nullptr;
         QSpinBox *hp = nullptr;
@@ -111,6 +112,12 @@ private:
     void updateGeneralColumns();
     void pickGeneral(int row, QComboBox *box);
     void refreshModeUi();
+        // Roles the current mode deals out, in a fixed order; empty in hegemony
+    QStringList roleChoices() const;
+        // Rebuild a role combo: Auto plus this mode's roles, selecting current when it is still offered
+    void fillRoleCombo(QComboBox *combo, const QString &current, bool keep_unknown);
+        // Rebuild every seat's role combo after a mode / count change; roles gone from the mode fall back to Auto
+    void refreshRoleCombos();
         // Renegade count combo: rebuilt from the player count (6 may have two, 8 / 10 may also have none)
     void refreshRenegadeCombo(bool reset = false);
     int renegadeCount() const;

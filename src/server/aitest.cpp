@@ -182,6 +182,8 @@ bool AITest::load(const QString &path, QString *error)
         if (seat.controller != "ai" && seat.controller != "human")
             problems << QCoreApplication::translate("AITest", "Seat %1: controller must be ai / human").arg(i + 1);
 
+        seat.role = o.value("role").toString();
+
         seat.general = o.value("general").toString();
         if (!seat.general.isEmpty() && Sanguosha->getGeneral(seat.general) == nullptr)
             problems << QCoreApplication::translate("AITest", "Seat %1: general does not exist: %2").arg(i + 1).arg(seat.general);
@@ -436,6 +438,32 @@ bool AITest::load(const QString &path, QString *error)
                         .arg(modeKey)
                         .arg(Sanguosha->getPlayerCount(modeKey))
                         .arg(seats.size());
+    } else if (isHegemonyGameMode(modeKey)) {
+        // Hegemony takes its factions from the native choosing flow, so seat roles do not apply
+        for (int i = 0; i < seats.size(); ++i) {
+            if (!seats.at(i).role.isEmpty())
+                problems << QCoreApplication::translate("AITest", "Seat %1: hegemony mode has no seat roles, remove the role field").arg(i + 1);
+        }
+    } else {
+        // Seat roles must be in the mode's role list and must not exceed the copies the mode deals out
+        const QStringList role_pool = Sanguosha->getRoleList(modeKey);
+        QMap<QString, int> specified;
+        for (int i = 0; i < seats.size(); ++i) {
+            const QString &role = seats.at(i).role;
+            if (role.isEmpty())
+                continue;
+            if (!role_pool.contains(role))
+                problems << QCoreApplication::translate("AITest", "Seat %1: role \"%2\" is not dealt in mode %3")
+                                .arg(i + 1).arg(Sanguosha->translate(role)).arg(Sanguosha->getModeName(modeKey));
+            else
+                specified[role]++;
+        }
+        for (QMap<QString, int>::const_iterator it = specified.constBegin(); it != specified.constEnd(); ++it) {
+            const int limit = role_pool.count(it.key());
+            if (it.value() > limit)
+                problems << QCoreApplication::translate("AITest", "Role \"%1\" allows at most %2 seats in this mode, %3 specified")
+                                .arg(Sanguosha->translate(it.key())).arg(limit).arg(it.value());
+        }
     }
 
     if (!problems.isEmpty()) {
@@ -629,11 +657,45 @@ void AITest::arrangeSeats(Room *room) const
     }
 }
 
+void AITest::rememberSeatOrder(Room *room) const
+{
+    if (!loaded)
+        return;
+    QList<ServerPlayer *> ordered = room->getPlayers();
+    if (ordered.size() != seats.size())
+        return;
+    // Locked seats were just arranged into row order; unlocked ones map by the Control column
+    if (!seatLocked)
+        ordered = matchSeats(ordered, seats);
+
+    QStringList names;
+    foreach (ServerPlayer *player, ordered)
+        names << player->objectName();
+    room->setTag("AITest/RowPlayers", names);
+}
+
 QList<ServerPlayer *> AITest::playersForSeats(Room *room) const
 {
     QList<ServerPlayer *> players = room->getPlayers();
     if (!loaded || players.size() != seats.size())
         return players;
+
+    // The row order frozen at room start wins: role mode rotates the lord to seat 1 afterwards (adjustSeats),
+    // which must not move the scene rows onto other players
+    const QStringList frozen = room->getTag("AITest/RowPlayers").toStringList();
+    if (frozen.size() == seats.size()) {
+        QMap<QString, ServerPlayer *> by_name;
+        foreach (ServerPlayer *player, players)
+            by_name.insert(player->objectName(), player);
+        QList<ServerPlayer *> ordered;
+        foreach (const QString &name, frozen) {
+            if (by_name.contains(name))
+                ordered << by_name.value(name);
+        }
+        if (ordered.size() == players.size())
+            return ordered;
+    }
+
     // Locked seats: arrangeSeats has already put humans/bots on the configured seats, so take them in seat order
     if (seatLocked)
         return players;
@@ -702,6 +764,35 @@ QString AITest::seatGeneral2(int index) const
     if (index < 0 || index >= seats.size())
         return QString();
     return seats.at(index).general2;
+}
+
+// Per-seat roles: a seat with a role keeps it, the other seats share the remaining roles in seat order
+QStringList AITest::seatRoles(Room *room, const QStringList &roles) const
+{
+    QList<ServerPlayer *> players = room->getPlayers();
+    if (!loaded || players.size() != seats.size())
+        return roles;
+
+    // Config row -> player follows the same mapping as the rest of the scene (with locked seats this is the seat order)
+    const QList<ServerPlayer *> ordered = playersForSeats(room);
+    QStringList remaining = roles;
+    QMap<ServerPlayer *, QString> fixed;
+    for (int i = 0; i < seats.size() && i < ordered.size(); ++i) {
+        const QString &role = seats.at(i).role;
+        if (role.isEmpty())
+            continue;
+        if (remaining.removeOne(role))
+            fixed.insert(ordered.at(i), role);
+    }
+
+    QStringList result;
+    foreach (ServerPlayer *player, players) {
+        if (fixed.contains(player))
+            result << fixed.value(player);
+        else if (!remaining.isEmpty())
+            result << remaining.takeFirst();
+    }
+    return result;
 }
 
 void AITest::applyGenerals(Room *room) const

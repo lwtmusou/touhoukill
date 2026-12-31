@@ -233,6 +233,21 @@
         <source>draw pile top</source>
         <translation>牌堆顶</translation>
     </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/aitest.cpp" line="445"/>
+        <source>Seat %1: hegemony mode has no seat roles, remove the role field</source>
+        <translation>座位 %1：国战模式没有座位身份，请删掉 role 字段</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/aitest.cpp" line="456"/>
+        <source>Seat %1: role &quot;%2&quot; is not dealt in mode %3</source>
+        <translation>座位 %1：%3 模式里没有身份「%2」</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/server/aitest.cpp" line="464"/>
+        <source>Role &quot;%1&quot; allows at most %2 seats in this mode, %3 specified</source>
+        <translation>身份「%1」在本模式最多只能有 %2 个座位，当前指定了 %3 个</translation>
+    </message>
 </context>
 <context>
     <name>AITestCardListDialog</name>
@@ -1070,6 +1085,21 @@
         <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2808"/>
         <source>Deck top (%1)</source>
         <translation>牌堆顶 (%1)</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="1928"/>
+        <source>Role</source>
+        <translation>身份</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2236"/>
+        <source>Seat role: Auto deals roles in seat order; a named role takes this seat and the rest are filled in order</source>
+        <translation>座位身份：自动 = 按座位顺序发身份；指定后该座位拿对应身份，其余座位从剩下的身份里按顺序补</translation>
+    </message>
+    <message>
+        <location filename="../TouhouSatsu-dev/src/dialog/aitestdialog.cpp" line="2570"/>
+        <source>Auto</source>
+        <translation>自动</translation>
     </message>
 </context>
 <context>

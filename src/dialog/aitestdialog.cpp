@@ -1924,8 +1924,8 @@ void AITestDialog::buildUi()
 
     // seat table
     table = new QTableWidget(this);
-    table->setColumnCount(12);
-    table->setHorizontalHeaderLabels(QStringList() << tr("Seat") << tr("Control") << tr("General")
+    table->setColumnCount(13);
+    table->setHorizontalHeaderLabels(QStringList() << tr("Seat") << tr("Control") << tr("Role") << tr("General")
                                                    << tr("General 2")
                                                    << tr("HP / max / min") << tr("Draw / recover turn")
                                                    << tr("Hand") << tr("Equip") << tr("Judge") << tr("Chained")
@@ -1944,19 +1944,21 @@ void AITestDialog::buildUi()
     header->setSectionResizeMode(1, QHeaderView::Fixed);
     table->setColumnWidth(1, 74);
     header->setSectionResizeMode(2, QHeaderView::Fixed);
+    table->setColumnWidth(2, 76);
+    header->setSectionResizeMode(3, QHeaderView::Fixed);
     // The general columns share one fixed total: merged it is the whole width, split it is two
     // halves, so the rest of the table never moves when double generals are switched on
-    table->setColumnWidth(2, general_column_total);
-    header->setSectionResizeMode(3, QHeaderView::Fixed);
-    table->setColumnWidth(3, general_column_total / 2);
-    header->setSectionResizeMode(4, QHeaderView::Stretch);
-    header->setSectionResizeMode(5, QHeaderView::Fixed);
-    table->setColumnWidth(5, 158);
-    for (int i = 6; i < 12; ++i) {
+    table->setColumnWidth(3, general_column_total);
+    header->setSectionResizeMode(4, QHeaderView::Fixed);
+    table->setColumnWidth(4, general_column_total / 2);
+    header->setSectionResizeMode(5, QHeaderView::Stretch);
+    header->setSectionResizeMode(6, QHeaderView::Fixed);
+    table->setColumnWidth(6, 158);
+    for (int i = 7; i < 13; ++i) {
         header->setSectionResizeMode(i, QHeaderView::Fixed);
         table->setColumnWidth(i, 72);
     }
-    table->setColumnWidth(9, 60); // Chained only holds a tick box
+    table->setColumnWidth(10, 60); // Chained only holds a tick box
 
     // mode and player count
     mode_combo = new QComboBox(this);
@@ -2229,14 +2231,20 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     row.controller->setCurrentIndex(seat.value(QStringLiteral("controller")).toString() == QLatin1String("human") ? 1 : 0);
     table->setCellWidget(r, 1, row.controller);
 
+    // role: Auto follows the mode's seat-order deal; the mode's roles are rebuilt by refreshRoleCombos
+    row.role = new QComboBox(table);
+    row.role->setToolTip(tr("Seat role: Auto deals roles in seat order; a named role takes this seat and the rest are filled in order"));
+    fillRoleCombo(row.role, seat.value(QStringLiteral("role")).toString(), true);
+    table->setCellWidget(r, 2, row.role);
+
     // general: random / chosen
     row.general = makeGeneralCombo(table, seat.value(QStringLiteral("general")).toString());
-    table->setCellWidget(r, 2, row.general);
+    table->setCellWidget(r, 3, row.general);
 
     // second general: only shown in double-general mode
     row.general2 = makeGeneralCombo(table, seat.value(QStringLiteral("general2")).toString());
     row.general2->setToolTip(tr("Second general, used only in double-general mode. Leave one of the two random and the seat picks it at the start."));
-    table->setCellWidget(r, 3, row.general2);
+    table->setCellWidget(r, 4, row.general2);
 
     // the three HP fields
     QWidget *hp_box = new QWidget(table);
@@ -2250,7 +2258,7 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     hp_layout->addWidget(row.hp);
     hp_layout->addWidget(row.maxHp);
     hp_layout->addWidget(row.minHp);
-    table->setCellWidget(r, 4, hp_box);
+    table->setCellWidget(r, 5, hp_box);
 
     // draw count
     QWidget *draw_box = new QWidget(table);
@@ -2267,7 +2275,7 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     row.resume->setFixedWidth(88);
     draw_layout->addWidget(row.draw);
     draw_layout->addWidget(row.resume);
-    table->setCellWidget(r, 5, draw_box);
+    table->setCellWidget(r, 6, draw_box);
 
     // chained: a tick box only, the opening state of the chain mark
     QWidget *chain_cell = centeredCheck(seat.value(QStringLiteral("chained")).toBool(false),
@@ -2324,12 +2332,12 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
         row.pileValues.insert(it.key(), spec);
     }
 
-    table->setCellWidget(r, 6, row.hand);
-    table->setCellWidget(r, 7, row.equips);
-    table->setCellWidget(r, 8, row.judge);
-    table->setCellWidget(r, 9, chain_cell);
-    table->setCellWidget(r, 10, row.marks);
-    table->setCellWidget(r, 11, row.extra);
+    table->setCellWidget(r, 7, row.hand);
+    table->setCellWidget(r, 8, row.equips);
+    table->setCellWidget(r, 9, row.judge);
+    table->setCellWidget(r, 10, chain_cell);
+    table->setCellWidget(r, 11, row.marks);
+    table->setCellWidget(r, 12, row.extra);
 
     rows.append(row);
 
@@ -2338,6 +2346,8 @@ void AITestDialog::appendSeatRow(const QJsonObject &seat)
     connect(row.judge, &QPushButton::clicked, this, [this, r]() { editCardSlot(r, 1); });
     connect(row.marks, &QPushButton::clicked, this, [this, r]() { editMarks(r); });
     connect(row.extra, &QPushButton::clicked, this, [this, r]() { editExtras(r); });
+    connect(row.role, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+            this, [this](int) { refreshSummary(); });
     connect(row.general, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
             this, [this, r](int index) { onGeneralChanged(r, index); });
     row.general->view()->viewport()->installEventFilter(this);
@@ -2438,7 +2448,7 @@ void AITestDialog::updateXColumn()
         if (need)
             any = true;
     }
-    table->setColumnHidden(11, !any);
+    table->setColumnHidden(12, !any);
 }
 
 void AITestDialog::updateGeneralColumns()
@@ -2448,13 +2458,13 @@ void AITestDialog::updateGeneralColumns()
 
     // The second column exists only with double generals, and hegemony keeps its native flow
     const bool split = double_general && !isHegemony();
-    table->setColumnHidden(3, !split);
-    table->setHorizontalHeaderItem(2, new QTableWidgetItem(split ? tr("General 1") : tr("General")));
+    table->setColumnHidden(4, !split);
+    table->setHorizontalHeaderItem(3, new QTableWidgetItem(split ? tr("General 1") : tr("General")));
     if (split)
-        table->setHorizontalHeaderItem(3, new QTableWidgetItem(tr("General 2")));
+        table->setHorizontalHeaderItem(4, new QTableWidgetItem(tr("General 2")));
     // One merged column or two halves of the same width: the table keeps its size either way
-    table->setColumnWidth(2, split ? general_column_total / 2 : general_column_total);
-    table->setColumnWidth(3, general_column_total / 2);
+    table->setColumnWidth(3, split ? general_column_total / 2 : general_column_total);
+    table->setColumnWidth(4, general_column_total / 2);
 
     for (int i = 0; i < rows.size(); ++i) {
         SeatRow &row = rows[i];
@@ -2531,8 +2541,53 @@ void AITestDialog::refreshModeUi()
     updateGeneralColumns();
 
     refreshRenegadeCombo(true);
+    refreshRoleCombos();
     updateXColumn();
     refreshSummary();
+}
+
+// Roles the current mode deals out, in a fixed order; hegemony takes its factions from the general flow instead
+QStringList AITestDialog::roleChoices() const
+{
+    if (isHegemony())
+        return QStringList();
+
+    const QStringList pool = Sanguosha->getRoleList(modeKey());
+    static const char *order[] = {"lord", "loyalist", "rebel", "renegade"};
+    QStringList roles;
+    for (size_t k = 0; k < sizeof(order) / sizeof(order[0]); ++k) {
+        const QString role = QLatin1String(order[k]);
+        if (pool.contains(role))
+            roles << role;
+    }
+    return roles;
+}
+
+void AITestDialog::fillRoleCombo(QComboBox *combo, const QString &current, bool keep_unknown)
+{
+    QSignalBlocker blocker(combo);
+    combo->clear();
+    combo->addItem(tr("Auto"), QString());
+    foreach (const QString &role, roleChoices())
+        combo->addItem(Sanguosha->translate(role), role);
+    int index = combo->findData(current);
+    // A loaded scene may name a role this mode does not deal; keep it in the list so Apply can report it
+    if (index < 0 && keep_unknown && !current.isEmpty()) {
+        combo->addItem(Sanguosha->translate(current), current);
+        index = combo->count() - 1;
+    }
+    combo->setCurrentIndex(index < 0 ? 0 : index);
+}
+
+void AITestDialog::refreshRoleCombos()
+{
+    for (int i = 0; i < rows.size(); ++i) {
+        QComboBox *combo = rows.at(i).role;
+        fillRoleCombo(combo, combo->currentData().toString(), false);
+        combo->setEnabled(!isHegemony());
+    }
+    // Hegemony has no seat roles at all, so the column goes away there
+    table->setColumnHidden(2, isHegemony());
 }
 
 // Renegade count in role mode: 6 players can have two, 8 / 10 can also have none, any other count only one.
@@ -2576,6 +2631,9 @@ void AITestDialog::refreshSummary()
                                                                                                  : tr("Bot");
         const QString general = row.general->currentData().toString();
         QString text = tr("Seat %1 %2").arg(i + 1).arg(who);
+        const QString role = row.role->currentData().toString();
+        if (!role.isEmpty())
+            text += QStringLiteral(" [%1]").arg(Sanguosha->translate(role));
         if (!general.isEmpty() && general != QLatin1String("__pick__"))
             text += tr(" / %1").arg(Sanguosha->translate(general));
         const QString general2 = row.general2->currentData().toString();
@@ -2890,6 +2948,10 @@ QJsonObject AITestDialog::collectSeat(int index) const
 
     // The controller is always written: with locked seats it decides who sits where, without it it says how many humans this round has
     seat.insert(QStringLiteral("controller"), row.controller->currentData().toString());
+
+    const QString role = row.role->currentData().toString();
+    if (!role.isEmpty())
+        seat.insert(QStringLiteral("role"), role);
 
     const QString general = row.general->currentData().toString();
     if (!general.isEmpty() && general != QLatin1String("__pick__"))
@@ -3283,20 +3345,23 @@ void AITestDialog::loadPreset(int index)
 
     loading = false;
 
-    // Renegade count is derived from the mode name (06pd / 08pd two, 08pz / 10pz none, 10p one)
+    // Renegade count is derived from the mode name (06pd / 08pd two, 08pz / 10pz none, 10p one).
+    // refreshModeUi resets it to the count default, so the loaded value is selected afterwards
     int renegade = 1;
     if (mode.endsWith(QLatin1String("pd")))
         renegade = 2;
     else if (mode.endsWith(QLatin1String("pz")))
         renegade = 0;
-    refreshRenegadeCombo(false);
+    refreshModeUi();
     {
         QSignalBlocker blocker(renegade_combo);
         const int found = renegade_combo->findData(renegade);
         if (found >= 0)
             renegade_combo->setCurrentIndex(found);
     }
-    refreshModeUi();
+    // The role choices depend on the renegade count, so they follow the loaded value
+    refreshRoleCombos();
+    refreshSummary();
     refreshDeckTopButton();
     preset_info->setText(tr("Loaded: %1").arg(QFileInfo(data).fileName()));
 
