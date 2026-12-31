@@ -1766,7 +1766,7 @@ public:
         QList<const Card *> cards = Sanguosha->findChildren<const Card *>();
         QStringList ban_list = Sanguosha->getBanPackages();
         foreach (const Card *card, cards) {
-            if ((card->isNDTrick() || card->isKindOf("BasicCard")) && !ban_list.contains(card->getPackage())) {
+            if (card->isKindOf("BasicCard") && !ban_list.contains(card->getPackage())) {
                 QString p = card->objectName();
                 if (!checkedPatterns.contains(p) && (pattern != nullptr && pattern->match(Self, card)) && !Self->isCardLimited(card, method))
                     checkedPatterns << p;
@@ -1866,7 +1866,7 @@ HuiranCard::HuiranCard()
 
 bool HuiranCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player * /*Self*/) const
 {
-    return targets.length() < 2 && !to_select->isKongcheng();
+    return targets.length() < 2 && !to_select->isKongcheng() && to_select->getShownHandcards().length() < to_select->getHandcardNum();
 }
 
 void HuiranCard::onUse(Room * /*room*/, const CardUseStruct &card_use) const
@@ -1900,11 +1900,15 @@ public:
         events = {EventPhaseEnd};
     }
 
-    QList<SkillInvokeDetail> triggerable(TriggerEvent /*triggerEvent*/, const Room * /*room*/, const QVariant &data) const override
+    QList<SkillInvokeDetail> triggerable(TriggerEvent /*triggerEvent*/, const Room *room, const QVariant &data) const override
     {
         ServerPlayer *p = data.value<ServerPlayer *>();
-        if (p->getPhase() == Player::Play && !p->hasFlag(objectName()) && p->isAlive() && p->hasSkill(this))
-            return {SkillInvokeDetail(this, p, p)};
+        if (p->getPhase() == Player::Play && !p->hasFlag(objectName()) && p->isAlive() && p->hasSkill(this)) {
+            foreach (ServerPlayer *ps, room->getAlivePlayers()) {
+                if (!ps->isKongcheng() && ps->getShownHandcards().length() < ps->getHandcardNum())
+                    return {SkillInvokeDetail(this, p, p)};
+            }
+        }
 
         return {};
     }
@@ -1933,14 +1937,20 @@ public:
         foreach (ServerPlayer *p, invoke->targets) {
             int id = -1;
             if (p == invoke->invoker) {
-                const Card *c = room->askForExchange(p, objectName(), 1, 1, false, "huiran-discard");
-                id = c->getEffectiveId();
-                delete c;
+                QList<int> ids;
+                foreach (const Card *c, p->getCards("h"))
+                    ids << c->getEffectiveId();
+                if (!ids.isEmpty()) {
+                    room->fillAG(ids, p);
+                    id = room->askForAG(p, ids, false, objectName());
+                    room->clearAG(p);
+                }
             } else {
-                id = room->askForCardChosen(invoke->invoker, p, "hs", objectName());
+                id = room->askForCardChosen(invoke->invoker, p, "h", objectName());
             }
 
-            p->addToShownHandCards({id});
+            if (id >= 0)
+                p->addToShownHandCards({id});
         }
 
         return false;
