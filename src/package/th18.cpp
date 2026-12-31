@@ -1294,20 +1294,24 @@ bool ZhuyuUseDiscardPileCard::targetFilter(const QList<const Player *> &targets,
 const Card *ZhuyuUseDiscardPileCard::validate(CardUseStruct &use) const
 {
     Room *room = use.from->getRoom();
+
+    const Card *card = nullptr;
+    if (subcardsLength() == 1)
+        card = Sanguosha->getCard(subcards.first());
+
+    /* Check usability before recording the cards as used, otherwise
+       zhuyuUsable() would always return false for the card just added. */
+    if (card == nullptr || !zhuyuUsable(use.from, card)) {
+        QList<int> il = StringList2IntList(use.from->property("zhuyuUsed").toString().split("+"));
+        il << subcards;
+        room->setPlayerProperty(use.from, "zhuyuUsed", IntList2StringList(il).join("+"));
+        Q_ASSERT(use.to.isEmpty());
+        return use.card;
+    }
+
     QList<int> il = StringList2IntList(use.from->property("zhuyuUsed").toString().split("+"));
     il << subcards;
     room->setPlayerProperty(use.from, "zhuyuUsed", IntList2StringList(il).join("+"));
-
-    if (subcardsLength() > 1) {
-        Q_ASSERT(use.to.isEmpty());
-        return use.card;
-    }
-
-    const Card *card = Sanguosha->getCard(subcards.first());
-    if (!zhuyuUsable(use.from, card)) {
-        Q_ASSERT(use.to.isEmpty());
-        return use.card;
-    }
 
     return card;
 }
@@ -1536,6 +1540,7 @@ public:
                             if (!usedIds.isEmpty()) {
                                 DummyCard d(usedIds);
                                 room->throwCard(&d, nullptr);
+                                room->setPlayerProperty(invoke->invoker, "zhuyuUsed", IntList2StringList(usedIds).join("+"));
                             }
                         }
                         break;
@@ -1563,6 +1568,7 @@ public:
                             if (!usedIds.isEmpty()) {
                                 DummyCard d(usedIds);
                                 room->throwCard(&d, nullptr);
+                                room->setPlayerProperty(invoke->invoker, "zhuyuUsed", IntList2StringList(usedIds).join("+"));
                                 break;
                             }
                         }
