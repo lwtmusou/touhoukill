@@ -830,6 +830,11 @@ sgs.ai_choicemade_filter.cardResponded["@qinlue-discard"] = function(self, playe
 		sgs.updateIntention(player, current, 80)
 	end
 end
+
+
+--[侵略] 补 invoke 钩子：仅当目标是敌人且能弃得起时才发动（@qinlue-discard 已处理选牌）
+-- 说明: Qinlue::cost 走 room->askForCard("Slash,Weapon", "@qinlue-discard:<current>", ...)
+--      若 AI 认为不该发动，直接返回 "." 即可（@qinlue-discard 里已判断 isEnemy）
 sgs.ai_skill_cardask["@qinlue-discard"] = function(self, data)
 	local current = data:toPlayer()
 
@@ -1494,7 +1499,7 @@ sgs.ai_skill_use_func.RumoCard=function(card,use,self)
 end
 
 --神 封兽鵺
---完全随各个技能本体的ai
+--暗云/本尊的 AI 见文件末尾追加段（暗云/本尊）。
 
 -- 神 雾雨魔理沙
 --[充能]
@@ -1853,3 +1858,106 @@ sgs.ai_skill_invoke.tiandao = function(self,data)
 	end
 	return false
 end
+
+--神 封兽鵺
+--[暗云] 游戏开始随机得 3 张“X”(化身)；相应时机可明置一张“X”并拥有其上技能；回合开始可明置一张静态/被动技能的“X”
+-- 说明: AnyunVS 在 AI 侧走 view_as 判断(明置化身技能需玩家在对话框里选, AI 没有 ai 对话框路径)
+--       真正可问的只有 askForChoice 的两处(#anyunShowStatic / #anyun_prohibit)，见下方
+--[本尊] 锁定技: 回合结束若有明置的“X”，移除之、换一张新“X”并重置体力上限
+-- 被动、无人可问；无需 invoke 钩子
+
+--神 帕秋莉
+--[贤石] 使用基本牌/普通锦囊时，可将本回合已指定过目标的不同名普通锦囊/基本牌的效果并入本牌，每回合限一次
+-- XianshiDialog 只由 UI 触发；AI 侧通过 ai_skill_askforag "xianshi"（奇妙的五谷）与 tag 选择。
+sgs.ai_skill_askforag.xianshi = function(self, card_ids)
+	if #card_ids == 0 then return nil end
+	local cards = {}
+	for _, id in ipairs(card_ids) do
+		local c = sgs.Sanguosha:getCard(id)
+		if c then table.insert(cards, c) end
+	end
+	if #cards == 0 then return nil end
+	self:sortByUseValue(cards, true)
+	return cards[1]:getEffectiveId()
+end
+--[日月] 出牌阶段使用伤害型红牌/回复型黑牌可额外选择任意目标 —— 纯 TargetModSkill，无需 AI 钩子
+
+--神 西行寺幽幽子
+--[反魂] 进入濒死: 体力上限+1、回复至上限、摸 X 张 (X=体力上限)；结束阶段若体力上限>4 则死亡
+--       无人可问（compulsory/eternal）——无需 invoke
+--[诱死] 锁定技: 其他角色体力下限在你的回合内视为你的体力值 —— 静态，无需 AI
+
+--ZUN
+--[创幻] 游戏开始时随机观看 X 张游戏外武将并选择一张替换当前武将
+--  说明：选将走 Room::askForGeneral（无 Lua 回调，LuaAI 未重写），行为由 TrustAI/客户端提供，这里无需钩子
+
+
+--神 魂魄妖梦（补）
+--[半灵] 已有 banling_plus / banling_minus 选择
+--[人鬼] rengui 已有
+
+--神 八坂神奈子（补）
+--[侵略] 已有 qinlue-discard / 效果 #qinlue_effect（强制）；补一个 @qinlue-discard1（被侵略方出闪/防具）
+sgs.ai_skill_cardask["@qinlue-discard1"] = function(self, data)
+	local source = data:toPlayer()
+	if not source then return "." end
+	-- 敌方侵略: 交最便宜的闪/防具避免被夺回合；友方侵略: 不交，让他拿额外回合
+	if self:isFriend(source) then return "." end
+	local cards = {}
+	for _, c in sgs.qlist(self.player:getCards("hes")) do
+		if (c:isKindOf("Jink") or c:isKindOf("Armor")) and self.player:canDiscard(self.player, c:getId()) then
+			table.insert(cards, c)
+		end
+	end
+	if #cards == 0 then return "." end
+	self:sortByKeepValue(cards)
+	return "$" .. cards[1]:getId()
+end
+
+
+--神 封兽鵺（补）
+--[暗云 状态技] 回合开始时 choose 一张静态技能的“X”明置: 对应 reason = "#anyunShowStatic"
+sgs.ai_skill_choice["#anyunShowStatic"] = function(self, choices, data)
+	for _, c in ipairs(choices:split("+")) do
+		if c ~= "cancel" then return c end
+	end
+	return "cancel"
+end
+--[暗云 非法目标] TargetConfirming 时 choose 一张 prohibit 技能的“X”明置: reason = "#anyun_prohibit"
+sgs.ai_skill_choice["#anyun_prohibit"] = function(self, choices, data)
+	for _, c in ipairs(choices:split("+")) do
+		if c ~= "cancel" then return c end
+	end
+	return "cancel"
+end
+
+
+--神 比那名居天子（补）
+--[地脉] 一名角色判定阶段开始时(无延时锦囊时执行对应牌的效果) / 每回合首次有角色伤害后 —— 永久技，强制触发，无 ask
+-- 被动无需 AI hook
+
+--神 小野冢小町
+--[传武] 锁定技: 你与一名其他角色的距离至多为X(X=其体力值) —— Static，无需 AI
+--[引渡] / [还命] 已有 ai_skill_invoke.yindu / huanming
+
+--神 丰聪耳神子
+--[改宗] 觉醒技（结束阶段、势力数<=2）: 强制发动 —— 无需 ai invoke；觉醒后失去弘佛、获得问道（@@wendao 已有 AI）
+--[弘佛] 已有 ai_skill_invoke.hongfo
+
+--神 霍青娥
+--[还魂] 永久技: 其他角色死亡后若你已死亡且不属于现存最多势力，你以游戏开始时状态重新加入 —— 强制，无 ask
+--[通灵] 已有 ai_skill_choice.tongling
+
+--神 博丽灵梦
+--[通界] 永久技: 其他角色明置身份若属于人数最多阵营你摸一张；其他角色不能于你回合内明置 —— 强制，无 ask
+
+--神 蕾米莉亚（神 夜王）
+--[夜王] 锁定技，已有 ai_damageInflicted.yewang
+--[昼夜]/[红雾]/[神枪] 已有
+
+--神 伊吹萃香
+--[幻梦] 永久技: 游戏开始体力上限/体力=0，失去体力后摸3；回合开始手牌0则死；摸牌/弃牌阶段跳过 —— 强制，无 ask
+--[萃香]/[虚影] 已有
+
+--神 洩矢诹访子
+--[神化] 锁定技: 结束阶段选择失去1点体力上限或弃所有信仰 —— 已有 ai_skill_invoke.shenhua_discardmark=true

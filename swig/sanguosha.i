@@ -128,6 +128,11 @@ public:
     QString getGeneral2Name() const;
     const General *getGeneral2() const;
 
+    QStringList getHiddenGenerals() const;
+    QString getShownHiddenGeneral() const;
+    bool canShowHiddenSkill() const;
+    bool isHiddenSkill(const QString &skill_name) const;
+
 	QString getFootnoteName() const;
 
     void setState(const char *state);
