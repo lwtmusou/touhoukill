@@ -217,6 +217,12 @@ function sgs.getDefenseSlash(player, self)
 	if not global_room:getMode():find("hegemony") and isLord(player) then
 		defense = defense - 0.4
 		if sgs.isLordInDanger() then defense = defense - 0.7 end
+		-- 反贼集火主公：反贼方对主公的优先级加成（社区共识"推主"）。
+		-- 卖血/强防御型主公例外：由下面的 masochism / isGoodHp 逻辑自然抬高其防御，反贼会转去打忠内。
+		if attacker and sgs.ai_role[attacker:objectName()] == "rebel"
+			and not (player:hasSkills(sgs.masochism_skill) and sgs.isGoodHp(player)) then
+			defense = defense - 1.2
+		end
 	end
 
 	if (sgs.ai_chaofeng[player:getGeneralName()] or 0) >=3 then
