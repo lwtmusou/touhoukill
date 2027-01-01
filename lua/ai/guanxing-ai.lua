@@ -459,12 +459,50 @@ local function XinZhan(self, cards)
 	return up, {}
 end
 
+-- 布都「风水」: cards[1] = 牌堆顶一张, cards[2] = 牌堆底一张, 可交换。
+-- 看"正在被判定"的那名角色(当前回合角色)判定区里的下一张延时锦囊, 决定换还是不换。
+-- 服务端要求返回的 top 恰好 1 张, 否则视为不换。
+local function FengshuiJudge(self, cards)
+	local top_id, bottom_id = cards[1], cards[2]
+	local top, bottom = sgs.Sanguosha:getCard(top_id), sgs.Sanguosha:getCard(bottom_id)
+	local cur = global_room:getCurrent()
+	if cur == nil or top == nil or bottom == nil then return {top_id}, {bottom_id} end
+	local tricks = sgs.QList2Table(cur:getCards("j"))
+	if #tricks == 0 then return {top_id}, {bottom_id} end
+	local trick = tricks[#tricks]
+	local name = trick:objectName()
+	local topGood, bottomGood
+	if name == "lightning" then
+		local function hits(c)
+			return c:getSuitString() == "spade" and c:getNumber() >= 2 and c:getNumber() <= 9
+		end
+		topGood = not hits(top)
+		bottomGood = not hits(bottom)
+	else
+		local need = sgs.ai_judgestring[name] or ""
+		topGood = (top:getSuitString() == need)
+		bottomGood = (bottom:getSuitString() == need)
+	end
+	if self:isFriend(cur) then
+		-- friend wants to pass: swap when only the bottom card helps
+		if not topGood and bottomGood then return {bottom_id}, {top_id} end
+	else
+		-- enemy: swap when the top card would help them and the bottom would not
+		if topGood and not bottomGood then return {bottom_id}, {top_id} end
+	end
+	return {top_id}, {bottom_id}
+end
+
 function SmartAI:askForGuanxing(cards, guanxing_type)
 	--KOF模式--
 	--if guanxing_type ~= sgs.Room_GuanxingDownOnly then
 	--	local func = Tactic("guanxing", self, guanxing_type == sgs.Room_GuanxingUpOnly)
 	--	if func then return func(self, cards) end
 	--end
+	-- 风水 (布都): BothSides 只用于风水, 且只给 2 张牌 (顶/底各一张)
+	if guanxing_type == sgs.Room_GuanxingBothSides and #cards == 2 and self.player:hasSkill("fengshui") then
+		return FengshuiJudge(self, cards)
+	end
 	--身份局--
 	if guanxing_type == sgs.Room_GuanxingBothSides then return GuanXing(self, cards)
 	elseif guanxing_type == sgs.Room_GuanxingUpOnly then return XinZhan(self, cards)

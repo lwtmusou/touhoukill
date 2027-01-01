@@ -135,7 +135,10 @@ end
 --[药矢 国]
 sgs.ai_skill_invoke.yaoshi_hegemony = function(self, data)
 	local to =data:toPlayer()
-	return self:isFriend(to)
+	if not self:isFriend(to) then return false end
+	-- 配合: 卖血型队友想借受伤触发技能(且不至于濒死)时, 不要替他挡伤害回血
+	if to:hasSkills(sgs.masochism_skill) and to:getHp() > to:dyingThreshold() then return false end
+	return true
 end
 
 --藤原妹红
