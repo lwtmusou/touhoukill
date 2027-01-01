@@ -880,3 +880,51 @@ sgs.jiuchong_suit_value = {
 sgs.ai_cardneed.jiuchong = function(to, card, self)
 	return  card:getSuit()==sgs.Card_Heart
 end
+
+--神崎(古明地觉/烛事)
+--[烛事] 主公技: 你的出牌阶段弃牌阶段弃牌时，可令同阵营武将(3技能之一)中获得你弃牌的角色使用此牌或获得之
+-- 流程: askForPlayerChosen(觉, 同盟 "dld" 武将, "zhushi", "@zhushi-select") → 该武将 askForAG(ids, "zhushi")
+--      → 以本阶段弃置的一张牌当技能牌使用("@@ZhushiOtherVS")或直接获得
+sgs.ai_skill_playerchosen.zhushi = function(self, targets)
+	-- 让手牌最少/最需要牌的同阵营武将拿牌
+	local list = sgs.QList2Table(targets)
+	if #list == 0 then return nil end
+	local best
+	for _, p in ipairs(list) do
+		if self:isFriend(p) then
+			if not best or p:getHandcardNum() < best:getHandcardNum() then best = p end
+		end
+	end
+	return best or list[1]
+end
+sgs.ai_skill_askforag.zhushi = function(self, card_ids)
+	-- 弃牌堆里的牌：优先自己用着最顺手; 否则拿最值钱的一张
+	if #card_ids == 0 then return nil end
+	local cards = {}
+	for _, id in ipairs(card_ids) do
+		local c = sgs.Sanguosha:getCard(id)
+		if c then table.insert(cards, c) end
+	end
+	if #cards == 0 then return nil end
+	self:sortByUseValue(cards, true)
+	return cards[1]:getEffectiveId()
+end
+sgs.ai_skill_use["@@ZhushiOtherVS"] = function(self, prompt)
+	-- 目标角色刚被给一张牌(property zhushi_cardid)，问是否使用它
+	local id_str = self.player:property("zhushi_cardid"):toString()
+	if id_str == "" then return "." end
+	local card = sgs.Sanguosha:getCard(tonumber(id_str))
+	if not card then return "." end
+	local dummy_use = { isDummy = true, to = sgs.SPlayerList() }
+	if card:isKindOf("Slash") then
+		self:useSlash(card, dummy_use)
+	elseif card:isKindOf("EquipCard") then
+		self:useEquipCard(card, dummy_use)
+	elseif card:getTypeId() == sgs.Card_TypeTrick then
+		self:useTrickCard(card, dummy_use)
+	else
+		self:useBasicCard(card, dummy_use)
+	end
+	if dummy_use.card then return dummy_use.card:toString() end
+	return "."
+end

@@ -1159,3 +1159,27 @@ end
 sgs.ai_use_priority.HuayinCard = sgs.ai_use_priority.ExNihilo - 0.3
 --[唤灵]
 sgs.ai_skill_invoke.huanling = true
+
+--[墨染] 主公技的副将响应: 同盟角色弃一张装备牌给自己装备区没有的装备位置的武器/防具给幽幽子
+-- 询问: askForCard(liege, "@@moranvs", "@moranvs:<uuz obj>", data, Card::MethodNone)
+sgs.ai_skill_use["@@moranvs"] = function(self, prompt)
+	local uuz
+	local parts = prompt:split(":")
+	if parts[2] then
+		uuz = self.room:findPlayerByObjectName(parts[2], true)
+	end
+	if not uuz then return "." end
+	-- 只在自己是友方、且幽幽子装备区缺这个位置时给
+	local cards = sgs.QList2Table(self.player:getCards("hes"))
+	if #cards == 0 then return "." end
+	self:sortByKeepValue(cards)
+	for _, c in ipairs(cards) do
+		if c:isKindOf("EquipCard") then
+			local loc = c:getRealCard():toEquipCard():location()
+			if loc and not uuz:getEquip(loc) then
+				return c:toString()
+			end
+		end
+	end
+	return "."
+end
