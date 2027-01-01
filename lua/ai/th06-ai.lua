@@ -560,6 +560,14 @@ beishui_skill.getTurnUseCard = function(self)
     if #beishuiCards < 1 then return nil end
 	self:sortByUseValue(beishuiCards, false)
     local choice = beishuiCards[1]:objectName()
+	-- 权衡: 背水出杀要消耗体力值张牌; 血多且没有明显收益时不划算 (桃/救人不设限)
+	if choice == "slash" and x >= 3 and not self:isWeak() then
+		local canFinish = false
+		for _, e in ipairs(self.enemies) do
+			if self:isWeak(e) and e:getHp() == 1 then canFinish = true break end
+		end
+		if not canFinish then return nil end
+	end
 
 	local cards = self.player:getCards("hes")
 	cards=self:touhouAppendExpandPileToList(self.player,cards)
@@ -666,6 +674,15 @@ beishui_hegemony_skill.getTurnUseCard = function(self)
     if #beishuiCards < 1 then return nil end
 	self:sortByUseValue(beishuiCards, false)
     local choice = beishuiCards[1]:objectName()
+
+	-- 权衡: 背水出杀要消耗体力值张牌; 血多且没有明显收益时不划算 (桃/救人不设限)
+	if choice == "slash" and x >= 3 and not self:isWeak() then
+		local canFinish = false
+		for _, e in ipairs(self.enemies) do
+			if self:isWeak(e) and e:getHp() == 1 then canFinish = true break end
+		end
+		if not canFinish then return nil end
+	end
 
 	local cards = self.player:getCards("hes")
 	cards=self:touhouAppendExpandPileToList(self.player,cards)
