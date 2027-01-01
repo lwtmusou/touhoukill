@@ -1,4 +1,5 @@
 #include "touhougod.h"
+#include "ai.h"
 #include "client.h"
 #include "compiler-specific.h"
 #include "engine.h"
@@ -5006,35 +5007,84 @@ public:
         response_or_use = true;
     }
 
+    // The usable hidden ViewAsSkills for this player at the current reason/pattern.
+    // Shared by AnyunDialog (human picking from the dialog) and the server-side AI
+    // path, which has no dialog to pop.
+    static QStringList availableViewAsSkills(const Player *player)
+    {
+        QStringList result;
+        bool play = (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY);
+        QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
+        foreach (const QString &hidden, player->getHiddenGenerals()) {
+            const General *g = Sanguosha->getGeneral(hidden);
+            if (g == nullptr)
+                continue;
+            foreach (const Skill *skill, g->getSkillList()) {
+                const ViewAsSkill *vs = Sanguosha->getViewAsSkill(skill->objectName());
+                if ((vs == nullptr) || vs->inherits("FilterSkill"))
+                    continue;
+                bool add = false;
+                if (play && vs->isEnabledAtPlay(player))
+                    add = true;
+                if (!play && vs->isEnabledAtResponse(player, pattern))
+                    add = true;
+                if (add && !result.contains(vs->objectName()))
+                    result << vs->objectName();
+            }
+        }
+        return result;
+    }
+
+    // AI seats cannot click the AnyunDialog, so the server asks the AI which hidden
+    // ViewAsSkill to use (ai_skill_choice.anyun) and stores the answer in the same
+    // "anyun" tag the dialog writes. Returns true when the choice is still unset or
+    // was an unusable skill, i.e. nothing was revealed.
+    static bool chooseAIViewAs(const Player *player)
+    {
+        if (!player->canShowHiddenSkill())
+            return true;
+        ServerPlayer *sp = qobject_cast<ServerPlayer *>(const_cast<Player *>(player));
+        if ((sp == nullptr) || (sp->getAI() == nullptr))
+            return true;
+        if (player->tag.contains("anyun") && !player->tag.value("anyun").toString().isEmpty())
+            return false;
+        QStringList skills = availableViewAsSkills(player);
+        if (skills.isEmpty())
+            return true;
+        Room *room = sp->getRoom();
+        QString choice = room->askForChoice(sp, "anyun", skills.join("+") + "+cancel");
+        if (choice == "cancel" || !skills.contains(choice))
+            return true;
+        const_cast<Player *>(player)->tag["anyun"] = choice;
+        return false;
+    }
+
+    static QString ensureAIChoice(const Player *player)
+    {
+        QString name = player->tag.value("anyun", QString()).toString();
+        if (name.isEmpty() || !availableViewAsSkills(player).contains(name)) {
+            const_cast<Player *>(player)->tag.remove("anyun");
+            if (chooseAIViewAs(player))
+                return QString();
+            name = player->tag.value("anyun", QString()).toString();
+        }
+        return name;
+    }
+
     QString getExpandPile() const override
     {
         QString name = Self->tag.value("anyun", QString()).toString();
         if (name != nullptr) {
             const ViewAsSkill *s = Sanguosha->getViewAsSkill(name);
-            return s->getExpandPile();
+            if (s != nullptr)
+                return s->getExpandPile();
         }
         return {};
     }
 
     static bool hasHiddenViewas(const Player *player)
     {
-        bool play = (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY);
-        QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
-        foreach (const QString &hidden, Self->getHiddenGenerals()) {
-            const General *g = Sanguosha->getGeneral(hidden);
-            foreach (const Skill *skill, g->getSkillList()) {
-                const ViewAsSkill *vs = Sanguosha->getViewAsSkill(skill->objectName());
-                if (vs != nullptr) {
-                    if (play && vs->isEnabledAtPlay(player))
-                        return true;
-                    if (!play) {
-                        if (vs->isEnabledAtResponse(player, pattern))
-                            return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return !availableViewAsSkills(player).isEmpty();
     }
 
     bool isEnabledAtPlay(const Player *player) const override
@@ -5055,20 +5105,24 @@ public:
 
     bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const override
     {
+        ensureAIChoice(Self);
         QString name = Self->tag.value("anyun", QString()).toString();
         if (name != nullptr) {
             const ViewAsSkill *s = Sanguosha->getViewAsSkill(name);
-            return s->viewFilter(selected, to_select);
+            if (s != nullptr)
+                return s->viewFilter(selected, to_select);
         }
         return false;
     }
 
     const Card *viewAs(const QList<const Card *> &cards) const override
     {
+        ensureAIChoice(Self);
         QString name = Self->tag.value("anyun", QString()).toString();
         if (name != nullptr) {
             const ViewAsSkill *s = Sanguosha->getViewAsSkill(name);
-            return s->viewAs(cards);
+            if (s != nullptr)
+                return s->viewAs(cards);
         }
         return nullptr;
     }
@@ -5866,6 +5920,52 @@ public:
         response_or_use = true;
     }
 
+    // The card names whose Xianshi effect the human dialog would offer, i.e. the
+    // ones already recorded this turn (play) or matching the response pattern.
+    static QStringList availablePatterns(const Player *player)
+    {
+        if (player->hasFlag("xianshi_used"))
+            return QStringList();
+        QString xianshi_record = player->property("xianshi_record").toString();
+        if (xianshi_record.isEmpty())
+            return QStringList();
+        bool play = (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY);
+        if (play)
+            return xianshi_record.split("+");
+        QStringList patterns;
+        const CardPattern *cardPattern = Sanguosha->getPattern(Sanguosha->currentRoomState()->getCurrentCardUsePattern());
+        foreach (const QString &name, xianshi_record.split("+")) {
+            Card *c = Sanguosha->cloneCard(name);
+            DELETE_OVER_SCOPE(Card, c)
+            if (cardPattern == nullptr || !cardPattern->match(player, c))
+                patterns << name;
+        }
+        return patterns;
+    }
+
+    // AI seats have no XianshiDialog; ask ai_skill_choice.xianshi which recorded effect
+    // to merge into the card on this turn. Returns the chosen card name or QString().
+    static QString ensureAIChoice(const Player *player)
+    {
+        QString name = player->tag.value("xianshi", QString()).toString();
+        QStringList patterns = availablePatterns(player);
+        if (patterns.isEmpty()) {
+            const_cast<Player *>(player)->tag.remove("xianshi");
+            return QString();
+        }
+        if (!name.isEmpty() && patterns.contains(name))
+            return name;
+        ServerPlayer *sp = qobject_cast<ServerPlayer *>(const_cast<Player *>(player));
+        if ((sp == nullptr) || (sp->getAI() == nullptr))
+            return QString();
+        Room *room = sp->getRoom();
+        QString choice = room->askForChoice(sp, "xianshi", patterns.join("+") + "+cancel");
+        if (choice == "cancel" || !patterns.contains(choice))
+            return QString();
+        const_cast<Player *>(player)->tag["xianshi"] = choice;
+        return choice;
+    }
+
     static QStringList responsePatterns()
     {
         const CardPattern *pattern = Sanguosha->getPattern(Sanguosha->currentRoomState()->getCurrentCardUsePattern());
@@ -5889,6 +5989,7 @@ public:
     bool viewFilter(const Card *c) const override
     {
         if (c->isNDTrick() || c->getTypeId() == Card::TypeBasic) {
+            ensureAIChoice(Self);
             QString selected_effect = Self->tag.value("xianshi", QString()).toString();
             bool play = (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY);
             if (play) {
@@ -5943,6 +6044,7 @@ public:
     const Card *viewAs(const Card *originalCard) const override
     {
         if (originalCard != nullptr) {
+            ensureAIChoice(Self);
             QString name = Self->tag.value("xianshi", QString()).toString();
             if (name != nullptr) {
                 XianshiCard *card = new XianshiCard;

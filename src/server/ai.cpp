@@ -221,6 +221,13 @@ Card::Suit TrustAI::askForSuit(const QString & /*reason*/)
     return Card::AllSuits[qrand() % 4];
 }
 
+QString TrustAI::askForGeneral(const QStringList &generals)
+{
+    if (generals.isEmpty())
+        return QString();
+    return generals.at(qrand() % generals.length());
+}
+
 QString TrustAI::askForKingdom()
 {
     QString role;

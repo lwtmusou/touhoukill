@@ -43,6 +43,7 @@ public:
     virtual void activate(CardUseStruct &card_use) = 0;
     virtual Card::Suit askForSuit(const QString &reason) = 0;
     virtual QString askForKingdom() = 0;
+    virtual QString askForGeneral(const QStringList &generals) = 0;
     virtual bool askForSkillInvoke(const QString &skill_name, const QVariant &data) = 0;
     virtual QString askForChoice(const QString &skill_name, const QString &choices, const QVariant &data) = 0;
     virtual QList<int> askForDiscard(const QString &reason, int discard_num, int min_num, bool optional, bool include_equip) = 0;
@@ -75,6 +76,7 @@ public:
     void activate(CardUseStruct &card_use) override;
     Card::Suit askForSuit(const QString & /*reason*/) override;
     QString askForKingdom() override;
+    QString askForGeneral(const QStringList &generals) override;
     bool askForSkillInvoke(const QString &skill_name, const QVariant &data) override;
     QString askForChoice(const QString &skill_name, const QString &choices, const QVariant &data) override;
     QList<int> askForDiscard(const QString &reason, int discard_num, int min_num, bool optional, bool include_equip) override;
@@ -117,6 +119,7 @@ public:
     const Card *askForSinglePeach(ServerPlayer *dying) override;
     const Card *askForPindian(ServerPlayer *requester, const QString &reason) override;
     Card::Suit askForSuit(const QString &reason) override;
+    QString askForGeneral(const QStringList &generals) override;
 
     ServerPlayer *askForYiji(const QList<int> &cards, const QString &reason, int &card_id) override;
     void askForGuanxing(const QList<int> &cards, QList<int> &up, QList<int> &bottom, int guanxing_type) override;

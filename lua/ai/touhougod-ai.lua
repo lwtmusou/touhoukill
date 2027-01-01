@@ -1861,14 +1861,85 @@ end
 
 --神 封兽鵺
 --[暗云] 游戏开始随机得 3 张“X”(化身)；相应时机可明置一张“X”并拥有其上技能；回合开始可明置一张静态/被动技能的“X”
--- 说明: AnyunVS 在 AI 侧走 view_as 判断(明置化身技能需玩家在对话框里选, AI 没有 ai 对话框路径)
---       真正可问的只有 askForChoice 的两处(#anyunShowStatic / #anyun_prohibit)，见下方
+-- 说明: AI 没有对话框，AnyunVS 在服务端直接问 ai_skill_choice.anyun（choices 是当前可用化身的
+--       ViewAsSkill 名 + cancel），选定后写进 tag["anyun"]。这里优先挑能打用的技能，没有就 cancel。
+sgs.ai_skill_choice.anyun = function(self, choices, data)
+	-- 注意: 这个 choice 同时被 ensureAIChoice 与 #anyunShowStatic/#anyun_prohibit 共用，
+	-- 但后两者用的是带 # 的 skill 名，不会落到这里。choices 只含 ViewAsSkill 名 + cancel。
+	local list = choices:split("+")
+	for _, c in ipairs(list) do
+		if c ~= "cancel" then return c end
+	end
+	return "cancel"
+end
+--[暗云 ViewAs] AI 视角把 anyun 这个 ViewAsSkill 代理到隐藏武将的 ViewAsSkill：
+--   玩家有的是 anyun（不是化身技能），所以 sgs.ai_view_as["anyun"] 必须返回化身技能的牌串
+--   （skillName 用化身技能名，出牌时 room->showHiddenSkill(skillName) 会自动明置）。
+local function anyun_hidden_skills(player)
+	local list = {}
+	for _, name in sgs.list(player:getHiddenGenerals()) do
+		local g = sgs.Sanguosha:getGeneral(name)
+		if g then
+			for _, sk in sgs.qlist(g:getSkillList()) do
+				list[#list + 1] = sk:objectName()
+			end
+		end
+	end
+	return list
+end
+sgs.ai_view_as.anyun = function(card, player, card_place, class_name)
+	if card_place == sgs.Player_PlaceSpecial or card:hasFlag("using") then return nil end
+	for _, askill in ipairs(anyun_hidden_skills(player)) do
+		local callback = sgs.ai_view_as[askill]
+		if type(callback) == "function" then
+			local ret = callback(card, player, card_place, class_name)
+			if ret then return ret end
+		end
+	end
+	return nil
+end
+sgs.ai_cardsview_valuable.anyun = function(self, class_name, player)
+	for _, askill in ipairs(anyun_hidden_skills(player)) do
+		local callback = sgs.ai_cardsview_valuable[askill]
+		if type(callback) == "function" then
+			local ret = callback(self, class_name, player)
+			if ret then return ret end
+		end
+	end
+	return nil
+end
+sgs.ai_cardsview.anyun = function(self, class_name, player)
+	for _, askill in ipairs(anyun_hidden_skills(player)) do
+		local callback = sgs.ai_cardsview[askill]
+		if type(callback) == "function" then
+			local ret = callback(self, class_name, player)
+			if ret then return ret end
+		end
+	end
+	return nil
+end
 --[本尊] 锁定技: 回合结束若有明置的“X”，移除之、换一张新“X”并重置体力上限
 -- 被动、无人可问；无需 invoke 钩子
 
 --神 帕秋莉
 --[贤石] 使用基本牌/普通锦囊时，可将本回合已指定过目标的不同名普通锦囊/基本牌的效果并入本牌，每回合限一次
--- XianshiDialog 只由 UI 触发；AI 侧通过 ai_skill_askforag "xianshi"（奇妙的五谷）与 tag 选择。
+-- 说明: XianshiDialog 是给人类点的；AI 玩家没有对话框，XianshiVS 会在服务端调用
+--       ai_skill_choice.xianshi(choices) 决定并入哪张（cancel 表示不发动）。
+sgs.ai_skill_choice.xianshi = function(self, choices, data)
+	-- 优先伤害型(杀/决斗等)或拆顺这类有明确收益的牌；有杀就先选杀
+	local list = choices:split("+")
+	local pick = nil
+	for _, c in ipairs(list) do
+		if c == "cancel" then break end
+		if c == "slash" or c == "duel" or c == "fire_attack" or c == "dismantlement" or c == "snatch" then
+			pick = c
+			break
+		end
+		if not pick then pick = c end
+	end
+	return pick or "cancel"
+end
+-- 奇妙五谷的 askForAG（reason xianshi）：取最有价值的一张
 sgs.ai_skill_askforag.xianshi = function(self, card_ids)
 	if #card_ids == 0 then return nil end
 	local cards = {}
@@ -1889,7 +1960,9 @@ end
 
 --ZUN
 --[创幻] 游戏开始时随机观看 X 张游戏外武将并选择一张替换当前武将
---  说明：选将走 Room::askForGeneral（无 Lua 回调，LuaAI 未重写），行为由 TrustAI/客户端提供，这里无需钩子
+--  说明：选将走 Room::askForGeneral，LuaAI 会回调 SmartAI:askForGeneral(generals)；
+--       优先挑与自己同势力的候选，其次选综合强度高的（这里按天赋/属性权重粗估）。
+-- (SmartAI:askForGeneral 在 smart-ai.lua 里，按同势力 > 体力上限 > 首个候选 的口径)
 
 
 --神 魂魄妖梦（补）

@@ -7861,6 +7861,14 @@ QString Room::askForGeneral(ServerPlayer *player, const QStringList &generals, Q
         else
             return clientResponse.toString();
     }
+    // LAN-DBG-CHOOSE-GENERAL-BEGIN
+    AI *ai = player->getAI();
+    if (ai != nullptr) {
+        QString choice = ai->askForGeneral(generals);
+        if (!choice.isEmpty() && generals.contains(choice))
+            return choice;
+    }
+    // LAN-DBG-CHOOSE-GENERAL-END
     return default_choice;
 }
 

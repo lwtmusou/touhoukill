@@ -18,6 +18,7 @@ public:
 
     virtual void activate(CardUseStruct &card_use) = 0;
     virtual Card::Suit askForSuit(const char *reason) = 0;
+    virtual QString askForGeneral(const QStringList &generals) = 0;
     virtual QString askForKingdom() = 0;
     virtual bool askForSkillInvoke(const char *skill_name, const QVariant &data) = 0;
     virtual QString askForChoice(const char *skill_name, const char *choices, const QVariant &data) = 0;
@@ -42,6 +43,7 @@ public:
 
     virtual void activate(CardUseStruct &card_use);
     virtual Card::Suit askForSuit(const char *);
+    virtual QString askForGeneral(const QStringList &generals);
     virtual QString askForKingdom();
     virtual bool askForSkillInvoke(const char *skill_name, const QVariant &data);
     virtual QString askForChoice(const char *skill_name, const char *choices, const QVariant &data);
@@ -79,6 +81,7 @@ public:
     virtual const Card *askForSinglePeach(ServerPlayer *dying);
     virtual const Card *askForPindian(ServerPlayer *requester, const char *reason);
     virtual Card::Suit askForSuit(const char *reason);
+    virtual QString askForGeneral(const QStringList &generals);
 
     virtual ServerPlayer *askForYiji(const QList<int> &cards, const char *reason, int &card_id);
     virtual void askForGuanxing(const QList<int> &cards, QList<int> &up, QList<int> &bottom, int guanxing_type);
@@ -396,6 +399,40 @@ Card::Suit LuaAI::askForSuit(const QString &reason)
     }
 
     return TrustAI::askForSuit(reason);
+}
+
+QString LuaAI::askForGeneral(const QStringList &generals)
+{
+    if (callback == 0)
+        return TrustAI::askForGeneral(generals);
+
+    lua_State *L = room->getLuaState();
+
+    pushCallback(L, __FUNCTION__);
+    lua_createtable(L, generals.length(), 0);
+    for (int i = 0; i < generals.length(); i++) {
+        lua_pushstring(L, generals.at(i).toUtf8().constData());
+        lua_rawseti(L, -2, i + 1);
+    }
+
+    int error = lua_pcall(L, 2, 1, 0);
+    if (error) {
+        const char *error_msg = lua_tostring(L, -1);
+        lua_pop(L, 1);
+        room->output(error_msg);
+        return TrustAI::askForGeneral(generals);
+    }
+
+    if (lua_isstring(L, -1)) {
+        QString result = QString::fromUtf8(lua_tostring(L, -1));
+        lua_pop(L, 1);
+        if (!result.isEmpty())
+            return result;
+        return TrustAI::askForGeneral(generals);
+    }
+
+    lua_pop(L, 1);
+    return TrustAI::askForGeneral(generals);
 }
 
 ServerPlayer *LuaAI::askForYiji(const QList<int> &cards, const QString &reason, int &card_id)

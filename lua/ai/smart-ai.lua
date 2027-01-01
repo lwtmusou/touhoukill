@@ -2715,6 +2715,26 @@ function SmartAI:askForSuit(reason)
 	return math.random(0,3)
 end
 
+-- askForGeneral: pick one general name out of the candidates (e.g. 创幻 zaishu, 超我/god forms,
+--  tongling). Default: same kingdom as self, then the one with the most HP, then random.
+function SmartAI:askForGeneral(generals)
+	if not generals or #generals == 0 then return nil end
+	local best, best_score
+	local my_kingdom = self.player:getKingdom()
+	for _, name in ipairs(generals) do
+		local g = sgs.Sanguosha:getGeneral(name)
+		if g then
+			local score = 0
+			if g:getKingdom() == my_kingdom then score = score + 100 end
+			score = score + (g:getMaxHp() or 0) * 10
+			if not best_score or score > best_score then
+				best = name; best_score = score
+			end
+		end
+	end
+	return best or generals[1]
+end
+
 function SmartAI:askForSkillInvoke(skill_name, data)
 	skill_name = string.gsub(skill_name, "%-", "_")
 	local invoke = sgs.ai_skill_invoke[skill_name]
