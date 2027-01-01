@@ -513,6 +513,10 @@ function SmartAI:objectiveLevel(player)
 
 	local upperlimit = self.player:getLord() and 99 or math.floor(self.room:getPlayers():length() / 2)
 
+	-- A confirmed careerist is nobody's friend (careerists are hostile to each other too).
+	-- Without this, the later branches (kingdom dominant / etc.) fall through to -1 or 0 for them.
+	if player:getRole() == "careerist" or player_kingdom_explicit == "careerist" then return 5 end
+
 	if (not sgs.isAnjiang(self.player) or sgs.shown_kingdom[self_kingdom] < upperlimit) and self.role ~= "careerist" and self_kingdom == player_kingdom_explicit then return -2 end
 	if self:getKingdomCount() <= 2 then return 5 end
 
@@ -733,7 +737,37 @@ function sgs.gameProcess(update)
 		process = kingdoms[1] .. ">"
 	end
 	sgs.ai_process = process
+	sgs.ai_kingdom_value = value
 	return process
+end
+
+-- 均衡因子: how much does hitting `target` help the table balance?
+--   > 0 : target belongs to the strongest kingdom -> weakening it is good (do not "打工" for it)
+--   < 0 : hurting target would only help a kingdom that is already ahead
+function SmartAI:hegemonyBalanceBonus(target)
+	if not target or target:isDead() then return 0 end
+	local value = sgs.ai_kingdom_value
+	if not value then return 0 end
+	local self_kingdom = self.player:getRole()
+	local target_kingdom = target:getRole()
+	if target_kingdom == "careerist" then return 0.5 end -- a careerist threatens everyone
+	if not table.contains(sgs.KingdomsTable, target_kingdom) then return 0 end
+
+	local max_v, max_k = 0, nil
+	for _, k in ipairs(sgs.KingdomsTable) do
+		if value[k] and value[k] > max_v then max_v, max_k = value[k], k end
+	end
+	if max_k == nil then return 0 end
+
+	-- target sits in the strongest kingdom: weakening it keeps the balance
+	if target_kingdom == max_k and target_kingdom ~= self_kingdom then
+		return 1
+	end
+	-- our own kingdom is the strongest: we are the target, do not make new enemies
+	if self_kingdom == max_k then
+		return -1
+	end
+	return 0
 end
 
 function sgs.getDynamicPlayerStrength(player, ishuashen)
@@ -1048,6 +1082,15 @@ function SmartAI:updatePlayers(update, resetAI)
 		end
 	end
 	table.insert(self.friends, self.player)
+	-- Keep the enemy list ordered by importance (objective level + balance bonus)
+	-- so callers that pick the first enemy hit the right one more often.
+	if #self.enemies > 1 then
+		local weight = {}
+		for _, p in ipairs(self.enemies) do
+			weight[p:objectName()] = (self:objectiveLevel(p) or 0) + self:hegemonyBalanceBonus(p)
+		end
+		table.sort(self.enemies, function(a, b) return weight[a:objectName()] > weight[b:objectName()] end)
+	end
 end
 
 function SmartAI:updatePlayerKingdom(player, data)
@@ -7154,8 +7197,46 @@ sgs.ai_skill_choice["askForTriggerOrder"] = function(self, choices, data)
 	return invokes[1]
 end
 
+-- Hegemony general reveal decision, shared by the head and deputy asks.
+-- Deterministic lines before the legacy random thresholds:
+--   1) a teammate is already revealed and fighting -> follow
+--   2) a weak enemy is in my attack range -> reveal to collect the kill
+--   3) I am about to die -> reveal for the skills (defence)
+function SmartAI:hegemonyShouldShowGeneral()
+	if sgs.isRoleExpose() then return true end
+	if self.player:hasShownOneGeneral() then return true end
+	if self.room:alivePlayerCount() < 3 then return true end
+	if self:willSkipPlayPhase() then return false end
+
+	local f, e = 0, 0
+	for _, p in sgs.qlist(self.room:getAlivePlayers()) do
+		if p:hasShownOneGeneral() and p:objectName() ~= self.player:objectName() then
+			if self:evaluateKingdom(p) == self.player:getRole() then
+				f = f + 1
+			else
+				e = e + 1
+			end
+		end
+	end
+
+	-- 1) teammate already on the table -> show and help
+	if f > 0 and self:willShowForAttack() then return true end
+	-- 2) can finish a weak enemy in range this turn
+	for _, enemy in ipairs(self.enemies) do
+		if enemy:hasShownOneGeneral() and self:isWeak(enemy) and enemy:getHp() == 1
+				and self.player:distanceTo(enemy) <= self.player:getAttackRange() then
+			return true
+		end
+	end
+	-- 3) I am weak -> reveal for defence
+	if self:isWeak() and self:willShowForDefence() then return true end
+	return false
+end
+
 --魔改自国战的sgs.ai_skill_choice["GameRule:TriggerOrder"]
 sgs.ai_skill_invoke.GameRule_AskForGeneralShowHead = function(self, data)
+
+	if self:hegemonyShouldShowGeneral() then return true end
 
 	local canShowHead =  not self.player:hasShownGeneral() --string.find(choices, "GameRule_AskForGeneralShowHead")
 	local canShowDeputy = not self.player:hasShownGeneral2() --string.find(choices, "GameRule_AskForGeneralShowDeputy")
@@ -7294,6 +7375,8 @@ sgs.ai_skill_invoke.GameRule_AskForGeneralShowHead = function(self, data)
 end
 
 sgs.ai_skill_invoke.GameRule_AskForGeneralShowDeputy = function(self, data)
+
+	if self:hegemonyShouldShowGeneral() then return true end
 
 	local canShowHead =  not self.player:hasShownGeneral() --string.find(choices, "GameRule_AskForGeneralShowHead")
 	local canShowDeputy = not self.player:hasShownGeneral2() --string.find(choices, "GameRule_AskForGeneralShowDeputy")
@@ -7653,8 +7736,8 @@ end
 
 function SmartAI:sortEnemies(players)
 	local comp_func = function(a,b)
-		local alevel = self:objectiveLevel(a)
-		local blevel = self:objectiveLevel(b)
+		local alevel = (self:objectiveLevel(a) or 0) + self:hegemonyBalanceBonus(a)
+		local blevel = (self:objectiveLevel(b) or 0) + self:hegemonyBalanceBonus(b)
 
 		if alevel~= blevel then return alevel > blevel end
 		return sgs.getDefenseSlash(a) < sgs.getDefenseSlash(b)
@@ -7963,4 +8046,17 @@ sgs.ai_skill_choice.pioneer_attach = function(self, choices, data)
 		return "showhead"
 	end
 	return choices:split("+")[1]
+end
+
+--[风速] 国战版风纪员(射命丸文)在未亮将时获得 fengsu_attach: 主动明置自己的头/副将
+local fengsuVS_skill = {}
+fengsuVS_skill.name = "fengsu_attach"
+table.insert(sgs.ai_skills, fengsuVS_skill)
+fengsuVS_skill.getTurnUseCard = function(self)
+	if self.player:hasShownSkill("fengsu") then return nil end
+	if not self:hegemonyShouldShowGeneral() then return nil end
+	return sgs.Card_Parse("@ShowFengsuCard=.")
+end
+sgs.ai_skill_use_func.ShowFengsuCard = function(card, use, self)
+	use.card = card
 end

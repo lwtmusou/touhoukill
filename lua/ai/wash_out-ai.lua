@@ -205,7 +205,6 @@ function SmartAI:useCardAwaitExhausted(card, use)
 	for _, friend in ipairs(self.friends) do
 		if card:targetFilter(targets, friend, self.player) and not targets:contains(friend)
 				and self:hasTrickEffective(card, friend, self.player)
-				and not friend:isNude()
 				and not (friend:hasSkill("gaoao") and not friend:isCurrent())then
 			use.card = card
 			targets:append(friend)

@@ -4050,6 +4050,29 @@ function SmartAI:useCardKnownBoth(KnownBoth, use)
 		end
 	end
 
+	-- Enemy list is short in identity games; fill the remaining target slots with
+	-- non-friends (neutral/uncertain roles, the most hand-rich first) so the card
+	-- reveals as much as it can instead of stopping at a single target.
+	if use.to and use.to:length() < total_num then
+		local others = {}
+		for _, player in sgs.qlist(self.room:getOtherPlayers(self.player)) do
+			if not targets:contains(player) and not self:isFriend(player)
+					and KnownBoth:targetFilter(targets, player, self.player)
+					and self:hasTrickEffective(KnownBoth, player, self.player) then
+				table.insert(others, player)
+			end
+		end
+		if #others > 1 then
+			table.sort(others, function(a, b) return a:getHandcardNum() > b:getHandcardNum() end)
+		end
+		for _, player in ipairs(others) do
+			use.card = KnownBoth
+			targets:append(player)
+			use.to:append(player)
+			if use.to:length() == total_num then return end
+		end
+	end
+
 	local needTarget = (KnownBoth:getSkillName() == "xihua" or KnownBoth:getSkillName() == "qiji" or sgs.Sanguosha:getCurrentCardUsePattern() == "@@mengxiang-card2"
 	       or KnownBoth:getSkillName() == "chaoren" or KnownBoth:getSkillName() == "xiuye")
 	if not needTarget then
