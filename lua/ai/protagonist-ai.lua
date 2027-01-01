@@ -1285,69 +1285,100 @@ sgs.ai_skill_invoke.huanlong =  true
 local dfgzmsiyu_skill = {}
 dfgzmsiyu_skill.name = "dfgzmsiyu"
 table.insert(sgs.ai_skills, dfgzmsiyu_skill)
+local dfgzmsiyu_is_qishu = function(card)
+	return card:isKindOf("Slash") or card:isNDTrick()
+end
 function dfgzmsiyu_skill.getTurnUseCard(self)
 	if self.player:hasUsed("DfgzmSiyuCard") then return nil end
 	local cards = self.player:getCards("hs")
 	if cards:isEmpty() then return nil end
+	local list = sgs.QList2Table(cards)
 
-	-- qishu synergy: leave exactly one usable Slash/NDTrick as the last hand card
-	local can_qishu = self.player:hasSkill("qishu") and #self.enemies >= 2
+	-- qishu: the last hand card may be a Slash or a normal trick (extra targets unlimited);
+	-- keep one such card in hand, give away the rest (1 or 2 cards)
+	local can_qishu = self.player:hasSkill("qishu")
 	local qishu_card
 	if can_qishu then
-		for _, c in sgs.qlist(cards) do
-			if c:isKindOf("Jink") then
+		for _, c in ipairs(list) do
+			if dfgzmsiyu_is_qishu(c) then
 				qishu_card = c
 				break
 			end
 		end
 	end
-	if can_qishu and cards:length() == 2 and not qishu_card then
-		local first, last = cards:first(), cards:last()
-		if first:isKindOf("Dismantlement") or first:isKindOf("Snatch") then
-			qishu_card = last
-		elseif last:isKindOf("Dismantlement") or last:isKindOf("Snatch") then
-			qishu_card = first
-		elseif first:isKindOf("Slash") and sgs.Slash_IsAvailable(self.player) then
-			qishu_card = last
-		elseif last:isKindOf("Slash") and sgs.Slash_IsAvailable(self.player) then
-			qishu_card = first
+	local chosen
+	if qishu_card then
+		-- qishu is possible: avoid giving away the only qishu-capable card, else prefer a heart card
+		-- for a friend with chunxi/xingyun (still keep the qishu card)
+		local friend_heart
+		for _, p in ipairs(self.friends_noself) do
+			if p:hasSkills("chunxi|xingyun") then
+				for _, c in ipairs(list) do
+					if c ~= qishu_card and c:getSuit() == sgs.Card_Heart and c ~= friend_heart then
+						friend_heart = c
+						break
+					end
+				end
+				if friend_heart then break end
+			end
+		end
+		if friend_heart then
+			chosen = friend_heart
+		else
+			for _, c in ipairs(list) do
+				if c ~= qishu_card then
+					chosen = c
+					break
+				end
+			end
+			if not chosen then chosen = qishu_card end
 		end
 	end
-	sgs.ai_use_priority.DfgzmSiyuCard = (qishu_card and can_qishu) and 8 or 0
-	if not qishu_card then
-		local list = sgs.QList2Table(cards)
+	if not chosen then
 		self:sortByKeepValue(list)
-		qishu_card = list[1]
+		chosen = list[1]
 	end
-	if qishu_card then
-		return sgs.Card_Parse("@DfgzmSiyuCard=" .. qishu_card:getEffectiveId())
+	sgs.ai_use_priority.DfgzmSiyuCard = (qishu_card and can_qishu) and 8 or 0
+	if chosen then
+		return sgs.Card_Parse("@DfgzmSiyuCard=" .. chosen:getEffectiveId())
 	end
 	return nil
 end
 sgs.ai_use_value.DfgzmSiyuCard = 6
 sgs.ai_skill_use_func.DfgzmSiyuCard = function(card, use, self)
 	local target
-	-- give to an enemy; prefer one who benefits from hearts (chunxi/xingyun) when our cards are not hearts
-	self:sort(self.enemies, "handcard")
 	local subcards = sgs.QList2Table(card:getSubcards())
-	local all_not_heart = true
+	local any_heart = false
 	for _, id in ipairs(subcards) do
 		if sgs.Sanguosha:getCard(id):getSuit() == sgs.Card_Heart then
-			all_not_heart = false
+			any_heart = true
 			break
 		end
 	end
-	for var = #self.enemies, 1, -1 do
-		local e = self.enemies[var]
-		if e:hasSkills("chunxi|xingyun") and all_not_heart then
-			target = e
-			break
-		elseif not e:hasSkills("chunxi|xingyun") then
-			target = e
-			break
+	-- 友方有春息/幸运且我们给得起红桃, 就优先交给他(联动)
+	-- 奇术: 如果我们还留着别的杀/普通锦囊当最后的手牌, 给红桃也不影响奇术
+	if any_heart then
+		for _, p in ipairs(self.friends_noself) do
+			if p:hasSkills("chunxi|xingyun") then
+				target = p
+				break
+			end
 		end
 	end
-	if not target and #self.enemies > 0 then target = self.enemies[#self.enemies] end
+	if not target then
+		self:sort(self.enemies, "handcard")
+		for var = #self.enemies, 1, -1 do
+			local e = self.enemies[var]
+			if e:hasSkills("chunxi|xingyun") then
+				target = e
+				break
+			elseif not e:hasSkills("chunxi|xingyun") then
+				target = e
+				break
+			end
+		end
+		if not target and #self.enemies > 0 then target = self.enemies[#self.enemies] end
+	end
 	if target then
 		use.card = card
 		if use.to then

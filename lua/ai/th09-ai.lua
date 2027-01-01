@@ -1304,3 +1304,56 @@ sgs.ai_skill_use_func.MianlingCard=function(card,_use,self)
 end
 
 sgs.ai_skill_playerchosen.ximshang = sgs.ai_skill_playerchosen.damage
+
+
+-- 伊吹萃香
+--[与宴] 出牌阶段限一次：可与另一名角色各弃一张牌，然后令其中一名角色视为使用【酒】
+local yuyan_skill = {}
+yuyan_skill.name = "yuyan"
+table.insert(sgs.ai_skills, yuyan_skill)
+yuyan_skill.getTurnUseCard = function(self)
+	if self.player:hasUsed("YuyanCard") then return nil end
+	local cards = self.player:getCards("hs")
+	if cards:isEmpty() then return nil end
+	local list = sgs.QList2Table(cards)
+	self:sortByKeepValue(list)
+	return sgs.Card_Parse("@YuyanCard=" .. list[1]:getEffectiveId())
+end
+sgs.ai_use_value.YuyanCard = 2
+sgs.ai_use_priority.YuyanCard = 1
+sgs.ai_skill_use_func.YuyanCard = function(card, use, self)
+	if self.player:isNude() then return end
+	local target
+	self:sort(self.enemies, "defense")
+	for _, p in ipairs(self.enemies) do
+		if not p:isNude() then target = p break end
+	end
+	if not target then
+		for _, p in ipairs(self.friends_noself) do
+			if not p:isNude() then target = p break end
+		end
+	end
+	if target then
+		use.card = card
+		if use.to then use.to:append(target) end
+	end
+end
+-- 与宴 喝酒选择: 提示 drink::<obj> 决定自己喝还是对方喝
+sgs.ai_skill_invoke.yuyan = function(self, data)
+	local target
+	-- data 是 "drink::<obj>" 字符串或 player 变体
+	if type(data) == "userdata" then
+		local ok, p = pcall(function() return data:toPlayer() end)
+		if ok then target = p end
+	end
+	if not target and type(data) == "string" then
+		local obj = data:match("drink::(%w+)")
+		if obj then target = self.room:findPlayer(obj) end
+	end
+	if not target then return true end
+	-- 自己喝(酒)若能用: 自己受伤/有杀时更想要; 否则让敌人喝(消耗酒)
+	if self.player:isWounded() or self:getCardsNum("Slash") > 0 then return true end
+	return not self:isEnemy(target)
+end
+--[醉梦] 其他角色满足条件时可获得额外回合(回合结束时全员有人喝过酒)——总是发动
+sgs.ai_skill_invoke.zuimeng = true

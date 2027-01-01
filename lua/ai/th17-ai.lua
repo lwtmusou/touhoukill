@@ -100,11 +100,62 @@ sgs.ai_choicemade_filter.skillInvoke.qijue = function(self, player, args, data)
 end
 
 -- 【善垒】锁定技，准备阶段开始时，若你的手牌数大于你的手牌上限，你将手牌弃置至上限；结束阶段开始时，若你不是手牌数唯一最多的角色，你将手牌摸至X张（X为手牌最多的角色的手牌数+1）。
--- None needed
-
--- 【崩落】一名角色的结束阶段开始时，若你于此回合内不因使用而失去过手牌，你可以使用一张非锦囊牌。
--- 照抄sqchuangshi，写在shehuo里，pattern和shehuo是一样的，拆不了函数
--- shanlei+bengluo = 延时卖血，保守的话暂时先卖剩2血，之后再看看怎么调
+-- 弃置(至上限)的选牌: 优先装备, 其次低 keepValue 的牌
+sgs.ai_skill_discard.shanlei = function(self, discard_num)
+	local cards = sgs.QList2Table(self.player:getHandcards())
+	if #cards == 0 then return {} end
+	local ranked = {}
+	for _, c in ipairs(cards) do
+		local is_equip = (c:getTypeId() == sgs.Card_TypeEquip)
+		table.insert(ranked, {card = c, equip = is_equip and 1 or 0})
+	end
+	table.sort(ranked, function(a, b)
+		if a.equip ~= b.equip then return a.equip > b.equip end
+		return self:getKeepValue(a.card) < self:getKeepValue(b.card)
+	end)
+	local to_discard = {}
+	for i = 1, math.min(discard_num, #ranked) do
+		table.insert(to_discard, ranked[i].card:getId())
+	end
+	return to_discard
+end
+-- 崩落: 结束阶段使用一张基本牌或装备牌(基本牌走 useBasicCard，装备牌走 useEquipCard)
+sgs.ai_skill_invoke.bengluo = function(self, data)
+	return true
+end
+local bengluo_try_use = function(self)
+	local cards = self:getCards("sqchuangshi", "hs")
+	self:sortByUseValue(cards)
+	for _, card in ipairs(cards) do
+		if card:getTypeId() == sgs.Card_TypeBasic and not card:isKindOf("Jink") then
+			local dummy_use = { isDummy = true, to = sgs.SPlayerList() }
+			self:useBasicCard(card, dummy_use)
+			if dummy_use.card then
+				local names = {}
+				if dummy_use.to then
+					for _, p in sgs.qlist(dummy_use.to) do table.insert(names, p:objectName()) end
+				end
+				if #names > 0 then
+					return dummy_use.card:toString() .. "->" .. table.concat(names, "+")
+				end
+				return dummy_use.card:toString()
+			end
+		elseif card:getTypeId() == sgs.Card_TypeEquip then
+			local dummy_use = { isDummy = true }
+			self:useEquipCard(card, dummy_use)
+			if dummy_use.card then
+				return dummy_use.card:toString()
+			end
+		end
+	end
+	return "."
+end
+sgs.ai_skill_use["BasicCard+^Jink,EquipCard|.|.|sqchuangshi"] = function(self, prompt, method)
+	if string.sub(prompt, 1, #"@bengluo-use") == "@bengluo-use" then
+		return bengluo_try_use(self)
+	end
+	return "."
+end
 
 -- 【沦溺】其他角色的出牌阶段开始时，你可以将你装备区里的一张牌置入其装备区（若已有同类型的牌则替换之），若如此做，此阶段结束时，其获得其装备区里所有的牌。
 -- 看注释吧
@@ -908,4 +959,41 @@ sgs.ai_skill_use["@@tianxing"] = function(self)
 		realUse.to = use.to
 		return realUse:toString()
 	end
+end
+
+
+-- 饕餮尤魔
+--[欲喰] 需要使用基本牌时，可展示任意名角色的共三张手牌，若这些牌全是或全不是基本牌，则将这些牌当此牌使用。每回合限一次。
+--[秽染] 出牌阶段结束时，若本回合未造成过伤害，可明置至多两名角色各一张手牌。
+
+-- 欲喰: 仅当 AI 可从中获益的基本牌(杀/桃/酒)被请求时, 才考虑用欲喰代替;
+-- 选牌由 YucanCard 的 UserString(玩家 tag "yucan") 决定 —— AI 玩家无法弹对话框, 由 C++ 在 askForUseCard 时自动启用
+-- 欲喰 选择展示牌的角色(@@yucan-card1!): 选三名能凑成一类(全基本/全非基本)的角色, 优先自己
+sgs.ai_skill_use["@@yucan-card1!"] = function(self, prompt)
+	local me = self.player
+	-- 依次为三名角色, 用同一角色重复表示多张
+	local names = {}
+	for i = 1, 3 do names[#names + 1] = me:objectName() end
+	return table.concat(names, "+")
+end
+sgs.ai_skill_invoke.huiran = true
+sgs.ai_skill_playerchosen.huiran = function(self, targets)
+	local list = sgs.QList2Table(targets)
+	if #list == 0 then return nil end
+	for _, p in ipairs(list) do
+		if self:isEnemy(p) then return p end
+	end
+	return list[1]
+end
+sgs.ai_skill_cardchosen.huiran = function(self, who, flags)
+	local cards = sgs.QList2Table(who:getCards(flags))
+	if #cards == 0 then return nil end
+	self:sortByKeepValue(cards, self:isEnemy(who))
+	return cards[1]
+end
+sgs.ai_skill_cardask["@huiran-discard"] = function(self)
+	local cards = sgs.QList2Table(self.player:getHandcards())
+	if #cards == 0 then return "." end
+	self:sortByKeepValue(cards)
+	return "$" .. cards[1]:getEffectiveId()
 end
