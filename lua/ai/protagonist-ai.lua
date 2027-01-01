@@ -1394,3 +1394,11 @@ sgs.ai_skill_cardchosen.dfgzmsiyu = function(self, who, flags)
 	self:sortByKeepValue(cards, inverse)
 	return cards[1]
 end
+
+--魔理沙
+--[勤勉] 当你的♠牌从手牌里被弃置或从装备区里移出后，你可以摸一张牌
+sgs.ai_skill_invoke.qinmian = true
+
+--早苗SP (sanae_slm)
+--[奇术] 锁定技; 无需 AI 钩子（由 AI 出牌逻辑自然利用最后一张手牌）
+--[私欲] 已在前面实现

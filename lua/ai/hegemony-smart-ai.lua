@@ -7796,3 +7796,146 @@ for _, aextension in ipairs(sgs.Sanguosha:getExtensions()) do
 	end
 
 end
+
+-- ================= 国战通用技能 AI（hegemonyGeneral 缺项） =================
+
+--[敕令 国] 当一名其他角色获得你的牌后，你可以令其使用其中的一张牌
+-- 无询问点，触发即用 -> 恒 true
+sgs.ai_skill_invoke.chiling_hegemony = true
+
+--[虚史 国] 当至少两名角色成为牌的目标时，你可以弃置一张手牌取消其中一个目标
+-- 流程: cost() 先 room->askForUseCard("@@xushi_hegemony", "@xushi_hegemony_targetchosen:<card>")
+--       XushiHegemonyVS 把一张手牌当 XushiHegemonyCard 用(选目标)
+-- 所以 AI: (1) 决定要不要取消 -> 返回 "@XushiHegemonyCard=<card id>-><target>" 或 "."
+--      (2) 目标必须带 Global_xushiFailed(由 cost 对 use.to 每个目标设置)
+-- 取消谁: 敌人成为目标(尤其是伤害牌)就取消敌人; 否则不取消
+sgs.ai_skill_use["@@xushi_hegemony"] = function(self, prompt)
+	local use = self.player:getTag("xushi_hegemony_use"):toCardUse()
+	if not use or not use.card or use.to:length() < 2 then return "." end
+	local card = use.card
+	local cards = sgs.QList2Table(self.player:getHandcards())
+	if #cards == 0 then return "." end
+	self:sortByKeepValue(cards)
+
+	-- 优先: 牌对敌人不利 -> 取消敌人; 否则牌对友方有利 -> 取消友方(不让他被牵连)
+	local target
+	if card:isKindOf("SavageAssault") or card:isKindOf("ArcheryAttack") or card:isKindOf("Slash")
+		or card:isKindOf("Duel") or card:isKindOf("FireAttack") then
+		for _, p in sgs.qlist(use.to) do
+			if self:isEnemy(p) then target = p break end
+		end
+	elseif card:isKindOf("Peach") or card:isKindOf("ExNihilo") or card:isKindOf("GodSalvation")
+		or card:isKindOf("AmazingGrace") or card:isKindOf("AllianceFeast") then
+		for _, p in sgs.qlist(use.to) do
+			if self:isFriend(p) then target = p break end
+		end
+	end
+	if not target then
+		for _, p in sgs.qlist(use.to) do
+			if self:isEnemy(p) then target = p break end
+		end
+	end
+	if not target then return "." end
+	return "@XushiHegemonyCard=" .. cards[1]:getEffectiveId() .. "->" .. target:objectName()
+end
+
+--[传承 国] 当你死亡时，你可以令一名阵营与你相同的其他角色获得“乾坤”和“传承”，然后其获得你区域里的所有牌
+sgs.ai_skill_playerchosen.chuancheng_hegemony = function(self, targets)
+	local list = sgs.QList2Table(targets)
+	if #list == 0 then return nil end
+	local best
+	for _, p in ipairs(list) do
+		if self:isFriend(p) then
+			if not best or (p:getCardCount() > best:getCardCount()) then
+				best = p
+			end
+		end
+	end
+	return best or list[1]
+end
+
+--[乱影 国] 每阶段限一次: 其他角色使用/打出基本牌时, 可交一张同色"境界"令此牌无效
+-- 询问: askForCard("@@luanying", "@luanying-invoke:<user>:<card>", data, ...)
+-- 答: "$ <id>"(从 jingjie 堆里挑同色的) 或 "."
+sgs.ai_skill_cardask["@luanying-invoke"] = function(self, data)
+	local use, card, user
+	local ok, u = pcall(function() return data:toCardUse() end)
+	if ok and u and u.card then
+		use = u; card = u.card; user = u.from
+	else
+		local ok2, r = pcall(function() return data:toCardResponse() end)
+		if ok2 and r and r.m_card then
+			card = r.m_card; user = r.m_from
+		end
+	end
+	if not user or not card then return "." end
+	if not self:isEnemy(user) then return "." end
+	if card:isKindOf("Peach") or card:isKindOf("Analeptic") then
+		return self:luanyingPick(card)
+	end
+	if card:isKindOf("Slash") then
+		if use and use.to then
+			for _, p in sgs.qlist(use.to) do
+				if self:isFriend(p) then return self:luanyingPick(card) end
+			end
+		end
+	end
+	return "."
+end
+function SmartAI:luanyingPick(card)
+	for _, id in sgs.qlist(self.player:getPile("jingjie")) do
+		local c = sgs.Sanguosha:getCard(id)
+		if c:sameColorWith(card) then
+			return "$" .. tostring(id)
+		end
+	end
+	return "."
+end
+
+--[醉月] 出牌阶段限一次: 若此阶段使用过非基本牌，可视为使用【酒】
+-- maneuvering-ai 已有 searchForAnaleptic/useCard 判断, 这里补一个 invoke 以覆盖直接询问
+sgs.ai_skill_invoke.zuiyue = true
+
+--[心伤 国] 国战侧只挂了 "xinshang" + "#xinshang_effect"，与 th10 同名；国战 AI 不会自动
+-- 加载 th10-ai.lua，所以这里补上 XinshangCard 的主动使用逻辑（否则 AI 从不使用 xinshang 卡）
+local xinshang_hegemony_skill = {}
+xinshang_hegemony_skill.name = "xinshang"
+table.insert(sgs.ai_skills, xinshang_hegemony_skill)
+function xinshang_hegemony_skill.getTurnUseCard(self)
+	if self.player:hasUsed("XinshangCard") then return nil end
+	return sgs.Card_Parse("@XinshangCard=.")
+end
+sgs.ai_skill_use_func.XinshangCard = function(card, use, self)
+	self:sort(self.enemies, "handcard")
+	local targets = {}
+	for _, p in ipairs(self.enemies) do
+		if not p:isKongcheng() then
+			if not (self:touhouHandCardsFix(p) and p:getCards("e"):length() == 0) then
+				table.insert(targets, p)
+			end
+		end
+	end
+	if #targets > 0 then
+		use.card = card
+		if use.to then
+			use.to:append(targets[1])
+		end
+	end
+end
+sgs.ai_skill_cardask["@xinshang-spadecard"] = function(self, data)
+	local target = data:toPlayer()
+	if not self:isFriend(target) and target:getHandcardNum() >= 2 then return "." end
+	local cards = {}
+	for _, card in sgs.qlist(self.player:getCards("hs")) do
+		if card:getSuit() == sgs.Card_Spade then
+			table.insert(cards, card)
+		end
+	end
+	if #cards == 0 then return "." end
+	self:sortByKeepValue(cards)
+	return "$" .. cards[1]:getId()
+end
+sgs.ai_use_value.XinshangCard = sgs.ai_use_value.Dismantlement + 1
+sgs.ai_use_priority.XinshangCard = sgs.ai_use_priority.Dismantlement + 1
+sgs.ai_card_intention.XinshangCard = 50
+sgs.ai_skill_invoke.micai = true
