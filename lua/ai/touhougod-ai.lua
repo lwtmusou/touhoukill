@@ -910,8 +910,11 @@ sgs.ai_skill_playerchosen.renge = function(self, targets)
 	end
 	return best
 end
---[自我] turning off all own skills for a whole turn is almost always a loss
-sgs.ai_skill_invoke.ziwo = false
+--[自我] turning off all own skills for a whole turn is almost always a loss,
+-- unless we are in danger and losing skills this turn is less harmful than dying
+sgs.ai_skill_invoke.ziwo = function(self, data)
+	return self.player:getHp() <= 1 and self.player:getHandcardNum() <= 1
+end
 --[本我] use a hand card at finish phase; prefer the most useful legal card
 local benwo_use = function(self, allow_slash)
 	local cards = sgs.QList2Table(self.player:getHandcards())
@@ -960,7 +963,8 @@ sgs.ai_skill_use["BasicCard+^Jink,TrickCard+^Nullification,EquipCard|.|.|hand,be
 end
 --[超我] limited: swap to another general with the same name
 -- Never use it while holding renge: leaving koishi_god loses renge and strips benwo/ziwo
--- from everyone. Otherwise only swap when a god version of our general is still available.
+-- from everyone. Otherwise swap only when a god version of our general is still available,
+-- or when we are wounded and the swap is worth more than the risk (emergency survival).
 local chaowo_god_form = function(self)
 	local general = self.player:getGeneralName()
 	if general:find("_god", 1, true) then return nil end
@@ -977,8 +981,12 @@ table.insert(sgs.ai_skills, chaowo_skill)
 function chaowo_skill.getTurnUseCard(self)
 	if self.player:getMark("@chaowo") == 0 then return nil end
 	if self.player:hasSkill("renge") then return nil end
-	if not chaowo_god_form(self) then return nil end
-	return sgs.Card_Parse("@ChaowoCard=.")
+	local god = chaowo_god_form(self)
+	if god then return sgs.Card_Parse("@ChaowoCard=.") end
+	if self.player:isWounded() and self.player:getHp() <= 1 then
+		return sgs.Card_Parse("@ChaowoCard=.")
+	end
+	return nil
 end
 sgs.ai_skill_use_func.ChaowoCard = function(card, use, self)
 	use.card = card
@@ -1535,6 +1543,11 @@ sgs.ai_skill_invoke.chongneng = function(self, data)
 			return true
 		end
 	end
+	-- no star yet but a spade hand card: cancel one target to gain a star and draw a card
+	if self.player:getMark("@star") == 0 and card:getSuit() == sgs.Card_Spade then
+		chongneng_state.mode = "cancel"
+		return true
+	end
 	return false
 end
 sgs.ai_skill_playerchosen.chongneng = function(self, targets)
@@ -1549,7 +1562,9 @@ sgs.ai_skill_playerchosen.chongneng = function(self, targets)
 				friend_target = p
 			end
 		end
-		return friend_target
+		if friend_target then return friend_target end
+		if #target_list > 0 then return target_list[1] end
+		return nil
 	end
 	if #target_list == 0 then return nil end
 	for _, p in ipairs(target_list) do

@@ -197,14 +197,18 @@ local shehuo_counter_target = function(self, player, incoming_is_ndtrick)
 end
 -- mode "basic": incoming card is a NDTrick; "trick": incoming card is a Slash
 local shehuo_use_counter = function(self, target, mode)
+	-- mode "basic": incoming card is a NDTrick -> counter with Slash family;
+	-- mode "trick": incoming card is a Slash -> counter with non-Nullification trick
+	local counter_trick = (mode == "trick")
+	local counter_basic = (mode == "basic")
 	local cards = self:getCards("sqchuangshi", "hs")
 	local equip_cards = {}
 	for _, c in ipairs(cards) do
 		local dummy_use
-		if mode == "trick" and c:getTypeId() == sgs.Card_TypeTrick and not c:isKindOf("Nullification") then
+		if counter_trick and c:getTypeId() == sgs.Card_TypeTrick and not c:isKindOf("Nullification") then
 			dummy_use = { isDummy = true, to = sgs.SPlayerList() }
 			self:useTrickCard(c, dummy_use)
-		elseif mode == "basic" and c:getTypeId() == sgs.Card_TypeBasic and not c:isKindOf("Jink") then
+		elseif counter_basic and c:getTypeId() == sgs.Card_TypeBasic and c:isKindOf("Slash") then
 			dummy_use = { isDummy = true, to = sgs.SPlayerList() }
 			self:useBasicCard(c, dummy_use)
 		elseif c:getTypeId() == sgs.Card_TypeEquip then

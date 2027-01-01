@@ -1434,3 +1434,87 @@ sgs.ai_skill_playerchosen.yuejie = function(self, targets)
 	return best
 end
 
+
+-- 越界对策:
+-- 敌人持有越界时, 尽量不给他"莫名其妙拿到一张牌"的机会: 五谷丰登、联军盛宴(生效后摸牌)、桃/桃园/无中/春息/疗骨等受益牌
+-- 友方持有越界时相反, 鼓励使用这些牌让他拿到牌
+local function yuejie_holders(self)
+	local enemies, friends = {}, {}
+	for _, p in sgs.qlist(self.room:getAlivePlayers()) do
+		if p ~= self.player and p:hasSkill("yuejie") then
+			if self:isEnemy(p) then table.insert(enemies, p)
+			elseif self:isFriend(p) then table.insert(friends, p) end
+		end
+	end
+	return enemies, friends
+end
+
+local function yuejie_beneficial_class(cls)
+	return cls == "AmazingGrace" or cls == "ExNihilo" or cls == "Peach" or cls == "GodSalvation"
+		or cls == "AllianceFeast" or cls == "SpringBreath" or cls == "BoneHealing"
+end
+
+-- 出牌优先级: 敌人持越界时把受益牌压后; 友方持越界时提前
+local orig_getDynamicUsePriority = SmartAI.getDynamicUsePriority
+SmartAI.getDynamicUsePriority = function(self, card)
+	local v = orig_getDynamicUsePriority(self, card)
+	if not card then return v end
+	local enemies, friends = yuejie_holders(self)
+	if #enemies == 0 and #friends == 0 then return v end
+	if not yuejie_beneficial_class(card:getClassName()) then return v end
+	if #enemies > 0 and #friends == 0 then return v - 6 end
+	if #enemies > 0 and #friends > 0 then return v - 2 end
+	return v + 2
+end
+
+-- 五谷丰登: 有敌人持越界且无友方持越界时不用
+local orig_useCardAmazingGrace = SmartAI.useCardAmazingGrace
+SmartAI.useCardAmazingGrace = function(self, card, use)
+	orig_useCardAmazingGrace(self, card, use)
+	local enemies, friends = yuejie_holders(self)
+	if use.card and #enemies > 0 and #friends == 0 then
+		use.card = nil
+		if use.to then use.to = sgs.SPlayerList() end
+	end
+end
+
+-- 联军盛宴: 生效条件是目标处于异常状态(横置/明置/横置装备), 只有生效的人才会摸牌
+local orig_willUseAllianceFeast = SmartAI.willUseAllianceFeast
+SmartAI.willUseAllianceFeast = function(self, card)
+	local r = orig_willUseAllianceFeast(self, card)
+	if not r then return false end
+	local enemies, friends = yuejie_holders(self)
+	local enemy_effected, friend_effected = false, false
+	for _, p in ipairs(enemies) do
+		if p:isChained() or p:getShownHandcards():length() > 0 or p:getBrokenEquips():length() > 0 then enemy_effected = true end
+	end
+	for _, p in ipairs(friends) do
+		if p:isChained() or p:getShownHandcards():length() > 0 or p:getBrokenEquips():length() > 0 then friend_effected = true end
+	end
+	if enemy_effected and not friend_effected then return false end
+	return r
+end
+
+-- 桃: 不把桃给敌人(越界持有者)
+local orig_useCardPeach = SmartAI.useCardPeach
+SmartAI.useCardPeach = function(self, card, use)
+	orig_useCardPeach(self, card, use)
+	if use.card and use.to and not use.to:isEmpty() then
+		local keep = sgs.SPlayerList()
+		local changed = false
+		for _, p in sgs.qlist(use.to) do
+			if p ~= self.player and p:hasSkill("yuejie") and self:isEnemy(p) then
+				changed = true
+			else
+				keep:append(p)
+			end
+		end
+		if changed then
+			if keep:isEmpty() then
+				use.card = nil
+			else
+				use.to = keep
+			end
+		end
+	end
+end

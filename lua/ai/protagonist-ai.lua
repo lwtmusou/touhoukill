@@ -1327,19 +1327,27 @@ end
 sgs.ai_use_value.DfgzmSiyuCard = 6
 sgs.ai_skill_use_func.DfgzmSiyuCard = function(card, use, self)
 	local target
+	-- give to an enemy; prefer one who benefits from hearts (chunxi/xingyun) when our cards are not hearts
 	self:sort(self.enemies, "handcard")
-	for var = #self.enemies, 1, -1 do
-		if self.enemies[var]:hasSkills("chunxi|xingyun") then
-			local heart = sgs.Sanguosha:getCard(card:getSubcards():first())
-			if heart:getSuit() ~= sgs.Card_Heart then
-				target = self.enemies[var]
-				break
-			end
-		else
-			target = self.enemies[var]
+	local subcards = sgs.QList2Table(card:getSubcards())
+	local all_not_heart = true
+	for _, id in ipairs(subcards) do
+		if sgs.Sanguosha:getCard(id):getSuit() == sgs.Card_Heart then
+			all_not_heart = false
 			break
 		end
 	end
+	for var = #self.enemies, 1, -1 do
+		local e = self.enemies[var]
+		if e:hasSkills("chunxi|xingyun") and all_not_heart then
+			target = e
+			break
+		elseif not e:hasSkills("chunxi|xingyun") then
+			target = e
+			break
+		end
+	end
+	if not target and #self.enemies > 0 then target = self.enemies[#self.enemies] end
 	if target then
 		use.card = card
 		if use.to then
