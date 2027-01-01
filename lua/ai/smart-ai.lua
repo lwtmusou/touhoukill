@@ -1274,6 +1274,23 @@ function sgs.isLordHealthy()
 	return lord_hp > 3 or (lord_hp > 2 and sgs.getDefense(lord) > 3)
 end
 
+-- 内奸控血: 主公血量偏高(接近满血)时, 内奸该主动压一压;
+-- 高手经验(官方《内奸怎么玩》): 后期把主公压到 2-3 血, 满血满牌的主公对内奸控场和单挑都不利
+function sgs.isLordOverHealthy()
+	local lord = global_room:getLord()
+	if not lord then return false end
+	local lord_hp = lord:getHp()
+	if lord:hasSkill("huanmeng") then
+		lord_hp = (lord:getHandcardNum() + 1) / 2
+	elseif lord:hasSkill("banling") then
+		lord_hp = lord:getMark("lingtili") + lord:getMark("rentili") - 1
+	elseif lord:hasSkill("bumie") then
+		lord_hp = lord:getMaxHp()
+	end
+	if lord:hasSkill("juxian") and lord:faceUp() then lord_hp = lord_hp + 1 end
+	return lord_hp >= 4
+end
+
 function sgs.isLordInDanger()
 	local lord = global_room:getLord()
 	local lord_hp
@@ -1489,7 +1506,11 @@ function SmartAI:objectiveLevel(player)
 				else return 0
 				end
 			end
-			if player:isLord() then return -1 end
+			if player:isLord() then
+				-- 内奸控血: 主公血量偏高时主动压一压(压到 3 血左右就停, 别打死); 否则维持不打主公
+				if sgs.isLordOverHealthy() then return 1 end
+				return -1
+			end
 			--尼玛 这里的逻辑我认为问题很大
 			--应该是对象的有些技能强度过高 导致局面倾斜 所以内奸要先去攻击 --我觉得判断 很大程度应该 process就应该完成。
 			--而不是局势平衡的前提下去攻击这些对象
@@ -1515,6 +1536,8 @@ function SmartAI:objectiveLevel(player)
 			elseif player:isLord() then return -2
 			else return 5 end
 		elseif process == "loyalish" then
+			-- 内奸控血: 主忠略优且主公血量偏高时, 也会去压主公血(而非完全放过)
+			if player:isLord() and sgs.isLordOverHealthy() then return 1 end
 			if player:isLord() or target_role == "renegade" then return 0 end
 			local rebelish = (sgs.current_mode_players["loyalist"] + 1 < sgs.current_mode_players["rebel"])
 			if target_role == "loyalist" then return rebelish and 0 or 3.5
