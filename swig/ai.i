@@ -82,6 +82,7 @@ public:
     virtual const Card *askForPindian(ServerPlayer *requester, const char *reason);
     virtual Card::Suit askForSuit(const char *reason);
     virtual QString askForGeneral(const QStringList &generals);
+    virtual QString askForKingdom();
 
     virtual ServerPlayer *askForYiji(const QList<int> &cards, const char *reason, int &card_id);
     virtual void askForGuanxing(const QList<int> &cards, QList<int> &up, QList<int> &bottom, int guanxing_type);
@@ -433,6 +434,35 @@ QString LuaAI::askForGeneral(const QStringList &generals)
 
     lua_pop(L, 1);
     return TrustAI::askForGeneral(generals);
+}
+
+QString LuaAI::askForKingdom()
+{
+    if (callback == 0)
+        return TrustAI::askForKingdom();
+
+    lua_State *L = room->getLuaState();
+
+    pushCallback(L, __FUNCTION__);
+
+    int error = lua_pcall(L, 1, 1, 0);
+    if (error) {
+        const char *error_msg = lua_tostring(L, -1);
+        lua_pop(L, 1);
+        room->output(error_msg);
+        return TrustAI::askForKingdom();
+    }
+
+    if (lua_isstring(L, -1)) {
+        QString result = QString::fromUtf8(lua_tostring(L, -1));
+        lua_pop(L, 1);
+        if (!result.isEmpty())
+            return result;
+        return TrustAI::askForKingdom();
+    }
+
+    lua_pop(L, 1);
+    return TrustAI::askForKingdom();
 }
 
 ServerPlayer *LuaAI::askForYiji(const QList<int> &cards, const QString &reason, int &card_id)

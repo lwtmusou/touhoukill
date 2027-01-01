@@ -120,6 +120,7 @@ public:
     const Card *askForPindian(ServerPlayer *requester, const QString &reason) override;
     Card::Suit askForSuit(const QString &reason) override;
     QString askForGeneral(const QStringList &generals) override;
+    QString askForKingdom() override;
 
     ServerPlayer *askForYiji(const QList<int> &cards, const QString &reason, int &card_id) override;
     void askForGuanxing(const QList<int> &cards, QList<int> &up, QList<int> &bottom, int guanxing_type) override;

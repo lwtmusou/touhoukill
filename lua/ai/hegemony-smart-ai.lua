@@ -2537,6 +2537,38 @@ function SmartAI:askForSuit(reason)
 	return math.random(0, 3)
 end
 
+-- 改宗/神将 问 kingdom: 国战里选已亮/已知人数最多且不会被判定成野心家(< 半数)的势力
+function SmartAI:askForKingdom()
+	local count = {}
+	for _, k in sgs.list(sgs.Sanguosha:getKingdoms()) do
+		if k ~= "zhu" and k ~= "touhougod" then count[k] = 0 end
+	end
+	local others = self.room:getOtherPlayers(self.player)
+	for _, p in sgs.qlist(others) do
+		local k = nil
+		if not sgs.isAnjiang(p) then
+			local r = p:getRole()
+			if count[r] ~= nil then k = r end
+		else
+			local ev = self:evaluateKingdom(p)
+			if count[ev] ~= nil then k = ev end
+		end
+		if k ~= nil then count[k] = count[k] + 1 end
+	end
+	local half = math.floor(others:length() / 2)
+	local best, best_n
+	for k, v in pairs(count) do
+		if v <= half and (best == nil or v > best_n) then
+			best, best_n = k, v
+		end
+	end
+	if best ~= nil then return best end
+	for _, k in sgs.list(sgs.Sanguosha:getKingdoms()) do
+		if k ~= "zhu" and k ~= "touhougod" then return k end
+	end
+	return "wai"
+end
+
 function SmartAI:askForSkillInvoke(skill_name, data)
 	skill_name = string.gsub(skill_name, "%-", "_")
 	local invoke = sgs.ai_skill_invoke[skill_name]

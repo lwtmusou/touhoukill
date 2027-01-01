@@ -2732,6 +2732,40 @@ function SmartAI:askForGeneral(generals)
 	return best or generals[1]
 end
 
+-- askForKingdom: pick a kingdom for touhougod/zhu generals (gamestart 神将/改宗觉醒等)
+-- Prefer the most populated other kingdom among what we can see, skip the ones that would
+-- put us past the half-table careerist threshold.
+function SmartAI:askForKingdom()
+	local count = {}
+	for _, k in sgs.list(sgs.Sanguosha:getKingdoms()) do
+		if k ~= "zhu" and k ~= "touhougod" then count[k] = 0 end
+	end
+	local others = self.room:getOtherPlayers(self.player)
+	for _, p in sgs.qlist(others) do
+		local k = nil
+		local exp = sgs.ai_explicit and sgs.ai_explicit[p:objectName()]
+		if exp and exp ~= "unknown" and count[exp] ~= nil then k = exp end
+		if k == nil then
+			local r = p:getRole()
+			if count[r] ~= nil then k = r end
+		end
+		if k ~= nil then count[k] = count[k] + 1 end
+	end
+	local half = math.floor(others:length() / 2)
+	local best, best_n
+	for k, v in pairs(count) do
+		if v <= half and (best == nil or v > best_n) then
+			best, best_n = k, v
+		end
+	end
+	if best ~= nil then return best end
+	-- fallback: any standard kingdom
+	for _, k in sgs.list(sgs.Sanguosha:getKingdoms()) do
+		if k ~= "zhu" and k ~= "touhougod" then return k end
+	end
+	return "wai"
+end
+
 function SmartAI:askForSkillInvoke(skill_name, data)
 	skill_name = string.gsub(skill_name, "%-", "_")
 	local invoke = sgs.ai_skill_invoke[skill_name]
