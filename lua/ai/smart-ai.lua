@@ -1274,8 +1274,9 @@ function sgs.isLordHealthy()
 	return lord_hp > 3 or (lord_hp > 2 and sgs.getDefense(lord) > 3)
 end
 
--- 内奸控血: 主公血量偏高(接近满血)时, 内奸该主动压一压;
--- 高手经验(官方《内奸怎么玩》): 后期把主公压到 2-3 血, 满血满牌的主公对内奸控场和单挑都不利
+-- 内奸控血: 主公血量高于 1 时, 内奸可以主动压一压; 打到 1 血就收手, 绝不把主公打死
+-- (内奸胜利条件要求主公最后死, 主公提前死 = 内奸输)
+-- 官方《内奸怎么玩》: 满血满牌的主公对内奸控场和单挑都不利
 function sgs.isLordOverHealthy()
 	local lord = global_room:getLord()
 	if not lord then return false end
@@ -1288,7 +1289,7 @@ function sgs.isLordOverHealthy()
 		lord_hp = lord:getMaxHp()
 	end
 	if lord:hasSkill("juxian") and lord:faceUp() then lord_hp = lord_hp + 1 end
-	return lord_hp >= 4
+	return lord_hp > 1
 end
 
 function sgs.isLordInDanger()

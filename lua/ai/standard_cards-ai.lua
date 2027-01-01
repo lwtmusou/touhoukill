@@ -3985,6 +3985,8 @@ function SmartAI:useCardLureTiger(LureTiger, use)
 		end
 	end
 
+	players = sgs.PlayerList()
+
 	card = self:getCard("AmazingGrace")
 	if card and card:isAvailable(self.player) then
 		for _, enemy in ipairs(self.enemies) do
@@ -4006,8 +4008,24 @@ function SmartAI:useCardLureTiger(LureTiger, use)
 		end
 	end
 
-	--重铸
-	use.card = LureTiger return
+	-- 没有组合可配合时：有敌人可指定就直接对敌人用(移除其一回合=跳过他一回合, 价值极高)，
+	-- 否则不重铸(重铸会把牌堆里的调虎离山反复摸回, 无限抽牌)。
+	players = sgs.PlayerList()
+	for _, enemy in ipairs(self.enemies) do
+		if LureTiger:targetFilter(players, enemy, self.player) and self:hasTrickEffective(LureTiger, enemy, self.player) then
+			players:append(enemy)
+		end
+	end
+	if players:length() > 0 then
+		use.card = LureTiger
+		if use.to then
+			for _, p in sgs.qlist(players) do
+				use.to:append(self.room:findPlayer(p:objectName()))
+			end
+		end
+		if use.to and not use.to:isEmpty() then return end
+	end
+	return
 
 	--还有其他要用调虎的时候么？  太复杂了
 	--[[players = sgs.PlayerList()
