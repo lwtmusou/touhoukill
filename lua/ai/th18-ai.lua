@@ -276,8 +276,9 @@ end
 sgs.ai_use_value.BoxiCard = 2.5
 sgs.ai_use_priority.BoxiCard = 2.5
 sgs.ai_skill_use_func.BoxiCard = function(card, use, self)
-	local nextp = self.player:getNextAlive(1, false)
-	local lastp = self.player:getLastAlive(1, false)
+	-- getNextAlive returns a const Player*, which SPlayerList:append rejects; findPlayer maps it back to ServerPlayer*
+	local nextp = self.room:findPlayer(self.player:getNextAlive(1, false):objectName())
+	local lastp = self.room:findPlayer(self.player:getLastAlive(1, false):objectName())
 	-- pick the direction that puts more enemies later (so they pick last)
 	local function count(a, b) return a and b and 1 or 0 end
 	local cw_enemy, ccw_enemy = 0, 0
