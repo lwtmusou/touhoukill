@@ -1865,6 +1865,10 @@ Room *Server::createNewRoom()
     QString room_mode = ai_test ? AITest::instance()->roomMode() : Config.GameMode;
     if (room_mode == QLatin1String("aitest"))
         room_mode = QStringLiteral("05p"); // no scene loaded: treat it as a normal 5-player role mode
+    // A scene in a hegemony mode needs the dual-general rules even though the dialog
+    // checked the option against Config.GameMode ("aitest") rather than the scene's mode.
+    if (ai_test && isHegemonyGameMode(room_mode))
+        Config.Enable2ndGeneral = true;
 
     Room *new_room = new Room(this, room_mode);
     if (new_room->getLuaState() == nullptr) {

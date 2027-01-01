@@ -733,6 +733,15 @@ QStringList Engine::getDefaultChattingEasyTexts() const
 
 QString Engine::getSetupString() const
 {
+    // Custom test: tell the client the real mode so its UI and rules line up
+    // with the room (the room itself is created with this mode as well)
+    QString mode = Config.GameMode;
+    if (mode == "aitest") {
+        const QString real_mode = Config.value("AITest/RoomMode").toString();
+        if (!real_mode.isEmpty())
+            mode = real_mode;
+    }
+
     int timeout = Config.OperationNoLimit ? 0 : Config.OperationTimeout;
     QString flags;
     if (Config.RandomSeat)
@@ -741,7 +750,7 @@ QString Engine::getSetupString() const
         flags.append("C");
     if (Config.EnableCheat && Config.FreeChoose)
         flags.append("F");
-    if (Config.Enable2ndGeneral || isHegemonyGameMode(Config.GameMode))
+    if (Config.Enable2ndGeneral || isHegemonyGameMode(mode))
         flags.append("S");
     if (Config.EnableSame)
         flags.append("T");
@@ -752,10 +761,10 @@ QString Engine::getSetupString() const
 
     // Teammate sharing only exists in the two team modes; the flags tell every
     // client whether it should keep a teammate's hand cards and candidates.
-    if (Config.GameMode == "03_1v2" || Config.GameMode == "04_2v2") {
-        if (Config.value(QString("TeamShare/%1/Pool").arg(Config.GameMode), true).toBool())
+    if (mode == "03_1v2" || mode == "04_2v2") {
+        if (Config.value(QString("TeamShare/%1/Pool").arg(mode), true).toBool())
             flags.append("P");
-        if (Config.value(QString("TeamShare/%1/Hand").arg(Config.GameMode), true).toBool())
+        if (Config.value(QString("TeamShare/%1/Hand").arg(mode), true).toBool())
             flags.append("H");
     }
 
@@ -772,18 +781,11 @@ QString Engine::getSetupString() const
 
     QString server_name = Config.ServerName.toUtf8().toBase64();
     QStringList setup_items;
-    QString mode = Config.GameMode;
-    if (mode == "aitest") {
-        // Custom test: tell the client the real mode so the UI and rules line up
-        const QString real_mode = Config.value("AITest/RoomMode").toString();
-        if (!real_mode.isEmpty())
-            mode = real_mode;
-    }
     if (mode == "02_1v1")
         mode = mode + Config.value("1v1/Rule", "2013").toString();
     else if (mode == "06_3v3")
         mode = mode + Config.value("3v3/OfficialRule", "2013").toString();
-    setup_items << server_name << Config.GameMode << QString::number(timeout) << QString::number(Config.NullificationCountDown) << Sanguosha->getBanPackages().join("+") << flags;
+    setup_items << server_name << mode << QString::number(timeout) << QString::number(Config.NullificationCountDown) << Sanguosha->getBanPackages().join("+") << flags;
 
     return setup_items.join(":");
 }
