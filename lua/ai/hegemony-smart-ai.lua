@@ -7939,3 +7939,22 @@ sgs.ai_use_value.XinshangCard = sgs.ai_use_value.Dismantlement + 1
 sgs.ai_use_priority.XinshangCard = sgs.ai_use_priority.Dismantlement + 1
 sgs.ai_card_intention.XinshangCard = 50
 sgs.ai_skill_invoke.micai = true
+
+--[先锋] 先锋卡(PioneerCard): 弃掉先锋标记并摸牌后, 选择一名未亮全武将的角色让其亮出
+sgs.ai_skill_playerchosen.pioneer_attach = function(self, targets)
+	-- 让尚未明置的敌方（或手牌最多者）亮出来；无敌人则任意
+	local list = sgs.QList2Table(targets)
+	if #list == 0 then return nil end
+	self:sort(list, "handcard")
+	for i = #list, 1, -1 do
+		if self:isEnemy(list[i]) then return list[i] end
+	end
+	return list[#list]
+end
+sgs.ai_skill_choice.pioneer_attach = function(self, choices, data)
+	-- 明置头/副将二选一: 优先明置还没亮的那个
+	if choices:match("showhead") and choices:match("showdeputy") then
+		return "showhead"
+	end
+	return choices:split("+")[1]
+end

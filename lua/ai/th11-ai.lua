@@ -928,3 +928,12 @@ sgs.ai_skill_use["@@ZhushiOtherVS"] = function(self, prompt)
 	if dummy_use.card then return dummy_use.card:toString() end
 	return "."
 end
+
+--[埋火] 发动者选择: 摸两张 还是 回复1点体力
+sgs.ai_skill_choice.maihuo = function(self, choices, data)
+	-- 受伤且血线紧张时回复；否则摸牌
+	if self.player:isWounded() and (self:isWeak(self.player) or self.player:getLostHp() >= 2) then
+		return "recover"
+	end
+	return "draw"
+end
