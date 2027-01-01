@@ -730,6 +730,22 @@ function SmartAI:getDynamicUsePriority(card)
 			value = value - 2
 		end
 	end
+	-- 先拆后顺（社区通行牌序）：手牌同时有拆桥和顺手时，让拆桥排在顺手前。
+	-- 拆桥可当"骗无懈"的垫牌，顺手留到后面吃更大收益；无懈被拆桥换掉时顺手白赚。
+	if card:isKindOf("Dismantlement") or card:isKindOf("Snatch") then
+		local has_dismantle, has_snatch = false, false
+		for _, hand_card in sgs.qlist(self.player:getHandcards()) do
+			if hand_card:isKindOf("Dismantlement") then has_dismantle = true
+			elseif hand_card:isKindOf("Snatch") then has_snatch = true end
+		end
+		if has_dismantle and has_snatch then
+			if card:isKindOf("Dismantlement") then
+				value = value + 0.5
+			else
+				value = value - 0.5
+			end
+		end
+	end
 	if card:isKindOf("AmazingGrace") or card:isKindOf("FengrangCard") then
 		dynamic_value = 10
 		for _, player in sgs.qlist(self.room:getOtherPlayers(self.player)) do
@@ -4106,6 +4122,36 @@ function SmartAI:getTurnUse()
 				if dummy_use.card:objectName() == "Crossbow" then slashAvail = 100 self.slashAvail = slashAvail end
 				if dummy_use.card:objectName() == "VSCrossbow" then slashAvail = slashAvail + 3 self.slashAvail = slashAvail end
 				table.insert(turnUse, dummy_use.card)
+			end
+		end
+	end
+
+	-- 先拆后顺的串行保护：手牌同时有拆桥和顺手时，若拆桥这一轮没有可拆目标
+	--（useCardDismantlement 的 dummy_use 为空），而顺手有目标，就把拆桥从本轮出牌列表里去掉，
+	-- 让顺手先出（否则拆桥卡在顺手前，顺手这轮就被拖到后面）。
+	if #turnUse > 1 then
+		local has_dismantle, has_snatch = false, false
+		for _, c in ipairs(turnUse) do
+			if c:isKindOf("Dismantlement") then has_dismantle = true
+			elseif c:isKindOf("Snatch") then has_snatch = true end
+		end
+		if has_dismantle and has_snatch then
+			local dismantle_has_target, snatch_has_target = false, false
+			for _, c in ipairs(turnUse) do
+				if c:isKindOf("Dismantlement") then
+					local dummy = { isDummy = true }
+					self:useCardDismantlement(c, dummy)
+					if dummy.card then dismantle_has_target = true end
+				elseif c:isKindOf("Snatch") then
+					local dummy = { isDummy = true }
+					self:useCardSnatch(c, dummy)
+					if dummy.card then snatch_has_target = true end
+				end
+			end
+			if not dismantle_has_target and snatch_has_target then
+				for i = #turnUse, 1, -1 do
+					if turnUse[i]:isKindOf("Dismantlement") then table.remove(turnUse, i) end
+				end
 			end
 		end
 	end
