@@ -26,37 +26,126 @@ sgs.ai_skill_discard.shanxing = function(self)
 end
 
 -- 灵守: 结束阶段开始时，你可以观看一名其他角色的手牌并展示其中一张牌，令其选择将此牌和其装备区里所有同花色的牌当【杀】使用或重铸之。
--- 思路：找个牌最多的拆个桃子啥的
+-- 思路：
+--   1) 优先从队友里选；队友里有"用【杀】有增强效果"的技能则优先：双刃(多目标)/斩妄(伤害+1或弃牌)/
+--      怪力(杀被闪仍生效)/薄命(残血伤害+2)/地阵(杀后判定控牌)/暗刃(黑杀压制)/迷踪(判红后杀无次数限制)。
+--   2) 若队友都定不下来，才退到敌人：只挑攻击范围内打不到【袿姬的队友】的敌人，且该敌人要有手牌。
+--   3) 选择展示哪张手牌：优先在手牌里挑保留价值低的；并尽量避开目标装备区里已有花色的牌
+--      （这样不会连累目标装备区里同花色的装备一起被转化成杀/重铸）。
+--      若无法避免，则优先挑「与目标装备区里价值最低的装备同花色」的手牌。
+--   4) 敌人档（队友都没手牌）：优先挑价值高、且与目标装备区里价值最高装备同花色的手牌。
 sgs.ai_skill_playerchosen.lingshou = function(self, targets)
-	local n = {}
+	local friends, enemies = {}, {}
 	for _, p in sgs.qlist(targets) do
-		if self:isEnemy(p) then table.insert(n, p) end
+		if self:isFriend(p) then
+			table.insert(friends, p)
+		elseif self:isEnemy(p) then
+			table.insert(enemies, p)
+		end
 	end
 
-	if #n == 0 then return nil end
-
-	local mostp =1
-	for _, p in ipairs(n) do
-		if p:getHandcardNum() > n[mostp]:getHandcardNum() then mostp = _ end
+	-- 1) 队友档：拥有"用杀增强"技能的队友优先
+	local slash_benefit_skills = { "shuangren", "zhanwang", "guaili", "boming", "dizhen", "yinren", "mizong" }
+	local friend_slash_benefit, friend_handcard = {}, {}
+	for _, p in ipairs(friends) do
+		if not p:isKongcheng() then
+			local benefit = false
+			for _, s in ipairs(slash_benefit_skills) do
+				if p:hasSkill(s) then
+					benefit = true
+					break
+				end
+			end
+			if benefit then
+				table.insert(friend_slash_benefit, p)
+			else
+				table.insert(friend_handcard, p)
+			end
+		end
+	end
+	local chosen
+	if #friend_slash_benefit > 0 then
+		self:sort(friend_slash_benefit, "defense")
+		chosen = friend_slash_benefit[#friend_slash_benefit]
+	elseif #friend_handcard > 0 then
+		self:sort(friend_handcard, "defense")
+		chosen = friend_handcard[#friend_handcard]
+	end
+	if chosen then
+		self.player:setTag("lingshou_target", sgs.QVariant(chosen))
+		return chosen
 	end
 
-	return n[mostp]
+	-- 2) 敌人档：队友都没有手牌时，只对攻击范围打不到袿姬队友的敌人发动
+	for _, p in ipairs(enemies) do
+		if not p:isKongcheng() then
+			local can_reach_friend = false
+			for _, f in ipairs(self.friends) do
+				if p:inMyAttackRange(f) then
+					can_reach_friend = true
+					break
+				end
+			end
+			if not can_reach_friend then
+				self.player:setTag("lingshou_target", sgs.QVariant(p))
+				return p
+			end
+		end
+	end
+	return nil
 end
 sgs.ai_playerchosen_intention.lingshou = 50
+-- 选哪张手牌展示
 sgs.ai_skill_askforag.lingshou = function(self, ids)
 	local cards = {}
+	local suit_count = {}
+	local suit_value = {}
 	for _, id in ipairs(ids) do
-		table.insert(cards, sgs.Sanguosha:getCard(id))
+		local c = sgs.Sanguosha:getCard(id)
+		table.insert(cards, c)
 	end
-
+	if #cards == 0 then return nil end
+	local owner = self.player:getTag("lingshou_target"):toPlayer()
+	if not owner then
+		owner = self.room:getCurrent()
+	end
+	-- 目标装备区里的花色与价值
+	for _, e in sgs.qlist(owner:getEquips()) do
+		local s = e:getSuitString()
+		suit_count[s] = (suit_count[s] or 0) + 1
+		local v = self:getUseValue(e)
+		if not suit_value[s] or v > suit_value[s] then suit_value[s] = v end
+	end
+	-- 敌人档：优先选价值高、且与目标装备区里价值最高装备同花色
+	if self:isEnemy(owner) then
+		local best, best_v
+		for _, c in ipairs(cards) do
+			local v = self:getUseValue(c)
+			if suit_count[c:getSuitString()] and self:getUseValue(c) > 0 then v = v + suit_value[c:getSuitString()] end
+			if not best_v or v > best_v then best, best_v = c, v end
+		end
+		if best then return best:getId() end
+	end
+	-- 队友档：优先价值低，并避开目标装备区已有花色
 	self:sortByKeepValue(cards)
-	return cards[#cards]:getId()
+	local avoiding = {}
+	for _, c in ipairs(cards) do
+		if not suit_count[c:getSuitString()] then table.insert(avoiding, c) end
+	end
+	if #avoiding > 0 then return avoiding[1]:getId() end
+	-- 不可避免：优先与目标装备区里价值最低的装备同花色
+	local min_suit, min_v
+	for s, v in pairs(suit_value) do
+		if not min_v or v < min_v then min_suit, min_v = s, v end
+	end
+	for _, c in ipairs(cards) do
+		if c:getSuitString() == min_suit then return c:getId() end
+	end
+	return cards[1]:getId()
 end
--- 用默认的使用杀算法选择目标杀
--- 拆白银狮子回血
--- 如果牌 > 2张，重铸可能更赚？
+-- 被展示牌的角色决定：把展示牌+同花色装备当【杀】用，或重铸
+-- 用默认的使用杀算法选择目标杀；拆白银狮子回血；如果牌 > 2张，重铸可能更赚？
 sgs.ai_skill_use["@@LingshouOtherVS"] = function(self)
---	local idstrings = string.split(self.player:property("lingshouSelected"):toString(), "+")
 	local id = tonumber(self.player:property("lingshouSelected"):toString())
 	local ids = {id}
 	local originalCard = sgs.Sanguosha:getCard(id)
@@ -760,6 +849,10 @@ sgs.ai_skill_playerchosen.duozhi = function(self, targets)
 	end
 end
 
+-- 夺志选人: 选敌人(使其摸牌后禁止其闪)或友方, 按"偏敌意/友好"记录
+sgs.ai_playerchosen_intention.duozhi = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
 -- 【领军】当你于一个回合内使用的第一张【杀】结算完毕后，你可以选择此牌的一个目标，令攻击范围内有其的其他角色各选择是否将一张基本牌当【杀】对其使用（除其外的角色不是合法目标），然后若此次被以此法转化的牌均是【杀】，你视为对其使用【杀】。
 -- 只要不是杀队友无脑发动，目标的对手手牌中有杀的话用杀当杀，没杀的话看剩余目标数和目标血量手牌数决定是否用其他牌（除桃外）当杀，目标的队友不响应
 
@@ -772,6 +865,10 @@ sgs.ai_skill_playerchosen.lingjun = function(self, targets)
 	if #ts == 0 then return nil end
 	self:sortEnemies(ts)
 	return ts[1]
+end
+-- 领军选人: 只杀敌人, 选敌人为偏敌意
+sgs.ai_playerchosen_intention.lingjun = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
 end
 
 sgs.ai_skill_use["@@LingjunOtherVS"] = function(self)
@@ -977,6 +1074,10 @@ sgs.ai_skill_use["@@yucan-card1!"] = function(self, prompt)
 	return table.concat(names, "+")
 end
 sgs.ai_skill_invoke.huiran = true
+-- 秽染选人: 选敌人为偏敌意, 选友方为偏友好
+sgs.ai_playerchosen_intention.huiran = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
 sgs.ai_skill_playerchosen.huiran = function(self, targets)
 	local list = sgs.QList2Table(targets)
 	if #list == 0 then return nil end

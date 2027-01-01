@@ -31,15 +31,11 @@ sgs.ai_skill_playerchosen.sidou = function(self, targets)
 		return nil
     end
 
+	-- 优先帮队友拆掉身上的负面延时锦囊(乐/兵粮), 其次拆敌人的装备
 	local wizard=self:invokeTouhouJudge()
 	for _,p in sgs.qlist(targets) do
-		if not wizard and p:containsTrick("lightning") then
+		if self:isFriend(p) and (p:containsTrick("indulgence") or p:containsTrick("supply_shortage")) then
 			return p
-		end
-		if self:isFriend(p) then
-			if p:containsTrick("indulgence") or p:containsTrick("supply_shortage") then
-				return p
-			end
 		end
 	end
 	for _,p in sgs.qlist(targets) do
@@ -47,7 +43,17 @@ sgs.ai_skill_playerchosen.sidou = function(self, targets)
 			return p
 		end
 	end
+	for _,p in sgs.qlist(targets) do
+		if not wizard and p:containsTrick("lightning") then
+			return p
+		end
+	end
 	return nil
+end
+
+-- 死斗意图: 弃敌人装备/正面延时锦囊 -> 偏敌意; 帮队友拆负面延时锦囊 -> 偏友好(动态)
+sgs.ai_playerchosen_intention.sidou = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
 end
 sgs.ai_skill_cardchosen.sidou = function(self, who, flags)
 	local wizard=self:invokeTouhouJudge()
@@ -250,14 +256,25 @@ sgs.ai_skill_use["@@liexi"] = function(self, prompt)
 	return "."
 end
 
+
+-- 意图: 裂隙/梦违(替目标接杀)偏友好; 忧乐偏友好; 药理随牌走
+sgs.ai_playerchosen_intention.liexi = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
+sgs.ai_playerchosen_intention.mengwei = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
+sgs.ai_playerchosen_intention.youle = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.yaolibasic = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
 sgs.ai_skill_playerchosen.liexi = function(self, targets)
 	local use = self.room:getTag("liexi_extra"):toCardUse()
 	for _,p in sgs.qlist(targets) do
-		if self:isFriend(p) then
-			if not self:slashIsEffective(use.card, p, use.from) then
-			return true
-			end
-			if getCardsNum("Jink", p, self.player) > 0  then return p end
+		if self:isFriend(p) and not self:slashIsEffective(use.card, p, use.from) then
+			return p
 		end
 	end
 	return targets:first()

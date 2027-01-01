@@ -951,6 +951,14 @@ function SmartAI:canDubi()
 	return true
 end
 
+
+-- 意图: 泛读/独避 选敌人偏敌意、选友方偏友好
+sgs.ai_playerchosen_intention.fandu = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.dubi = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
 sgs.ai_skill_playerchosen.dubi = function(self, targets)
 	local card=self.player:getTag("dubi_use"):toCardUse().card
 

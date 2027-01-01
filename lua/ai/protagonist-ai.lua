@@ -50,6 +50,9 @@ sgs.ai_skill_playerchosen.tuizhi_hegemony = function(self, targets)
 	return nil
 end
 
+sgs.ai_playerchosen_intention.tuizhi_hegemony = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
 sgs.ai_cardneed.tuizhi_hegemony = function(to, card, self)
 	return card:getSuit() == sgs.Card_Heart
 end
@@ -404,6 +407,16 @@ function jiezou_skill.getTurnUseCard(self)
 	end
 	local card = spade or other
 	if not card then return nil end
+	-- a non-spade jiezou ends the play phase, so only offer it when no enemy has a spade equip to steal
+	if card:getSuit() ~= sgs.Card_Spade then
+		for _, p in sgs.qlist(self.room:getOtherPlayers(self.player)) do
+			if self:isEnemy(p) then
+				for _, equip in sgs.qlist(p:getEquips()) do
+					if equip:getSuit() == sgs.Card_Spade then return nil end
+				end
+			end
+		end
+	end
 	local suit = card:getSuitString()
 	local number = card:getNumberString()
 	local card_id = card:getEffectiveId()
@@ -548,6 +561,9 @@ sgs.ai_skill_playerchosen.baoyi = function(self, targets)
 	return nil
 end
 
+sgs.ai_playerchosen_intention.baoyi = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
 sgs.ai_cardneed.baoyi = function(to, card, self)
 	return  card:isKindOf("EquipCard")
 end

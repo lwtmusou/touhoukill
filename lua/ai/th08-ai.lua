@@ -456,6 +456,20 @@ sgs.ai_skill_invoke.xushi =function(self,data)
 end
 
 --只指定一个？
+
+-- 意图: 虚史/牢笼/虫群/创史 按选中的对象动态定方向
+sgs.ai_playerchosen_intention.xushi = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
+sgs.ai_playerchosen_intention.laolong = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
+sgs.ai_playerchosen_intention.chongqun_hegemony = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.chuangshi = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
 sgs.ai_skill_playerchosen.xushi = function(self, targets)
 	local use=self.player:getTag("xushi_use"):toCardUse()
     for _,p in sgs.qlist(targets) do

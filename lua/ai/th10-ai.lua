@@ -166,6 +166,14 @@ sgs.ai_cardneed.bushu = function(to, card, self)
 end
 
 --[传承]
+
+-- 意图: 传承/传承(国战) 把牌/技能给友方 -> 偏友好(动态)
+sgs.ai_playerchosen_intention.chuancheng = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
+sgs.ai_playerchosen_intention.chuancheng_hegmony = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
 sgs.ai_skill_playerchosen.chuancheng = function(self,targets)
 	local target_table =sgs.QList2Table(targets)
 	if #target_table==0 then return false end

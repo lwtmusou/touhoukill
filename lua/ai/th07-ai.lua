@@ -8,6 +8,11 @@ sgs.ai_skill_playerchosen.sidie = function(self, targets)
 	return nil
 end
 
+-- 死蝶意图: 选敌人偏敌意
+sgs.ai_playerchosen_intention.sidie = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+
 --[役灵]
 sgs.ai_skill_invoke.yiling = function(self, data)
 	local current = self.room:getCurrent()

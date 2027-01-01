@@ -52,6 +52,10 @@ sgs.ai_skill_playerchosen.simao = function(self, targets)
 	if friend then return friend end
 	return list[#list]
 end
+-- 司贸选起点: 选友方/末位是为了让敌人后手拿牌, 对选定的人的意图按"偏友方"记录
+sgs.ai_playerchosen_intention.simao = function(self, from, to)
+	sgs.updateIntention(from, to, self:isFriend(to) and -30 or 10)
+end
 -- 被司贸要求弃牌: 给最便宜的牌
 sgs.ai_skill_cardask["simao-discard1"] = function(self)
 	local cards = sgs.QList2Table(self.player:getCards("hes"))
@@ -235,6 +239,10 @@ sgs.ai_skill_playerchosen.zuanying = function(self, targets)
 		if self:isFriend(p) then return p end
 	end
 	return list[#list]
+end
+-- 钻营选目标: 对敌人选其是为了让其摸牌后抢劫(偏敌意), 对友方则偏友好
+sgs.ai_playerchosen_intention.zuanying = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 40 or -30)
 end
 sgs.ai_skill_choice.zuanying = function(self, choices, data)
 	local target = data:toPlayer()
@@ -457,9 +465,26 @@ sgs.ai_skill_choice.shuzhu = function(self, choices, data)
 end
 
 -- ===== 豪德寺三花 =====
---[次招] 其他角色出牌阶段开始时，可将一张牌交给其，令其选择：1.摸一张牌，与其他人距离+2；2.弃一张牌，与其他人距离-1
-sgs.ai_skill_invoke.cizhao = true
--- 次招: 被给牌方选择“弃 1 张牌(距离-1)”而不是“摸 1 张(距离+2)”——AI 已通过 choice 选了 discard 才会到这
+--[次招] only invoke for an ally; with 2+ hand cards always invoke, with our last hand card only
+-- invoke when that ally cannot reach any enemy
+local cizhao_can_reach_enemy = function(self, target)
+	for _, p in sgs.qlist(self.room:getAlivePlayers()) do
+		if p ~= target and self:isEnemy(p) then
+			if target:distanceTo(p) <= target:getAttackRange() then return true end
+		end
+	end
+	return false
+end
+sgs.ai_skill_invoke.cizhao = function(self, data)
+	local target = data and data:toPlayer()
+	if not target then return false end
+	if not self:isFriend(target) then return false end
+	if self.player:getHandcardNum() <= 1 then
+		return not cizhao_can_reach_enemy(self, target)
+	end
+	return true
+end
+-- target picks discard(distance -1) over draw(distance +2); invoked only after ai_skill_choice chose discard
 sgs.ai_skill_discard.cizhao2 = function(self, discard_num)
 	local cards = sgs.QList2Table(self.player:getCards("hes"))
 	if #cards == 0 then return {} end
@@ -468,14 +493,26 @@ sgs.ai_skill_discard.cizhao2 = function(self, discard_num)
 	for i = 1, math.min(discard_num, #cards) do out[#out + 1] = cards[i]:getId() end
 	return out
 end
+-- give one card (askForExchange reason="cizhao1"): pick the low-value card that leaves our remaining hand in one color
 sgs.ai_skill_discard.cizhao1 = function(self, discard_num)
-	-- askForExchange(reason cizhao1) 给一张牌: 给最便宜的
 	local cards = sgs.QList2Table(self.player:getCards("hes"))
 	if #cards == 0 then return {} end
 	self:sortByKeepValue(cards)
-	local out = {}
-	for i = 1, math.min(discard_num, #cards) do out[#out + 1] = cards[i]:getId() end
-	return out
+	if #cards == 1 then return { cards[1]:getId() } end
+	for _, c in ipairs(cards) do
+		local seen, color = false, nil
+		local ok = true
+		for _, other in ipairs(cards) do
+			if other:getId() ~= c:getId() then
+				local col = other:isRed()
+				if color == nil then color = col
+				elseif color ~= col then ok = false break end
+				seen = true
+			end
+		end
+		if seen and ok then return { c:getId() } end
+	end
+	return { cards[1]:getId() }
 end
 -- 次招接受方(被给牌的角色)的选择: 1) draw=摸1, 本回合与他人距离+2; 2) discard=弃1, 本回合与他人距离-1
 sgs.ai_skill_choice.cizhao = function(self, choices, data)
@@ -520,3 +557,24 @@ sgs.ai_view_as.danran = function(card, player, card_place, class_name)
 end
 
 -- ===== 菅牧典 钻营 由前文已写 =====
+-- 司贸/掘珠/博戏/铸玉 卡牌的意图(使用者对目标): 对敌人用为偏敌意, 对队友/自己用为偏友好
+sgs.ai_card_intention.SimaoCard = function(self, card, from, tos)
+	for _, to in ipairs(tos) do
+		sgs.updateIntention(from, to, self:isEnemy(to) and 10 or -10)
+	end
+end
+sgs.ai_card_intention.JuezhuCard = function(self, card, from, tos)
+	for _, to in ipairs(tos) do
+		sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -10)
+	end
+end
+sgs.ai_card_intention.BoxiCard = function(self, card, from, tos)
+	for _, to in ipairs(tos) do
+		sgs.updateIntention(from, to, self:isEnemy(to) and 10 or -10)
+	end
+end
+sgs.ai_card_intention.ZhuyuSlashCard = function(self, card, from, tos)
+	for _, to in ipairs(tos) do
+		sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -10)
+	end
+end

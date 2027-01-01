@@ -92,7 +92,7 @@ end
 
 sgs.ai_skill_invoke.skltkexue =  true
 
---[命运]
+--[命运] 蕾米莉亚
 -- judge:isGood(card) tells whether the card gives a good result for judge.who
 local mingyun_wants_good = function(self, who)
 	if self:isFriend(who) then return true end
@@ -855,6 +855,9 @@ sgs.ai_skill_playerchosen.zhenye_hegemony = function(self, targets)
 		end
 	end
 	return nil
+end
+sgs.ai_playerchosen_intention.zhenye_hegemony = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -30)
 end
 
 --[暗域]

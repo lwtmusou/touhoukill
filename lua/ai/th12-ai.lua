@@ -506,6 +506,14 @@ sgs.ai_skill_invoke.rudao = function(self)
 end
 
 -- 挥摧: 结束阶段开始时，若你于此回合内没有造成过伤害，你可以弃置你攻击范围内一名角色装备区或判定区里的一张牌。 
+
+-- 意图: 挥摧主方向偏敌意(拆敌人装备/正面延时), 帮队友拆负面延时偏友好; 理智(国战)随关系
+sgs.ai_playerchosen_intention.huicui = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.lizhi_hegemony = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
 sgs.ai_skill_playerchosen.huicui = function(self, targets)
 	local enemies = {}
 	for _, t in sgs.qlist(targets) do

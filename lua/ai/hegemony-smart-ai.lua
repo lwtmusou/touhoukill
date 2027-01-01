@@ -7796,7 +7796,6 @@ for _, aextension in ipairs(sgs.Sanguosha:getExtensions()) do
 	end
 
 end
-
 -- ================= 国战通用技能 AI（hegemonyGeneral 缺项） =================
 
 --[敕令 国] 当一名其他角色获得你的牌后，你可以令其使用其中的一张牌
@@ -7836,6 +7835,7 @@ sgs.ai_skill_use["@@xushi_hegemony"] = function(self, prompt)
 		end
 	end
 	if not target then return "." end
+	sgs.updateIntention(self.player, target, self:isEnemy(target) and 30 or -20)
 	return "@XushiHegemonyCard=" .. cards[1]:getEffectiveId() .. "->" .. target:objectName()
 end
 
@@ -7852,6 +7852,9 @@ sgs.ai_skill_playerchosen.chuancheng_hegemony = function(self, targets)
 		end
 	end
 	return best or list[1]
+end
+sgs.ai_playerchosen_intention.chuancheng_hegemony = function(self, from, to)
+	sgs.updateIntention(from, to, self:isFriend(to) and -30 or 10)
 end
 
 --[乱影 国] 每阶段限一次: 其他角色使用/打出基本牌时, 可交一张同色"境界"令此牌无效
@@ -7950,6 +7953,9 @@ sgs.ai_skill_playerchosen.pioneer_attach = function(self, targets)
 		if self:isEnemy(list[i]) then return list[i] end
 	end
 	return list[#list]
+end
+sgs.ai_playerchosen_intention.pioneer_attach = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
 end
 sgs.ai_skill_choice.pioneer_attach = function(self, choices, data)
 	-- 明置头/副将二选一: 优先明置还没亮的那个

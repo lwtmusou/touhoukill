@@ -926,6 +926,25 @@ end
 
 sgs.ai_playerchosen_intention.chuixue = 50
 
+-- 画话选人(选择展示人): 对友方为偏友好, 对敌人为偏敌意
+sgs.ai_playerchosen_intention.xihua = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
+-- 相地给牌/移牌选人: 选友方(给牌/受益)偏友好, 选敌人偏敌意
+sgs.ai_playerchosen_intention.xiangdi_give = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -30)
+end
+sgs.ai_playerchosen_intention.xiangdi_movefrom = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
+sgs.ai_playerchosen_intention.xiangdi_moveto = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
+-- 分类(国战)选人: 选敌人为偏敌意
+sgs.ai_playerchosen_intention.fenlei_hegemony = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+
 --[无寿]
 --sgs.ai_card_intention.Slash
 --sgs.ai_armor_value.EightDiagram

@@ -119,13 +119,20 @@ sgs.ai_skill_use_func.LeitingCard = function(card, use, self)
 end
 sgs.ai_skill_playerchosen.leiting = function(self, targets)
 	local slash = sgs.cloneCard("thunder_slash")
-	for _,p in pairs (self.enemies) do
-		if self.player:inMyAttackRange(p) and
-			self.player:canSlash(p, slash, true) then
-			return p
+	local list = sgs.QList2Table(targets)
+	local cand = {}
+	for _, p in ipairs(list) do
+		if self:isEnemy(p) and self.player:inMyAttackRange(p) and self.player:canSlash(p, slash, true) then
+			if not self.room:isProhibited(self.player, p, slash) and self:damageIsEffective(p, sgs.DamageStruct_Thunder, self.player) then
+				table.insert(cand, p)
+			end
 		end
 	end
-	return targets:first()
+	if #cand > 0 then
+		self:sort(cand, "defense")
+		return cand[1]
+	end
+	return list[1]
 end
 sgs.ai_skill_cardask["@leiting"] = function(self, data)
 	local temp =self.player:getTag("temp_leiting"):toInt()
@@ -535,6 +542,26 @@ end
 sgs.ai_skill_invoke.duobao = false
 sgs.ai_skill_playerchosen.duobao = function(self, targets)
 	return self:findPlayerToDiscard("ej", true, false, targets) -- 摆
+end
+
+-- 意图: 选敌人记偏敌意, 选友方/自己记偏友好(动态)
+sgs.ai_playerchosen_intention.leiting = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.guizha = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.yuyin = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.wuchang = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.canxiang = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.duobao = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
 end
 sgs.ai_skill_cardask["@duobao-give"] = function(self)
 	return sgs.QList2Table(self.player:getEquips())[1]:toString() -- 摆

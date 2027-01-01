@@ -615,6 +615,10 @@ sgs.ai_skill_playerchosen.tuizhi = function(self, targets)
 	end
 	return nil
 end
+-- 退治选人: 选敌人为偏敌意
+sgs.ai_playerchosen_intention.tuizhi = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
 sgs.ai_cardneed.tuizhi = function(to, card, self)
 	return card:getSuit() == sgs.Card_Heart
 end
@@ -832,13 +836,13 @@ sgs.ai_choicemade_filter.cardResponded["@qinlue-discard"] = function(self, playe
 end
 
 
---[侵略] 补 invoke 钩子：仅当目标是敌人且能弃得起时才发动（@qinlue-discard 已处理选牌）
+--[侵略] 只对敌人发动（对队友不发动；对队友的价值不如对敌人）
 -- 说明: Qinlue::cost 走 room->askForCard("Slash,Weapon", "@qinlue-discard:<current>", ...)
---      若 AI 认为不该发动，直接返回 "." 即可（@qinlue-discard 里已判断 isEnemy）
+--      current 为即将进入出牌阶段的角色；不是敌人（含队友）就返回 "." 不发动
 sgs.ai_skill_cardask["@qinlue-discard"] = function(self, data)
 	local current = data:toPlayer()
 
-	if not self:isEnemy(current)  then return "." end
+	if not current or not self:isEnemy(current) then return "." end
 	local cards={}
 
 	for _,c in sgs.qlist(self.player:getCards("hes")) do
@@ -914,6 +918,10 @@ sgs.ai_skill_playerchosen.renge = function(self, targets)
 		end
 	end
 	return best
+end
+-- 人格选人: 给友方赋权"朝我"偏友好
+sgs.ai_playerchosen_intention.renge = function(self, from, to)
+	sgs.updateIntention(from, to, -20)
 end
 --[自我] turning off all own skills for a whole turn is almost always a loss,
 -- unless we are in danger and losing skills this turn is less harmful than dying
@@ -1113,6 +1121,10 @@ sgs.ai_skill_playerchosen.hongfo = function(self, targets)
 		end
 	end
 	return targets:first()
+end
+-- 弘佛选人: 给友方为偏友好, 否则偏中立
+sgs.ai_playerchosen_intention.hongfo = function(self, from, to)
+	sgs.updateIntention(from, to, self:isFriend(to) and -30 or 10)
 end
 
 --[君威]
@@ -1577,6 +1589,10 @@ sgs.ai_skill_playerchosen.chongneng = function(self, targets)
 	end
 	return target_list[1]
 end
+-- 充能选人: 取消目标时选友方(偏友好), 否则选敌人(偏敌意)
+sgs.ai_playerchosen_intention.chongneng = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
 sgs.ai_skill_choice.chongneng = function(self, choices, data)
 	local opts = choices:split("+")
 	for _, opt in ipairs(opts) do
@@ -1743,6 +1759,10 @@ sgs.ai_skill_playerchosen.xianji = function(self, targets)
 		if target_num > 0 then return p end
 	end
 	return nil
+end
+-- 献祭选人: 选敌人为偏敌意, 选友方为偏友好
+sgs.ai_playerchosen_intention.xianji = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
 end
 
 sgs.ai_skill_choice.xianji= function(self, choices, data)
@@ -2034,3 +2054,9 @@ end
 
 --神 洩矢诹访子
 --[神化] 锁定技: 结束阶段选择失去1点体力上限或弃所有信仰 —— 已有 ai_skill_invoke.shenhua_discardmark=true
+-- 暗云/贤石 相关卡牌的意图(使用者对目标): 对敌人用为偏敌意, 对队友/自己用为偏友好
+sgs.ai_card_intention.XianshiCard = function(self, card, from, tos)
+	for _, to in ipairs(tos) do
+		sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -10)
+	end
+end

@@ -885,6 +885,17 @@ end
 --[烛事] 主公技: 你的出牌阶段弃牌阶段弃牌时，可令同阵营武将(3技能之一)中获得你弃牌的角色使用此牌或获得之
 -- 流程: askForPlayerChosen(觉, 同盟 "dld" 武将, "zhushi", "@zhushi-select") → 该武将 askForAG(ids, "zhushi")
 --      → 以本阶段弃置的一张牌当技能牌使用("@@ZhushiOtherVS")或直接获得
+
+-- 意图: 传染/热病 选敌人偏敌意、选其他偏友好; 嘱事(给牌)偏友好
+sgs.ai_playerchosen_intention.chuanran = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.rebing = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
+sgs.ai_playerchosen_intention.zhushi = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
 sgs.ai_skill_playerchosen.zhushi = function(self, targets)
 	-- 让手牌最少/最需要牌的同阵营武将拿牌
 	local list = sgs.QList2Table(targets)

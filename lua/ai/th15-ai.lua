@@ -29,6 +29,10 @@ sgs.ai_skill_playerchosen.xiahui = function(self,targets)
 	end
 	return nil
 end
+-- 下回选人(展示/取牌): 对敌人为偏敌意, 对自己/友方为偏友好
+sgs.ai_playerchosen_intention.xiahui = function(self, from, to)
+	sgs.updateIntention(from, to, to == from and -20 or (self:isEnemy(to) and 30 or -20))
+end
 sgs.ai_skill_cardchosen.xiahui = function(self, who, flags)
 	if self.player:objectName() == who:objectName() then
 		local card = getChunhuaCard(self.player)
@@ -199,11 +203,29 @@ end
 local shehuo_use_counter = function(self, target, mode)
 	-- mode "basic": incoming card is a NDTrick -> counter with Slash family;
 	-- mode "trick": incoming card is a Slash -> counter with non-Nullification trick
+	-- when a trick is used to counter, prefer a Slash card as the counter (higher priority)
 	local counter_trick = (mode == "trick")
 	local counter_basic = (mode == "basic")
 	local cards = self:getCards("sqchuangshi", "hs")
 	local equip_cards = {}
+	local slash_cards = {}
 	for _, c in ipairs(cards) do
+		if c:getTypeId() == sgs.Card_TypeBasic and c:isKindOf("Slash") then
+			table.insert(slash_cards, c)
+		end
+		if c:getTypeId() == sgs.Card_TypeEquip then
+			table.insert(equip_cards, c)
+		end
+	end
+	local counter_order = cards
+	if counter_trick then
+		counter_order = {}
+		for _, c in ipairs(slash_cards) do table.insert(counter_order, c) end
+		for _, c in ipairs(cards) do
+			if not (c:getTypeId() == sgs.Card_TypeBasic and c:isKindOf("Slash")) then table.insert(counter_order, c) end
+		end
+	end
+	for _, c in ipairs(counter_order) do
 		local dummy_use
 		if counter_trick and c:getTypeId() == sgs.Card_TypeTrick and not c:isKindOf("Nullification") then
 			dummy_use = { isDummy = true, to = sgs.SPlayerList() }
@@ -211,8 +233,9 @@ local shehuo_use_counter = function(self, target, mode)
 		elseif counter_basic and c:getTypeId() == sgs.Card_TypeBasic and c:isKindOf("Slash") then
 			dummy_use = { isDummy = true, to = sgs.SPlayerList() }
 			self:useBasicCard(c, dummy_use)
-		elseif c:getTypeId() == sgs.Card_TypeEquip then
-			table.insert(equip_cards, c)
+		elseif counter_trick and c:getTypeId() == sgs.Card_TypeBasic and c:isKindOf("Slash") then
+			dummy_use = { isDummy = true, to = sgs.SPlayerList() }
+			self:useBasicCard(c, dummy_use)
 		end
 		if dummy_use and dummy_use.card and dummy_use.to and not dummy_use.to:isEmpty() then
 			local names = {}

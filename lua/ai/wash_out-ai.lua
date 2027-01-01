@@ -145,6 +145,11 @@ sgs.ai_skill_invoke.Pagoda = function(self,data)
 	return false
 end
 
+
+-- 光学迷彩意图: 选敌人偏敌意
+sgs.ai_playerchosen_intention.Camouflage = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
 sgs.ai_skill_playerchosen.Camouflage = function(self, targets)
 	local e, f, s = {}, {}
 	-- shenbao

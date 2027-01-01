@@ -2340,20 +2340,6 @@ function SmartAI:useCardSnatchOrDismantlement(card, use)
 	local isDiscard = (not card:isKindOf("Snatch"))
 	local name = card:objectName()
 	local using_2013 = (name == "dismantlement") and self.room:getMode() == "02_1v1" and sgs.GetConfig("1v1/Rule", "Classical") ~= "Classical"
-	local is_jiezou = (card:getSkillName() == "jiezou")
-	-- only a spade jiezou needs to protect the play phase; a non-spade jiezou is
-	-- already scheduled last and terminates the play phase anyway
-	local jiezou_spade = is_jiezou and card:getSuit() == sgs.Card_Spade
-	local jiezou_risky = function(player, cardid)
-		if not jiezou_spade then return false end
-		local chosen = sgs.Sanguosha:getCard(cardid)
-		if chosen:getSuit() ~= sgs.Card_Spade then return false end
-		for _, equip in sgs.qlist(player:getEquips()) do
-			if equip:getEffectiveId() == cardid then return true end
-		end
-		return false
-	end
-
 	local players = self.room:getOtherPlayers(self.player)
 	local tricks
 	local usecard = false
@@ -2362,7 +2348,6 @@ function SmartAI:useCardSnatchOrDismantlement(card, use)
 	local targets_num = (1 + sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_ExtraTarget, self.player, card))
 
 	local addTarget = function(player, cardid)
-		if jiezou_risky(player, cardid) then return end
 		if not table.contains(targets, player:objectName())
 			and (not use.current_targets or not table.contains(use.current_targets, player:objectName())) then
 			if not usecard then
@@ -2593,17 +2578,7 @@ function SmartAI:useCardSnatchOrDismantlement(card, use)
 			local equips = enemy:getEquips()
 			if not enemy:isNude() and self:hasTrickEffective(card, enemy) and not self:doNotDiscard(enemy, "hes") then
 				local cardchosen
-				if jiezou_spade then
-					local safe_equips = {}
-					for _, equip in sgs.qlist(equips) do
-						if equip:getSuit() ~= sgs.Card_Spade then table.insert(safe_equips, equip) end
-					end
-					if #safe_equips > 0 and not self:doNotDiscard(enemy, "e") then
-						cardchosen = safe_equips[math.random(1, #safe_equips)]:getEffectiveId()
-					elseif not enemy:isKongcheng() and not self:doNotDiscard(enemy, "hs") then
-						cardchosen = self:getCardRandomly(enemy, "hs")
-					end
-				elseif not equips:isEmpty() and not self:doNotDiscard(enemy, "e") then
+				if not equips:isEmpty() and not self:doNotDiscard(enemy, "e") then
 					cardchosen = self:getCardRandomly(enemy, "e")
 				else
 					cardchosen = self:getCardRandomly(enemy, "hs") end

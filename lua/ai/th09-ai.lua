@@ -770,7 +770,22 @@ end
 
 --永江衣玖
 --[雷羽]
-sgs.ai_skill_invoke.leiyu = true
+-- iron chain spread: the player who first takes the elemental damage (chain == false) is the chain start.
+-- When a friend uses us as the start with a thunder damage of 2+, let the chain pass (do not prevent),
+-- so the spread hits the other chained enemies. The damage that actually reaches us is a chain damage,
+-- so leiyu will still trigger and prevent it. Any damage arriving through the chain is always prevented.
+sgs.ai_skill_invoke.leiyu = function(self, data)
+	if not data then return true end
+	local damage = data:toDamage()
+	if not damage then return true end
+	if damage.chain then return true end
+	if damage.nature ~= sgs.DamageStruct_Thunder then return true end
+	if damage.damage < 2 then return true end
+	local from = damage.from
+	if not from or from == self.player then return true end
+	if not self:isFriend(from) then return true end
+	return false
+end
 
 sgs.ai_damageInflicted.leiyu = function(self, damage)
 	if damage.nature == sgs.DamageStruct_Thunder and damage.to:hasSkill("leiyu") then
@@ -781,6 +796,13 @@ end
 sgs.ai_benefitBySlashed.leiyu = function(self, card,source,target)
 	if not card:isKindOf("ThunderSlash")  then return false end
 	return true
+end
+
+-- leiyu transforms a card into a thunder slash; never pick an enemy wearing IronArmor
+sgs.ai_slash_prohibit.leiyu = function(self, from, to, card)
+	if not card or not card:isKindOf("ThunderSlash") then return false end
+	if card:getSkillName() ~= "leiyu" then return false end
+	return to:hasArmorEffect("IronArmor")
 end
 
 local leiyu_skill = {}
@@ -1303,6 +1325,14 @@ sgs.ai_skill_use_func.MianlingCard=function(card,_use,self)
 	end
 end
 
+-- 飞香选人(改判): 对敌人为偏敌意
+sgs.ai_playerchosen_intention.feixiang = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 20 or -20)
+end
+-- 石仔选人: 选敌人施压为偏敌意, 选友方为偏友好
+sgs.ai_playerchosen_intention.shizai = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
+end
 sgs.ai_skill_playerchosen.ximshang = sgs.ai_skill_playerchosen.damage
 
 

@@ -1095,6 +1095,11 @@ sgs.ai_skill_playerchosen.anliu = function(self, targets)
 	return nil
 end
 
+
+-- 暗流选人: 选敌人(拿牌后扣血/窥牌)为偏敌意, 退而选友方为偏友好
+sgs.ai_playerchosen_intention.anliu = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 40 or -30)
+end
 --里香
 local zhanche_skill = {}
 zhanche_skill.name = "zhanche"
@@ -1266,6 +1271,10 @@ sgs.ai_skill_playerchosen.moou = function(self, targets)
 		if p:objectName() == self.player:objectName() then return self.player end
 	end
 end
+-- 魔偶选人: 选自己/友方(替其弃牌)为偏友好
+sgs.ai_playerchosen_intention.moou = function(self, from, to)
+	sgs.updateIntention(from, to, -30)
+end
 sgs.ai_skill_cardchosen.moou = function(self, who)
 	if self.player:objectName() == who:objectName() then return nil end
 	moou_count = moou_count + 1
@@ -1368,6 +1377,10 @@ sgs.ai_skill_playerchosen.menshao = function(self, targets)
 	menshao_card_id = best_card:getEffectiveId()
 	return best
 end
+-- 门哨选人(弃其装备/延时锦囊): 对敌人为偏敌意, 对友方为偏友好
+sgs.ai_playerchosen_intention.menshao = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 40 or -30)
+end
 sgs.ai_skill_cardchosen.menshao = function(self, who, flags)
 	local card_id = menshao_card_id
 	menshao_card_id = nil
@@ -1432,6 +1445,10 @@ sgs.ai_skill_playerchosen.yuejie = function(self, targets)
 		end
 	end
 	return best
+end
+-- 越界选人(交换区域牌): 对敌人为偏敌意, 对友方为偏友好
+sgs.ai_playerchosen_intention.yuejie = function(self, from, to)
+	sgs.updateIntention(from, to, self:isEnemy(to) and 30 or -20)
 end
 
 
