@@ -191,7 +191,24 @@ sgs.ai_cardneed.linsa = function(to, card, self)
 end
 
 --天空璋：坂田合欢
-sgs.ai_skill_invoke.shengyu = true
+--[圣域]: 出牌阶段开始时, 令「所有角色」(含自己) 本阶段不能使用普通杀/闪/酒/桃(只能特殊牌)。
+-- 双刃: 自己手牌全靠这些普通基本牌时, 发动会把自己废掉 -> 只有当自己手里有特殊牌/不依赖普通牌时,
+-- 或至少不处于「出手全是普通牌」的局面, 才发动。简化判断: 自己手里有可用的特殊牌或无普通攻击牌。
+sgs.ai_skill_invoke.shengyu = function(self, data)
+	-- 若自己手里有特殊类型的基本牌(雷杀/火杀/光闪/链闪/魔酒/超桃等), 发动无损还关对手普通牌
+	local special_basic = 0
+	for _, c in sgs.qlist(self.player:getCards("hes")) do
+		if c:isKindOf("NatureSlash") or c:isKindOf("LightJink") or c:isKindOf("ChainJink")
+			or c:isKindOf("MagicAnaleptic") or c:isKindOf("SuperPeach") then
+			special_basic = special_basic + 1
+		end
+	end
+	if special_basic > 0 then return true end
+	-- 没有特殊牌时, 只在「自己手里普通杀/闪/桃/酒不多」(<=1 张) 时发动, 避免把自己废掉
+	local normal = self:getCardsNum("Slash") + self:getCardsNum("Jink")
+		+ self:getCardsNum("Peach") + self:getCardsNum("Analeptic")
+	return normal <= 1
+end
 
 --[磨刀]
 sgs.ai_skill_use["@@modao"] = function(self)

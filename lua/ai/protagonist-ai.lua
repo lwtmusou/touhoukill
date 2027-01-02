@@ -1017,7 +1017,11 @@ end
 sgs.ai_skill_invoke.hpymsiyu =  true
 
 --[居合]
-sgs.ai_skill_invoke.juhe = true
+-- 摸牌阶段多摸 3 张, 然后弃 X 张手牌 (X = 当前体力)。
+-- 只有体力 > 5 时弃牌才明显亏过收益, 其余情况必定发动。
+sgs.ai_skill_invoke.juhe = function(self, data)
+	return self.player:getHp() <= 5
+end
 --sgs.ai_skill_discard.juhe = sgs.ai_skill_discard.gamerule
 sgs.ai_skill_discard.juhe = function(self,discard_num)
 	local Weapon=self.player:getWeapon()

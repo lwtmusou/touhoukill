@@ -607,6 +607,19 @@ function SmartAI:useCardIronChain(card, use)
 
 	if use.to then assert(use.to:length() < targets_num + 1) end
 	if needTarget and use.to and use.to:isEmpty() then use.card = nil end
+
+	-- IronChain is recastable: with no target found use.card stays set (line
+	-- 511) and the engine runs the empty-target "recast" branch (discard + draw
+	-- 1).  This AI function is called many times per card (dummy passes in
+	-- getTurnUse, dummy-target passes inside activate, the real activate pass
+	-- after a draw), so without a cap a drawn-back IronChain repeats forever.
+	-- Spend the recast budget only on the real play pass (no isDummy), once
+	-- per card class per turn; silently refuse the recast once spent.
+	if use.card and not needTarget and not use.isDummy and (not use.to or use.to:isEmpty()) then
+		if not self:wantRecast(card) then
+			use.card = nil
+		end
+	end
 end
 
 sgs.ai_card_intention.IronChain = function(self, card, from, tos)

@@ -565,6 +565,24 @@ end
 
 --[地震]
 sgs.ai_skill_invoke.dizhen  = true
+-- 地震: 判定红色时可观看目标手牌, 然后选「弃掉该牌(弃置)」或「放回牌堆顶(put)」。
+-- 放回牌堆顶等于帮对手把牌翻新(还可能在摸牌阶段被摸到) —— 对敌人永远该选 discard;
+-- 对友方(极少见, 地震一般打敌人)则放回。无此钩子时引擎会随机选, 一半概率白给。
+sgs.ai_skill_choice.dizhen = function(self, choices, data)
+	-- choice 名: put(放回) / discard(弃置); data 可能是目标或空, 用 current 目标兜底
+	local target = nil
+	if data then
+		local ok, t = pcall(function() return data:toPlayer() end)
+		if ok then target = t end
+	end
+	if not target then
+		local cur = self.room:getCurrent()
+		if cur then target = cur end
+	end
+	if choices:match("discard") and target and self:isEnemy(target) then return "discard" end
+	if choices:match("put") then return "put" end
+	return choices:split("+")[1]
+end
 
 --[天人]
 table.insert(sgs.ai_global_flags, "tianrenslashsource")

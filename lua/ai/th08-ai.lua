@@ -964,11 +964,44 @@ end
 
 --SP自警队妹红
 --[护卫]
-sgs.ai_skill_invoke.huwei = true
+-- 触发 1: 其他角色用【杀】指定目标时, 可把「你攻击范围内」的那个目标转移给你自己
+--         —— 保护队友是护卫的本意; 有友方目标满足条件就必定发动。
+-- 触发 2: 其他角色出牌阶段结束, 若你本回合被其【杀】伤过, 可弃 1 手牌视为对其使用【杀】/【过河拆桥】
+--         —— 这是反击, 永远值得(但手里得至少有 1 张牌)。
+-- data 形态会变: TargetSpecifying 时是 CardUseStruct; PhaseEnd 时是 ServerPlayer。
+sgs.ai_skill_invoke.huwei = function(self, data)
+	-- 先试 CardUseStruct (触发1)
+	local ok, use = pcall(function() return data:toCardUse() end)
+	if ok and use and use.card then
+		if use.to then
+			for _, p in sgs.qlist(use.to) do
+				if self.player:inMyAttackRange(p) and self:isFriend(p) then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	-- 触发 2 (PhaseEnd): 反击需要手牌
+	local ok2, cur = pcall(function() return data:toPlayer() end)
+	if ok2 and cur then
+		return not self.player:isKongcheng()
+	end
+	-- 兜底: 不发动
+	return false
+end
 sgs.ai_skill_playerchosen.huwei = function(self, targets)
-	local target =self:touhouFindPlayerToDraw(false, 2)
-	if target then return target end
-	if #self.friends_noself>0 then return self.friends_noself[1] end
+	-- 只选「攻击范围内的友方目标」, 不让 enemy 把目标误转给非友方
+	local best, bestv
+	for _, p in sgs.qlist(targets) do
+		if self.player:inMyAttackRange(p) and self:isFriend(p) then
+			local v = p:getHp() * 10 - p:getHandcardNum()
+			if not bestv or v > bestv then
+				best, bestv = p, v
+			end
+		end
+	end
+	if best then return best end
 	return nil
 end
 function sgs.ai_cardsview_valuable.huwei(self, class_name, player)

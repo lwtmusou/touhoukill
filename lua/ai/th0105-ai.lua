@@ -1287,7 +1287,26 @@ sgs.ai_skill_cardchosen.moou = function(self, who)
 		end
 	}
 end
-sgs.ai_skill_invoke.moou = true
+-- 魔偶: 受到 1 点伤害后, 可弃置一名角色至多两张牌, 然后其摸等量牌（分两次选）。
+-- 第一次询问 data 是 DamageStruct, 之后会再问 "continue:<target>::<n>" 是否继续第 n 张。
+-- 对敌人(或手牌多、要拆其牌的)该继续; 对友方继续拆牌可能拆掉队友关键牌, 只拆 1 张即可。
+sgs.ai_skill_invoke.moou = function(self, data)
+	local s = nil
+	pcall(function() s = data:toString() end)
+	if s and s:find("continue:") then
+		-- continue:<target objectName>::<n>
+		local parts = s:split(":")
+		local tname = parts[2]
+		local target = tname and self.room:findPlayer(tname) or nil
+		if target then
+			-- 只拆敌人(或敌方装备)；对友方/自己不再继续拆第 2 张
+			if self:isEnemy(target) then return true end
+			return false
+		end
+		return false
+	end
+	return true
+end
 
 -- 萨拉
 -- 魔卫: 当与你距离为1或势力与你相同的其他角色成为另一名其他角色使用具有伤害效果的牌的唯一目标时，你可以获得前者一张手牌，将该目标转移给你，然后你可以将一张牌交给前者。

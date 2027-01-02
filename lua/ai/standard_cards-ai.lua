@@ -605,15 +605,34 @@ function SmartAI:useCardSlash(card, use)
 	local targets = {}
 	local forbidden = {}
 	self:sort(self.enemies, "defenseSlash")
-	for _, enemy in ipairs(self.enemies) do
+	-- 集火「跟队友目标」: 队友最近已经打过某个敌人时, 优先跟着打同一个
+	-- (《集火论》: 反贼火力不统一是输局主因), 把该目标提到最前。
+	local enemy_order = self.enemies
+	local focus_targets = self:teammateFocusTargets()
+	if next(focus_targets) ~= nil then
+		local focused, rest = {}, {}
+		for _, enemy in ipairs(self.enemies) do
+			if focus_targets[enemy:objectName()] then table.insert(focused, enemy)
+			else table.insert(rest, enemy) end
+		end
+		for _, enemy in ipairs(rest) do table.insert(focused, enemy) end
+		enemy_order = focused
+	end
+	for _, enemy in ipairs(enemy_order) do
 		if not self:slashProhibit(card, enemy) and sgs.isGoodTarget(enemy, self.enemies, self, true) then
-			--if self:slashEightDiagram(enemey) then
-				if not self:getDamagedEffects(enemy, self.player, true) and not self:touhouCardAttackWaste(card,self.player,enemy) then
-					table.insert(targets, enemy)
-				else
-					table.insert(forbidden, enemy)
-				end
-			--end
+			-- 改革模式「击杀内奸惩罚」: 杀死内奸的人(除内奸自己)失去 1 点体力。
+			-- 主公/忠臣/反贼自己残血时, 别亲手收内奸 —— 内奸这一刀下去可能把自己罚死,
+			-- 尤其主公(主公死=全盘输)。换别的来源(让队友去收)或干脆不打。
+			local reform_avoid = (sgs.evaluatePlayerRole(enemy) == "renegade")
+				and sgs.reformShouldAvoidRenegadeKill(self.player)
+				and enemy:getHp() <= 1
+			if reform_avoid then
+				table.insert(forbidden, enemy)
+			elseif not self:getDamagedEffects(enemy, self.player, true) and not self:touhouCardAttackWaste(card,self.player,enemy) then
+				table.insert(targets, enemy)
+			else
+				table.insert(forbidden, enemy)
+			end
 		end
 	end
 	if #targets == 0 and #forbidden > 0 then targets = forbidden end
@@ -4008,8 +4027,8 @@ function SmartAI:useCardLureTiger(LureTiger, use)
 		end
 	end
 
-	-- 没有组合可配合时：有敌人可指定就直接对敌人用(移除其一回合=跳过他一回合, 价值极高)，
-	-- 否则不重铸(重铸会把牌堆里的调虎离山反复摸回, 无限抽牌)。
+	-- 没有组合可配合时：有敌人可指定就直接对敌人用(移除其一回合=跳过他一回合, 价值极高)；
+	-- 否则按预算重铸一次(每回合同卡类最多一次，避免反复摸回同一张无限抽牌)。
 	players = sgs.PlayerList()
 	for _, enemy in ipairs(self.enemies) do
 		if LureTiger:targetFilter(players, enemy, self.player) and self:hasTrickEffective(LureTiger, enemy, self.player) then
@@ -4024,6 +4043,9 @@ function SmartAI:useCardLureTiger(LureTiger, use)
 			end
 		end
 		if use.to and not use.to:isEmpty() then return end
+	end
+	if LureTiger:canRecast() and self:wantRecast(LureTiger) then
+		use.card = LureTiger
 	end
 	return
 
@@ -4105,7 +4127,7 @@ function SmartAI:useCardKnownBoth(KnownBoth, use)
 
 	if not needTarget then
 	--if (self.room:getTag("KnownBothUsed"):toBool()) then
-		if KnownBoth:canRecast() then
+		if KnownBoth:canRecast() and self:wantRecast(KnownBoth) then
 			use.card = KnownBoth
 			return
 		end

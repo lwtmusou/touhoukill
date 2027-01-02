@@ -161,6 +161,7 @@ sgs.ai_skill_invoke.nizhuan =function(self,data)
 	local use = self.player:getTag("nizhuan_carduse"):toCardUse()
 	local to = use.to:first()
 	local target = data:toPlayer()
+	local card = use.card
 
 	local fakeDamage= sgs.DamageStruct()
 	fakeDamage.card = use.card
@@ -188,11 +189,27 @@ sgs.ai_skill_invoke.nizhuan =function(self,data)
 		fakeDamage.to = target
 		finalDamage = self:touhouDamage(fakeDamage, self.player, target)
 
+		-- 国战均势: 目标若是当前最强势力(削他收益大), 即使非致命也可更积极;
+		-- 若目标势力较弱(帮他/打工), 则只在能致命时才发动.
+		if sgs.Sanguosha.getMode then
+			local gm = sgs.Sanguosha:getMode()
+			if gm and gm:find("hegemony") then
+				local balance = 0
+				if self.hegemonyBalanceBonus then balance = self:hegemonyBalanceBonus(target) end
+				if balance < 0 and finalDamage.damage < target:getHp() then return false end
+			end
+		end
+
+		-- 逆转的真实语义: 双方手牌临时互换直到此杀结算完(CardFinished 换回)。
+		-- 也就是说: 杀生效时, 目标手里拿的是「我出杀前的手牌」——若我手里没闪,
+		-- 目标同时也闪不了; 若我手里有桃酒, 反而会被他用来自救。
+		-- 权衡: 我只在该杀能造成致命伤害(目标是残血且我手里没有桃/酒会帮他)时发动,
+		-- 否则不动, 避免白送他一张桃/酒/闪。
 		if finalDamage.damage >= target:getHp() then
 			return self:getCardsNum("Jink") == 0 and self:getCardsNum("Peach") == 0 and self:getCardsNum("Analeptic") == 0
-		else
-			return self:getCardsNum("Jink") == 0
 		end
+		-- 非致命伤害: 只在我手里完全没有闪的情况下发起(让目标闪不了), 否则不换
+		return self:getCardsNum("Jink") == 0
 	end
 	return false
 end

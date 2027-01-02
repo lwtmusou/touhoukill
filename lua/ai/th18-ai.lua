@@ -396,12 +396,17 @@ sgs.ai_skill_use["@@zhuyu-card1!"] = function(self, prompt)
 		local dummy = { isDummy = true, to = sgs.SPlayerList() }
 		self:useCardByClassName(c, dummy)
 		if dummy.card then
+			-- 必须返回 ZhuyuUseDiscardPileCard 虚拟卡(不是原卡): 原卡直接走 onUse
+			-- 不经过 validate, zhuyuUsed 不会累积 -> C++ forever 循环会反复问同一张
+			-- (曾导致「无中生有」被无限使用 + 每次摸2张)。
+			local vc = sgs.Card_Parse("@ZhuyuUseDiscardPileCard=" .. c:getId())
+			local card_str = vc and vc:toString() or dummy.card:toString()
 			local names = {}
 			if dummy.to then
 				for _, p in sgs.qlist(dummy.to) do table.insert(names, p:objectName()) end
 			end
-			if #names > 0 then return dummy.card:toString() .. "->" .. table.concat(names, "+") end
-			return dummy.card:toString()
+			if #names > 0 then return card_str .. "->" .. table.concat(names, "+") end
+			return card_str
 		end
 	end
 	return "."
@@ -433,7 +438,10 @@ sgs.ai_skill_use["@@zhuyu-card3!"] = function(self, prompt)
 	if use.card and use.to and not use.to:isEmpty() then
 		local names = {}
 		for _, p in sgs.qlist(use.to) do table.insert(names, p:objectName()) end
-		local ret = s:toString() .. "->" .. table.concat(names, "+")
+		-- 必须返回 ZhuyuSlashCard 虚拟卡（不是元卡 Slash）才能走 ZhuyuSlashCard::validate
+		local vc = sgs.Card_Parse("@ZhuyuSlashCard=" .. table.concat(sub, "+"))
+		local card_str = vc and vc:toString() or s:toString()
+		local ret = card_str .. "->" .. table.concat(names, "+")
 		s:deleteLater()
 		return ret
 	end
@@ -442,12 +450,11 @@ sgs.ai_skill_use["@@zhuyu-card3!"] = function(self, prompt)
 	local target
 	for _, p in ipairs(self.friends_noself) do target = p break end
 	if target then
-		local dummy = sgs.cloneCard("Slash", sgs.Card_SuitToBeDecided, -1)
-		dummy:setSkillName("_zhuyu")
-		for _, id in ipairs(sub) do dummy:addSubcard(id) end
-		local ret = dummy:toString() .. "->" .. target:objectName()
-		dummy:deleteLater()
-		return ret
+		local vc = sgs.Card_Parse("@ZhuyuSlashCard=" .. table.concat(sub, "+"))
+		local card_str = vc and vc:toString() or ""
+		if card_str ~= "" then
+			return card_str .. "->" .. target:objectName()
+		end
 	end
 	return "."
 end

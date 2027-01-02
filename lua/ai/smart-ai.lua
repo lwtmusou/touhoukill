@@ -747,14 +747,31 @@ function SmartAI:getDynamicUsePriority(card)
 		end
 	end
 	if card:isKindOf("AmazingGrace") or card:isKindOf("FengrangCard") then
-		dynamic_value = 10
-		for _, player in sgs.qlist(self.room:getOtherPlayers(self.player)) do
-			dynamic_value = dynamic_value - 1
-			if self:isEnemy(player) then dynamic_value = dynamic_value - ((player:getHandcardNum() + player:getHp()) / player:getHp()) * dynamic_value
-			else dynamic_value = dynamic_value + ((player:getHandcardNum() + player:getHp()) / player:getHp()) * dynamic_value
+		-- 牌序篇（社区共识）：增益群体锦囊（五谷/丰穰）留到本回合输出打完再开，
+		-- 否则给对面先摸牌反而帮了敌人。这里的 dynamic_value 在友方多时能冲到
+		-- 几十甚至上百，会把五谷顶到输出牌（杀/拆/顺/决斗）之前，必须压住。
+		local has_output = false
+		for _, hand_card in sgs.qlist(self.player:getHandcards()) do
+			if hand_card:getEffectiveId() ~= card:getEffectiveId()
+				and (hand_card:isKindOf("Slash") or hand_card:isKindOf("Duel")
+					or hand_card:isKindOf("Dismantlement") or hand_card:isKindOf("Snatch")
+					or hand_card:isKindOf("FireAttack") or hand_card:isKindOf("Collateral")
+					or hand_card:isKindOf("ArcheryAttack") or hand_card:isKindOf("SavageAssault")
+					or hand_card:isKindOf("Drowning") or hand_card:isKindOf("ExNihilo")) then
+				has_output = true
+				break
 			end
 		end
-		value = value + dynamic_value
+		if not has_output then
+			dynamic_value = 10
+			for _, player in sgs.qlist(self.room:getOtherPlayers(self.player)) do
+				dynamic_value = dynamic_value - 1
+				if self:isEnemy(player) then dynamic_value = dynamic_value - ((player:getHandcardNum() + player:getHp()) / player:getHp()) * dynamic_value
+				else dynamic_value = dynamic_value + ((player:getHandcardNum() + player:getHp()) / player:getHp()) * dynamic_value
+				end
+			end
+			value = value + dynamic_value
+		end
 	end
 
 	return value
@@ -1245,7 +1262,52 @@ end
 function sgs.updateIntention(from, to, intention, card)
 	if not to then global_room:writeToConsole(debug.traceback()) return end
 	if from:objectName() == to:objectName() then return end
+	-- 集火「跟队友目标」: 记录每名角色最近对谁出手(意图>0=敌对), 供同阵营的
+	-- 后续出牌统一火力(官方社区《集火论》: 反贼输的局三分之一是火力没统一)。
+	sgs.recordAttackTarget(from, to, intention)
 	sgs.ai_card_intention.general(from, to, intention)
+end
+
+-- 记录 from 对 to 的最近一次敌对意图(用于「跟队友目标」)。
+-- 数据结构: sgs.ai_attack_target[fromName][toName] = 回合数(最后出手的 round)。
+-- 只记录敌对意图 (intention > 0), 不记录友好/无效目标。
+function sgs.recordAttackTarget(from, to, intention)
+	if not from or not to or not intention or intention <= 0 then return end
+	if from:objectName() == to:objectName() then return end
+	if not to:isAlive() then return end
+	if not sgs.ai_attack_target then sgs.ai_attack_target = {} end
+	local fname = from:objectName()
+	if not sgs.ai_attack_target[fname] then sgs.ai_attack_target[fname] = {} end
+	sgs.ai_attack_target[fname][to:objectName()] = sgs.turncount or 0
+end
+
+-- 「跟队友目标」: 返回「队友最近(本回合/上一回合)都在打」的敌人。
+-- 只对「自己是反贼」且没有明确队友时的同阵营目标生效（避免误伤/内奸）。
+function SmartAI:teammateFocusTargets()
+	local targets = {}
+	if self.role ~= "rebel" and self.role ~= "loyalist" then return targets end
+	if not sgs.ai_attack_target then return targets end
+	local now = sgs.turncount or 0
+	local selfRole = self.role
+	for _, p in sgs.qlist(self.room:getAlivePlayers()) do
+		if p:objectName() ~= self.player:objectName() and self:isFriend(p) then
+			local rec = sgs.ai_attack_target[p:objectName()]
+			if rec then
+				for tname, round in pairs(rec) do
+					-- 只认「本回合或上一回合」的出手（round >= now-1）；
+					-- 负数/远古数据(跨局残留 round 比 now 大)不认。
+					if round >= now - 1 and round <= now then
+						for _, e in sgs.qlist(self.room:getAlivePlayers()) do
+							if e:objectName() == tname and self:isEnemy(e) then
+								targets[tname] = true
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return targets
 end
 
 function sgs.updateIntentions(from, tos, intention, card)
@@ -1290,6 +1352,76 @@ function sgs.isLordOverHealthy()
 	end
 	if lord:hasSkill("juxian") and lord:faceUp() then lord_hp = lord_hp + 1 end
 	return lord_hp > 1
+end
+
+-- 改革模式(RoleRuleMode == "reform")身份局规则镜像
+-- 与 src/server/gamerule.cpp 的 isRoleReformEnabled / RoleRuleRenegadeWin 等开关对应;
+-- 供 AI 在改革模式下按实际生效的胜利条件和奖惩调整策略。
+function sgs.isRoleReformMode()
+	return sgs.GetConfig("RoleRuleMode", "classic") == "reform"
+end
+
+-- 改革模式内奸胜利条件: 主公死亡时, 存活忠臣 <= max_loyalist 且存活反贼 <= max_rebel
+-- 时内奸(存活且唯一)直接胜利(经典模式没有这一条, 内奸必须最后单挑主公)。
+function sgs.renegadeReformWinLimits()
+	if not sgs.isRoleReformMode() or not sgs.GetConfig("RoleRuleRenegadeWin", true) then return nil end
+	return sgs.GetConfig("RoleRenegadeWinLoyalistNum", 0), sgs.GetConfig("RoleRenegadeWinRebelNum", 0)
+end
+
+function sgs.renegadeReformWinAchievable(loyal_alive, rebel_alive)
+	local max_loyalist, max_rebel = sgs.renegadeReformWinLimits()
+	if not max_loyalist then return false end
+	return (loyal_alive or 0) <= max_loyalist and (rebel_alive or 0) <= max_rebel
+end
+
+-- 改革模式「主公天铭」: 第一轮主公获得技能 tianming(受伤后摸1, 且不受延时锦囊影响)
+function sgs.isReformLordEnhanceActive()
+	return sgs.isRoleReformMode() and sgs.GetConfig("RoleRuleLordEnhance", true)
+		and global_room and global_room:getTag("Global_RoundCount"):toInt() == 1
+end
+
+-- 改革模式「击杀内奸惩罚」: 除内奸自己外, 谁杀死内奸要失去 RoleRuleRenegadeKillLoseHp 点体力
+-- (gamerule.cpp rewardAndPunish)。其它身份在内奸残血时要掂量: 收掉内奸可能把自己搭进去
+-- (尤其反贼/忠臣自己残血时)。返回 true 表示「这一击杀会触发惩罚」。
+function sgs.reformRenegadeKillPenalty(killer)
+	if not sgs.isRoleReformMode() or not sgs.GetConfig("RoleRuleRenegadeKill", true) then return false end
+	if not killer or killer:getRole() == "renegade" then return false end
+	return true
+end
+
+-- 改革模式下, 谁该避免亲手收掉内奸: 按身份分优先度
+--  - 主公: 主公死=全盘输, 被罚 1 血可能直接暴毙 -> 只有残血(<= lose)时才避;
+--  - 忠臣/反贼: 内奸死了反而少一个搅局者, 但被罚 1 血可能自己先倒 -> 残血时避, 满血可收。
+-- 返回 true = 该击杀会罚血且 killer 承受不起(残血), 应让别的来源去收。
+function sgs.reformShouldAvoidRenegadeKill(killer)
+	if not sgs.reformRenegadeKillPenalty(killer) then return false end
+	local lose = sgs.GetConfig("RoleRuleRenegadeKillLoseHp", 1)
+	if not killer then return false end
+	if killer:isLord() then return killer:getHp() <= lose + 1 end
+	return killer:getHp() <= lose
+end
+
+-- 内奸「存弱去强」(《内奸怎么玩》: 存反去忠、存弱去强、存素去荤):
+-- 内奸不要急着杀残血弱敌, 先把状态好(血多/牌多/防御高/神将级技能)的强敌削平。
+-- 弱敌留着可以牵制主忠方, 也可当挡箭牌; 把主忠清干净后只剩满状态主公, 内奸反而难打。
+-- 返回敌人优先级: 5 = 强敌(优先打), 3 = 中等, 2 = 弱敌(降级, 留着他)
+function SmartAI:renegadeEnemyLevel(player)
+	if not player then return 5 end
+	local hp = player:getHp()
+	local maxhp = player:getMaxHp()
+	local defend = sgs.getDefense(player)
+	local hand = player:getHandcardNum()
+	-- 强技能(控场/过牌/保命)按"荤"处理
+	local strong_skill = self:hasSkills("buqu|nosbuqu|priority_skill|save_skill|recover_skill|drawpeach_skill", player)
+	local strong_gen = math.abs(sgs.ai_chaofeng[player:getGeneralName()] or 0) > 3
+	-- 综合状态分: 血占上限的比例 + 防御 + 手牌
+	local score = (maxhp > 0 and hp / maxhp or 0) * 2 + defend * 0.3 + hand * 0.25
+	if hp <= 1 then score = score - 2 end
+	if hp <= 2 and hand <= 1 then score = score - 1.5 end
+	if strong_skill or strong_gen then score = score + 2 end
+	if score >= 3.2 then return 5 end
+	if score >= 1.8 then return 3 end
+	return 2
 end
 
 function sgs.isLordInDanger()
@@ -1422,6 +1554,55 @@ function SmartAI:objectiveLevel(player)
 	if self.role == "renegade" then
 		if player:isLord() and player:getHp() <= 0 and player:hasFlag("Global_Dying") then return -2 end
 
+		-- 改革胜线(内奸): 改革模式下「主公死亡时存活忠臣/反贼不超过上限」内奸直接胜利
+		-- (gamerule.cpp getWinner: 活忠<=RoleRenegadeWinLoyalistNum 且 活反<=RoleRenegadeWinRebelNum)。
+		-- 默认上限是 0/0: 忠臣或反贼还活着时主公死 -> 内奸不获改革胜, 仍走常规判定(活忠<=0 就算没改革豁免)。
+		-- 所以改革是「内奸不能先清场, 主公先死反而可能输」的翻转: 主公血要护住, 忠/反谁活着谁给主公兜底。
+		if sgs.isRoleReformMode() and sgs.GetConfig("RoleRuleRenegadeWin", true) then
+			if player:isLord() then
+				-- 改革模式内奸对主公: 只在「改革胜线已满足(活忠/活反都不超上限) 且 主公残血」时
+				-- 才把主公当敌人(收尾); 否则护住主公(不主动压血, 更不打死 —— 打死了内奸不赢)。
+				local lord = self.room:getLord()
+				if lord and lord:isAlive() then
+					local alive_loyal, alive_rebel = 0, 0
+					for _, aplayer in sgs.qlist(self.room:getAlivePlayers()) do
+						local role = sgs.evaluatePlayerRole(aplayer)
+						if role == "loyalist" and not aplayer:isLord() then alive_loyal = alive_loyal + 1
+						elseif role == "rebel" then alive_rebel = alive_rebel + 1 end
+					end
+					local max_loyalist, max_rebel = sgs.renegadeReformWinLimits()
+					if max_loyalist then
+						local loyal_ok = alive_loyal <= max_loyalist
+						local rebel_ok = alive_rebel <= max_rebel
+						if not (loyal_ok and rebel_ok) then
+							return -2          -- 改革胜线未达: 主公还死不得
+						end
+						if lord:getHp() * 2 <= lord:getMaxHp() then
+							return 5           -- 胜线已满足 + 主公残血: 可以收尾
+						end
+						return -2              -- 胜线已满足但主公血还厚: 先削别的/等他残
+					end
+				end
+				return -2
+			end
+			-- 其他角色: 主公若已残血且改革胜线已满足, 就别再往主公身上补刀(补死了内奸直接输)
+			if target_role ~= "renegade" then
+				local lord = self.room:getLord()
+				if lord and lord:isAlive() and lord:getHp() * 2 <= lord:getMaxHp() then
+					local alive_loyal, alive_rebel = 0, 0
+					for _, aplayer in sgs.qlist(self.room:getAlivePlayers()) do
+						local role = sgs.evaluatePlayerRole(aplayer)
+						if role == "loyalist" and not aplayer:isLord() then alive_loyal = alive_loyal + 1
+						elseif role == "rebel" then alive_rebel = alive_rebel + 1 end
+					end
+					local max_loyalist, max_rebel = sgs.renegadeReformWinLimits()
+					if max_loyalist and alive_loyal <= max_loyalist and alive_rebel <= max_rebel then
+						return 5
+					end
+				end
+			end
+		end
+
 		if rebel_num == 0 or loyal_num == 0 then
 			if rebel_num > 0 then
 				if rebel_num > 1 then
@@ -1490,6 +1671,13 @@ function SmartAI:objectiveLevel(player)
 				end
 			end
 		end
+		-- 存弱去强: 内奸一旦认准「敌人」, 该敌人的优先级按强弱分档
+		-- (强敌 5 先削, 中等 3, 弱敌 2 降级留着); 主公不参与分档(由控血逻辑单独处理)
+		-- 不能调用 self:isEnemy()——那会再进 objectiveLevel 造成无限递归。
+		local enemyLevel = 5
+		if not player:isLord() and (target_role == "rebel" or target_role == "loyalist") then
+			enemyLevel = self:renegadeEnemyLevel(player)
+		end
 		local process = sgs.gameProcess(self.room)
 		local diff = sgs.gameProcess(self.room, 1)
 		local diff_threshold = diff
@@ -1523,6 +1711,10 @@ function SmartAI:objectiveLevel(player)
 			if self.player:getPhase() == sgs.Player_NotActive then
 				return 0
 			else
+				-- 存弱去强: 内奸的敌人按强弱分档（强敌先削，弱敌降级留着）
+				if (target_role == "rebel" or target_role == "loyalist") and enemyLevel >= 3 then
+					return enemyLevel
+				end
 				return self:getOverflow() > 0 and 3 or 0
 			end
 			--检测溢出只是单纯考虑存牌吧。。。不去白白浪费牌吧 但是那些不涉及用牌的技能呢？？？
@@ -1530,12 +1722,12 @@ function SmartAI:objectiveLevel(player)
 			--return 3  --尼玛对于忠和反都是3这个太没节操了
 			-- overflow return 3 你妹 然后一贯石斧砸下去就麻痹缺牌过
 		elseif process:match("rebel") then
-			return target_role == "rebel" and 5 or target_role == "neutral" and 0 or -1
+			return target_role == "rebel" and enemyLevel or target_role == "neutral" and 0 or -1
 		elseif process:match("dilemma") then
-			if target_role == "rebel" then return 5
+			if target_role == "rebel" then return enemyLevel
 			elseif target_role == "loyalist" or target_role == "renegade" then return 0
 			elseif player:isLord() then return -2
-			else return 5 end
+			else return enemyLevel end
 		elseif process == "loyalish" then
 			-- 内奸控血: 主忠略优且主公血量偏高时, 也会去压主公血(而非完全放过)
 			if player:isLord() and sgs.isLordOverHealthy() then return 1 end
@@ -1549,9 +1741,9 @@ function SmartAI:objectiveLevel(player)
 			if player:isLord() or target_role == "renegade" then return 0 end
 
 			if diff >= diff_threshold then
-				return target_role == "rebel" and -2 or 5
+				return target_role == "rebel" and -2 or enemyLevel
 			else
-				return target_role == "rebel" and 0 or 5
+				return target_role == "rebel" and 0 or enemyLevel
 			end
 		end
 	end
@@ -4189,6 +4381,21 @@ function SmartAI:assignKeepNum()
 	return num
 end
 
+-- Limit auto-recast of the "optionally recastable" trick cards.  A card the AI
+-- deliberately recasts goes to the discard pile and the player draws one, so
+-- the pile shrinks by zero; if the same card (or another copy of it) is drawn
+-- back and recast again on the same turn, the game never makes progress, the
+-- discard pile keeps growing and the loop only ends when the pile is empty /
+-- the turn count runs out.  One recast per card class per turn is enough: the
+-- AI never needs to cycle the same card twice for value.
+function SmartAI:wantRecast(card)
+	if card == nil then return false end
+	local key = "Recast_" .. card:getClassName()
+	self.player:setMark(key, self.player:getMark(key) + 1)
+	-- one free recast per card class per turn
+	return self.player:getMark(key) == 1
+end
+
 function SmartAI:activate(use)
 	self:updatePlayers()
 	self:assignKeep(nil, true)
@@ -4200,6 +4407,28 @@ function SmartAI:activate(use)
 			local type = card:getTypeId()
 			self["use" .. sgs.ai_type_name[type + 1] .. "Card"](self, card, use)
 
+			-- Recast guard: a card that came back with no legal target may only
+			-- be auto-recast when the engine itself accepts an empty target list
+			-- for it (iron_chain / known_both / lure_tiger and the skill
+			-- variants that forward targetsFeasible to them).  Otherwise the
+			-- zero-target use runs the card's onUse "no target" branch (discard
+			-- + draw 1), and together with drawing the same card back again this
+			-- became an endless recast/draw loop.
+			-- On top of that, each card class gets at most one deliberate recast
+			-- per turn (SmartAI:wantRecast): cycling the same card again is never
+			-- worth value and could repeat the loop.
+			if use.card ~= nil and not use.isDummy and (not use.to or use.to:isEmpty()) then
+				local feasible = false
+				if card:canRecast() then
+					local ok, result = pcall(function() return card:targetsFeasible(sgs.PlayerList(), self.player) end)
+					feasible = ok and result and true or false
+				end
+				if not feasible then
+					use.card = nil
+				elseif not self:wantRecast(card) then
+					use.card = nil
+				end
+			end
 			if use:isValid(nil) then
 				self.toUse = nil
 				return
@@ -6763,6 +6992,14 @@ end
 function SmartAI:touhouDelayTrickBadTarget(card, to, from)
 	from = from or self.player
 
+	-- 改革模式「主公天铭」: 第一轮主公获得 tianming —— 延时锦囊对带 tianming 的角色无效
+	-- (ProhibitSkill #tianming-prohibit 会直接禁止)。AI 若仍把乐/兵往主公头上放,
+	-- 卡会被浪费(目标非法 / 被系统禁止), 这里当坏目标直接排除。
+	if sgs.isRoleReformMode() and card and card:isKindOf("DelayedTrick")
+		and to and to:hasSkill("tianming") then
+		return true
+	end
+
 	for _, askill in sgs.qlist(to:getVisibleSkillList()) do
 		local s_name = askill:objectName()
 		local filter = sgs.ai_trick_prohibit[s_name]
@@ -7321,7 +7558,21 @@ sgs.ai_skill_choice["3v3_direction"] = function(self, choices, data)
 end
 
 sgs.ai_skill_choice["role_kill_reward"] = function(self, choices, data)
-	if self.player:isWounded() and (self.player:getHp() <= 2 or self.player:getHp() * 2 <= self.player:getMaxHp()) then
+	-- 改革模式: 击杀忠臣的奖励二选一(摸 N 张 或 回复 1 点), 双方已按 Config 开关过滤过。
+	-- 残血/被集火时可回血保命优先; 否则按「摸牌数 >= 体力损失」评估选摸牌。
+	if self.player:isWounded() then
+		local lose_hp = self.player:getMaxHp() - self.player:getHp()
+		local draw_num = sgs.GetConfig("RoleRuleLoyalistDrawNum", 2)
+		local recover_num = sgs.GetConfig("RoleRuleLoyalistRecoverNum", 1)
+		-- 残血(<=2) 或 被打残(当前血 <= 失去的一半) 时优先回血
+		if self.player:getHp() <= 2 or lose_hp >= self.player:getHp() then
+			if choices:find("recover") then return "recover" end
+		else
+			-- 血量还宽裕: 摸牌更划算(尤其摸牌张数 >= 可回复量)
+			if choices:find("draw") and draw_num >= recover_num then return "draw" end
+		end
+	end
+	if choices:find("recover") and self.player:isWounded() and self.player:getHp() <= 2 then
 		return "recover"
 	end
 	return "draw"

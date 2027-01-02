@@ -240,7 +240,57 @@ function setInitialTables()
 						["xusheng"] = 2.5, ["jiangqin"] = 2.5, ["chenwudongxi"] = 1, ["sunce"] = 2.5, ["lingtong"] = 3.5, ["lvfan"] = 4.5, ["sunquan"] = 4, ["luxun"] = 3, ["sunshangxiang"] = 4.5, ["sunjian"] = 3, ["xiaoqiao"] = 3,
 						["taishici"] = 2.5, ["ganning"] = 2.5, ["daqiao"] = 3.5, ["huanggai"] = 3, ["lvmeng"] = 3, ["zhouyu"] = 3, ["lusu"] = 4, ["dingfeng"] = 2.5, ["zhoutai"] = 3, ["erzhang"] = 3, ["lord_sunquan"] = 5.5,
 						["sujiang"] = 0, ["sujiangf"] = 0,
+
+						-- 东方国战双将配合(源自 hegemonyGeneral.cpp 的 addCompanion 关系, 配合双将价值 = 主+副*0.7+1.2)
+						["alice_hegemony+marisa_hegemony"] = 6.8, ["alice_hegemony+shanghai_hegemony"] = 6.1, ["aya_hegemony+hatate_hegemony"] = 6.1, ["aya_hegemony+momizi_hegemony"] = 6.1,
+						["aya_hegemony+reimu_hegemony"] = 6.45, ["byakuren_hegemony+ichirin_hegemony"] = 6.1, ["byakuren_hegemony+murasa_hegemony"] = 6.45, ["byakuren_hegemony+myouren_hegemony"] = 6.45,
+						["byakuren_hegemony+toramaru_hegemony"] = 6.8, ["chen_hegemony+ran_hegemony"] = 5.75, ["cirno_hegemony+daiyousei_hegemony"] = 5.4, ["cirno_hegemony+letty_hegemony"] = 5.75,
+						["eirin_hegemony+kaguya_hegemony"] = 6.8, ["eirin_hegemony+reisen_hegemony"] = 6.45, ["flandre_hegemony+meirin_hegemony"] = 6.45, ["flandre_hegemony+remilia_hegemony"] = 6.8,
+						["futo_hegemony+miko_hegemony"] = 6.1, ["futo_hegemony+toziko_hegemony"] = 5.75, ["ichirin_hegemony+unzan_hegemony"] = 5.75, ["kaguya_hegemony+mokou_hegemony"] = 6.8,
+						["kanako_hegemony+sanae_hegemony"] = 6.45, ["kanako_hegemony+suwako_hegemony"] = 6.45, ["kasen_hegemony+suika_hegemony"] = 6.45, ["kasen_hegemony+yugi_hegemony"] = 6.1,
+						["keine_hegemony+mokou_hegemony"] = 6.1, ["keine_sp_hegemony+mokou_hegemony"] = 6.1, ["kisume_hegemony+yamame_hegemony"] = 5.4, ["koakuma_hegemony+patchouli_hegemony"] = 6.1,
+						["koishi_hegemony+satori_hegemony"] = 6.1, ["kokoro_hegemony+miko_hegemony"] = 6.45, ["lunar_hegemony+star_hegemony"] = 5.4, ["lunar_hegemony+sunny_hegemony"] = 5.4,
+						["lunasa_hegemony+lyrica_hegemony"] = 5.4, ["lunasa_hegemony+merlin_hegemony"] = 5.4, ["lyrica_hegemony+merlin_hegemony"] = 5.4, ["mamizou_hegemony+nue_hegemony"] = 6.1,
+						["marisa_hegemony+mima_hegemony"] = 6.8, ["marisa_hegemony+nitori_hegemony"] = 6.45, ["marisa_hegemony+patchouli_hegemony"] = 6.8, ["marisa_hegemony+reimu_hegemony"] = 6.8,
+						["marisa_hegemony+rinnosuke_hegemony"] = 6.1, ["meirin_hegemony+sakuya_hegemony"] = 6.45, ["merry_hegemony+renko_hegemony"] = 5.4, ["miko_hegemony+seiga_hegemony"] = 6.45,
+						["miko_hegemony+toziko_hegemony"] = 6.45, ["minoriko_hegemony+shizuha_hegemony"] = 5.4, ["nazrin_hegemony+toramaru_hegemony"] = 6.45, ["parsee_hegemony+yugi_hegemony"] = 5.75,
+						["patchouli_hegemony+remilia_hegemony"] = 6.8, ["ran_hegemony+yukari_hegemony"] = 6.45, ["reimu_hegemony+suika_hegemony"] = 6.8, ["reimu_hegemony+yukari_hegemony"] = 6.8,
+						["reisen_hegemony+tewi_hegemony"] = 5.75, ["remilia_hegemony+sakuya_hegemony"] = 6.8, ["rin_hegemony+satori_hegemony"] = 6.1, ["rin_hegemony+utsuho_hegemony"] = 6.45,
+						["rinnosuke_hegemony+tokiko_hegemony"] = 5.4, ["sanae_hegemony+suwako_hegemony"] = 6.1, ["satori_hegemony+utsuho_hegemony"] = 6.45, ["seiga_hegemony+yoshika_hegemony"] = 6.1,
+						["seija_hegemony+shinmyoumaru_hegemony"] = 6.1, ["star_hegemony+sunny_hegemony"] = 5.4, ["suika_hegemony+yugi_hegemony"] = 6.45, ["toyohime_hegemony+yorihime_hegemony"] = 6.8,
+						["youki_hegemony+youmu_hegemony"] = 6.8, ["youmu_hegemony+yuyuko_hegemony"] = 6.8, ["yukari_hegemony+yuyuko_hegemony"] = 6.8,
 	}
+
+	-- 东方杀国战武将价值(原表是三国杀武将, 东方国战将查不到就全按默认 3 算, 双将强度/势力强弱
+	-- 失去区分)。这里按武将在国战里的技能定位给一个 2~4.5 的基准值, 用于 getDynamicPlayerStrength:
+	--   进攻/控场强(能主动造成伤害/控手牌) 4~4.5; 辅助/防御型 2.5~3.5; 纯功能型 2~3。
+	-- 名字必须对得上 hegemonyGeneral.cpp 里注册的 *_hegemony 名。
+	sgs.general_value_hegemony = {
+		["reimu_hegemony"] = 4, ["marisa_hegemony"] = 4, ["byakuren_hegemony"] = 4, ["nue_hegemony"] = 3.5,
+		["toramaru_hegemony"] = 4, ["murasa_hegemony"] = 3.5, ["ichirin_hegemony"] = 3, ["nazrin_hegemony"] = 3.5,
+		["miko_hegemony"] = 4, ["mamizou_hegemony"] = 3.5, ["futo_hegemony"] = 3, ["toziko_hegemony"] = 3.5,
+		["seiga_hegemony"] = 3.5, ["yoshika_hegemony"] = 3.5, ["kyouko_hegemony"] = 3, ["kogasa_hegemony"] = 3,
+		["kokoro_hegemony"] = 3.5, ["unzan_hegemony"] = 3.5, ["myouren_hegemony"] = 3.5, ["sunny_hegemony"] = 3,
+		["lunar_hegemony"] = 3, ["star_hegemony"] = 3, ["remilia_hegemony"] = 4, ["flandre_hegemony"] = 4,
+		["sakuya_hegemony"] = 4, ["patchouli_hegemony"] = 4, ["meirin_hegemony"] = 3.5, ["koakuma_hegemony"] = 3,
+		["kaguya_hegemony"] = 4, ["eirin_hegemony"] = 4, ["mokou_hegemony"] = 4, ["reisen_hegemony"] = 3.5,
+		["keine_hegemony"] = 3, ["keine_sp_hegemony"] = 3, ["tewi_hegemony"] = 3, ["toyohime_hegemony"] = 4,
+		["yorihime_hegemony"] = 4, ["wriggle_hegemony"] = 3, ["rumia_hegemony"] = 3, ["yuka_hegemony"] = 4,
+		["mystia_hegemony"] = 3.5, ["shinmyoumaru_hegemony"] = 3.5, ["seija_hegemony"] = 3.5,
+		["kanako_hegemony"] = 4, ["suwako_hegemony"] = 3.5, ["sanae_hegemony"] = 3.5, ["aya_hegemony"] = 3.5,
+		["nitori_hegemony"] = 3.5, ["hina_hegemony"] = 3, ["momizi_hegemony"] = 3.5, ["minoriko_hegemony"] = 3,
+		["shizuha_hegemony"] = 3, ["satori_hegemony"] = 3.5, ["koishi_hegemony"] = 3.5, ["utsuho_hegemony"] = 4,
+		["rin_hegemony"] = 3.5, ["yugi_hegemony"] = 3.5, ["parsee_hegemony"] = 3, ["yamame_hegemony"] = 3,
+		["kisume_hegemony"] = 3, ["suika_hegemony"] = 4, ["kasen_hegemony"] = 3.5, ["hatate_hegemony"] = 3.5,
+		["yuyuko_hegemony"] = 4, ["yukari_hegemony"] = 4, ["ran_hegemony"] = 3.5, ["youmu_hegemony"] = 4,
+		["lunasa_hegemony"] = 3, ["merlin_hegemony"] = 3, ["lyrica_hegemony"] = 3, ["alice_hegemony"] = 4,
+		["chen_hegemony"] = 3, ["letty_hegemony"] = 3.5, ["lilywhite_hegemony"] = 3, ["shanghai_hegemony"] = 3,
+		["youki_hegemony"] = 4, ["cirno_hegemony"] = 3, ["daiyousei_hegemony"] = 3, ["renko_hegemony"] = 3,
+		["merry_hegemony"] = 3, ["rinnosuke_hegemony"] = 3, ["tokiko_hegemony"] = 3, ["mima_hegemony"] = 4,
+	}
+	for name, value in pairs(sgs.general_value_hegemony) do
+		sgs.general_value[name] = value
+	end
 	sgs.general_pair_value = {
 						["caocao+lidian"] = 9, ["yuejin+caoren"] = 6, ["zhenji+guojia"] = 12, ["zhenji+simayi"] = 10, ["guojia+dengai"] = 10, ["guojia+xiahoudun"] = 9, ["zhenji+zhanghe"] = 8, ["lidian+zhangliao"] = 5.5,
 						["zhanghe+lidian"] = 6, ["zhanghe+xuchu"] = 4, ["lidian+xuchu"] = 5.5,	--wei
@@ -443,6 +493,23 @@ function SmartAI:activate(use)
 			local type = card:getTypeId()
 
 			self["use" .. sgs.ai_type_name[type + 1] .. "Card"](self, card, use)
+
+			-- Recast guard: see SmartAI:activate.  A zero-target use of a card
+			-- that does not allow recasting runs its onUse "no target" branch
+			-- (discard + draw 1); combined with drawing the same card back this
+			-- became an endless recast/draw loop.
+			if use.card ~= nil and not use.isDummy and (not use.to or use.to:isEmpty()) then
+				local feasible = false
+				if card:canRecast() then
+					local ok, result = pcall(function() return card:targetsFeasible(sgs.PlayerList(), self.player) end)
+					feasible = ok and result and true or false
+				end
+				if not feasible then
+					use.card = nil
+				elseif not self:wantRecast(card) then
+					use.card = nil
+				end
+			end
 
 			--[[if card:getTypeId() ~= sgs.Card_TypeSkill then
 				self.player:gainMark("@activate_" .. card:objectName())
@@ -744,6 +811,35 @@ end
 -- 均衡因子: how much does hitting `target` help the table balance?
 --   > 0 : target belongs to the strongest kingdom -> weakening it is good (do not "打工" for it)
 --   < 0 : hurting target would only help a kingdom that is already ahead
+-- 同势力联动「跟队友集火」: 返回 >0 表示同势力队友最近打过这个敌人, 应该跟着打。
+-- 记录来自 sgs.updateIntention(general) -> sgs.ai_hegemony_attack_target[from][to]=turncount(仅敌对意图)。
+-- 只在国战里使用, 且只认同势力队友(不认 careerist 和 身份局 renegade 的队友关系)。
+function SmartAI:hegemonyAllyFocusBonus(target)
+	if not target or target:isDead() then return 0 end
+	if not sgs.ai_hegemony_attack_target then return 0 end
+	local self_kingdom = self.player:getRole()
+	if self_kingdom == "careerist" then return 0 end
+	local now = sgs.turncount or 0
+	local tname = target:objectName()
+	local bonus = 0
+	for _, ally in sgs.qlist(self.room:getAlivePlayers()) do
+		if ally:objectName() ~= self.player:objectName() then
+			local rec = sgs.ai_hegemony_attack_target[ally:objectName()]
+			if rec then
+				local round = rec[tname]
+				if round and round >= now - 1 and round <= now then
+					-- 同势力(显示同一势力)才算真队友; 暗将 / 别势力不算
+					if sgs.ai_explicit[ally:objectName()] == self_kingdom then
+						bonus = bonus + 1.0
+						break
+					end
+				end
+			end
+		end
+	end
+	return bonus
+end
+
 function SmartAI:hegemonyBalanceBonus(target)
 	if not target or target:isDead() then return 0 end
 	local value = sgs.ai_kingdom_value
@@ -775,7 +871,10 @@ function sgs.getDynamicPlayerStrength(player, ishuashen)
 	local g1, g2
 	if not ishuashen then
 		g1 = player:getGeneral()
-		--g2 = player:getGeneral2()
+		-- 国战双将: 副将也要纳入强度评估(否则双将和单将一样只按主将估值,
+		-- 对「主将弱副将强」或「双将配合」的对手评价偏低)。
+		local ok, g2v = pcall(function() return player:getGeneral2() end)
+		if ok and g2v and g2v:objectName() ~= "" then g2 = g2v end
 	else
 		local huashens = player:getTag("Huashens"):toList()
 		local names = {}
@@ -787,28 +886,24 @@ function sgs.getDynamicPlayerStrength(player, ishuashen)
 	end
 
 	local current_value = 0
-	--目前没双将
-	--[[for name, value in pairs(sgs.general_pair_value) do
-		if g1:objectName() .. "+" .. g2:objectName() == name or g2:objectName() .. "+" .. g1:objectName() == name then
-			current_value = value
-			break
+	-- 双将配合表(三国杀数据 + 东方国战可自行补 pair): 命中则直接取配合值
+	if g2 then
+		for name, value in pairs(sgs.general_pair_value) do
+			if g1:objectName() .. "+" .. g2:objectName() == name or g2:objectName() .. "+" .. g1:objectName() == name then
+				current_value = value
+				break
+			end
 		end
-	end]]
-	local oringin_g1 = 3
-	--local oringin_g2 = 3
-	for name, value in pairs(sgs.general_value) do
-		if g1:objectName() == name then oringin_g1 = value end
-		--if g2:objectName() == name then oringin_g2 = value end
 	end
 
 	if current_value == 0 then
-		local oringin_g1 = 3
-		--local oringin_g2 = 3
+		local v1, v2 = 3, 0
 		for name, value in pairs(sgs.general_value) do
-			if g1:objectName() == name then oringin_g1 = value end
-			--if g2:objectName() == name then oringin_g2 = value end
+			if g1:objectName() == name then v1 = value end
+			if g2 and g2:objectName() == name then v2 = value end
 		end
-		current_value = oringin_g1 --+ oringin_g2
+		-- 双将: 副将按 0.7 折算(副将价值不完全等同主将, 但双将 > 单将)
+		current_value = v1 + v2 * 0.7
 	end
 
 	local hp_ajust = player:getMaxHp()  -- - math.min(g1:getMaxHpHead(), g2:getMaxHpDeputy())
@@ -977,6 +1072,15 @@ function sgs.updateIntention(from, to, intention)
 		end
 	end
 
+	-- 同势力联动: 记录「谁对谁出手(敌对意图)」, 供 hegemonyAllyFocusBonus 让队友跟着集火。
+	-- (身份局的 recordAttackTarget 在 smart-ai.lua, 国战不加载那份, 这里内联一份等价逻辑)
+	if intention and intention > 0 and from:objectName() ~= to:objectName() and to:isAlive() then
+		if not sgs.ai_hegemony_attack_target then sgs.ai_hegemony_attack_target = {} end
+		local fname = from:objectName()
+		if not sgs.ai_hegemony_attack_target[fname] then sgs.ai_hegemony_attack_target[fname] = {} end
+		sgs.ai_hegemony_attack_target[fname][to:objectName()] = sgs.turncount or 0
+	end
+
 	for _, p in sgs.qlist(global_room:getAllPlayers()) do
 		sgs.ais[p:objectName()]:updatePlayers()
 	end
@@ -1090,6 +1194,23 @@ function SmartAI:updatePlayers(update, resetAI)
 			weight[p:objectName()] = (self:objectiveLevel(p) or 0) + self:hegemonyBalanceBonus(p)
 		end
 		table.sort(self.enemies, function(a, b) return weight[a:objectName()] > weight[b:objectName()] end)
+	end
+	-- 同势力联动: 让敌人列表里「同势力队友正在集火的目标」跳前(与身份局集火论同源)。
+	-- 队友最近(2 回合内)对该敌人造成过伤害/指定过为目标, 把该敌人加一点排序权重。
+	if #self.enemies > 1 then
+		local scores = {}
+		for _, e in ipairs(self.enemies) do
+			local bonus = self:hegemonyAllyFocusBonus(e)
+			if bonus > 0 then scores[e:objectName()] = bonus end
+		end
+		if next(scores) ~= nil then
+			local cmp = function(a, b)
+				local wa = (self:objectiveLevel(a) or 0) + self:hegemonyBalanceBonus(a) + (scores[a:objectName()] or 0)
+				local wb = (self:objectiveLevel(b) or 0) + self:hegemonyBalanceBonus(b) + (scores[b:objectName()] or 0)
+				return wa > wb
+			end
+			table.sort(self.enemies, cmp)
+		end
 	end
 end
 
@@ -1671,14 +1792,29 @@ function SmartAI:getDynamicUsePriority(card)
 	end
 
 	if card:isKindOf("AmazingGrace") then
-		local dynamic_value = 10
-		for _, player in sgs.qlist(self.room:getOtherPlayers(self.player)) do
-			dynamic_value = dynamic_value - 1
-			if self:isEnemy(player) then dynamic_value = dynamic_value - ((player:getHandcardNum() + player:getHp()) / player:getHp()) * dynamic_value
-			else dynamic_value = dynamic_value + ((player:getHandcardNum() + player:getHp()) / player:getHp()) * dynamic_value
+		-- 与身份局同口径：本回合还有输出牌时先不打五谷，打完再开（牌序篇）。
+		local has_output = false
+		for _, hand_card in sgs.qlist(self.player:getHandcards()) do
+			if hand_card:getEffectiveId() ~= card:getEffectiveId()
+				and (hand_card:isKindOf("Slash") or hand_card:isKindOf("Duel")
+					or hand_card:isKindOf("Dismantlement") or hand_card:isKindOf("Snatch")
+					or hand_card:isKindOf("FireAttack") or hand_card:isKindOf("Collateral")
+					or hand_card:isKindOf("ArcheryAttack") or hand_card:isKindOf("SavageAssault")
+					or hand_card:isKindOf("Drowning") or hand_card:isKindOf("ExNihilo")) then
+				has_output = true
+				break
 			end
 		end
-		value = value + dynamic_value
+		if not has_output then
+			local dynamic_value = 10
+			for _, player in sgs.qlist(self.room:getOtherPlayers(self.player)) do
+				dynamic_value = dynamic_value - 1
+				if self:isEnemy(player) then dynamic_value = dynamic_value - ((player:getHandcardNum() + player:getHp()) / player:getHp()) * dynamic_value
+				else dynamic_value = dynamic_value + ((player:getHandcardNum() + player:getHp()) / player:getHp()) * dynamic_value
+				end
+			end
+			value = value + dynamic_value
+		end
 	--elseif card:isKindOf("ArcheryAttack") and self.player:hasSkill("luanji") then
 	--	value = value + 5.5
 	elseif card:isKindOf("Duel") and self.player:hasSkill("shuangxiong") then
@@ -1971,8 +2107,10 @@ function SmartAI:sort(players, key)
 
 	if not key or key == "defense" or key == "defenseSlash" then
 		func = function(a, b)
-			local c1 = sgs.getDefenseSlash(a, self)
-			local c2 = sgs.getDefenseSlash(b, self)
+			-- 国战均势（出牌层）: 同样防御下, 当前最强势力的敌人排前面(削独大),
+			-- 己方独大时打谁都不加新仇, 排后面.
+			local c1 = sgs.getDefenseSlash(a, self) - self:hegemonyBalanceBonus(a) * 0.6
+			local c2 = sgs.getDefenseSlash(b, self) - self:hegemonyBalanceBonus(b) * 0.6
 			if c1 == c2 then
 				return sgs.getDefense(a) < sgs.getDefense(b)
 			else
@@ -3499,6 +3637,40 @@ function SmartAI:hasCrossbowEffect(player)
 	return player:hasWeapon("Crossbow") --or player:hasShownSkill("paoxiao")
 end
 
+-- 同势力联动「喂牌」: 判断该队友是否值得优先喂牌(同势力 + 手牌少/残血/靠手牌吃饭的技能)。
+-- 返回 true 表示「把牌喂给他比给别人更划算」。只在国战(有势力概念)里生效。
+function SmartAI:hegemonyFeedingPriority(friend)
+	if not friend or friend:isDead() then return false end
+	if friend:objectName() == self.player:objectName() then return false end
+	if self.role == "careerist" then return false end
+	local kingdom = self.player:getRole()
+	if not table.contains(sgs.KingdomsTable, kingdom) then return false end
+	-- 同势力: 已亮将且同势力, 或暗将但已知同势力
+	if sgs.ai_explicit[friend:objectName()] ~= kingdom and self:evaluateKingdom(friend) ~= kingdom then
+		return false
+	end
+	-- 残血/空手/靠手牌吃饭(补牌叠牌技能) -> 优先
+	if friend:getHp() <= 2 then return true end
+	if friend:getHandcardNum() <= 2 then return true end
+	if friend:hasShownSkills(sgs.cardneed_skill) or friend:hasShownSkills(sgs.drawpeach_skill) then return true end
+	return false
+end
+
+-- 同势力联动「残血互保」: 这个同势力队友是不是「值得救」的残血对象。
+-- 越残、越靠牌吃饭的队友越该保(救回后能继续打; 尤其手牌多的核心/输出)。
+function SmartAI:hegemonyRescuePriority(dying)
+	if not dying or dying:isDead() then return false end
+	if self.role == "careerist" then return false end
+	local kingdom = self.player:getRole()
+	if not table.contains(sgs.KingdomsTable, kingdom) then return false end
+	if sgs.ai_explicit[dying:objectName()] ~= kingdom and self:evaluateKingdom(dying) ~= kingdom then
+		return false
+	end
+	-- 残血(<=2) 或有补牌/回复类技能 -> 值得保
+	return dying:getHp() <= 2 or dying:hasShownSkills(sgs.cardneed_skill)
+		or dying:hasShownSkills(sgs.drawpeach_skill)
+end
+
 function SmartAI:getCardNeedPlayer(cards, friends_table, skillname)
 	cards = cards or sgs.QList2Table(self.player:getHandcards())
 
@@ -3536,6 +3708,21 @@ function SmartAI:getCardNeedPlayer(cards, friends_table, skillname)
 		end
 	end
 	if not found then AssistTarget = nil end
+
+	-- 同势力联动「喂牌」: 同势力队友需要牌(残血/少牌/靠牌吃饭)时排到 friends 最前面,
+	-- 后面的选人循环按 friends 顺序挑, 于是会优先把牌喂给他。
+	if #friends > 1 then
+		local ally_first, others = {}, {}
+		for _, f in ipairs(friends) do
+			if self:hegemonyFeedingPriority(f) then table.insert(ally_first, f)
+			else table.insert(others, f) end
+		end
+		if #ally_first > 0 then
+			friends = {}
+			for _, f in ipairs(ally_first) do table.insert(friends, f) end
+			for _, f in ipairs(others) do table.insert(friends, f) end
+		end
+	end
 
 	if xunyu and huatuo and #cardtogivespecial == 0 and self.player:hasSkill("rende") and self.player:getPhase() == sgs.Player_Play then
 		local no_distance = self.slash_distance_limit
@@ -3873,7 +4060,11 @@ function SmartAI:willUsePeachTo(dying)
 	end
 
 	if self:isFriend(dying) then
-		if not self.player:isFriendWith(dying) and self:isWeak() then return "." end
+		-- 同势力残血互保: 同势力队友濒死时放宽「自己弱就先保自己」的限制 ——
+		-- 同势力队友倒了等于自己少一个人, 救他往往比省着这口桃强;
+		-- 但如果自己只剩 1 张桃且自己就是残血, 仍先保自己(上面已排除)。
+		local same_kingdom_ally = self:hegemonyRescuePriority(dying)
+		if not self.player:isFriendWith(dying) and self:isWeak() and not same_kingdom_ally then return "." end
 
 		if self:getCardsNum("Peach") + self:getCardsNum("Analeptic") <= sgs.ai_NeedPeach[self.player:objectName()] then return "." end
 
@@ -5213,6 +5404,14 @@ function SmartAI:getAoeValue(card)
 		end
 		if self:aoeIsEffective(card, p, self.player) and self:cantbeHurt(p, attacker) then bad = bad + 250 end
 		if kills == enemies then return 998 end
+
+		-- 国战均势（出牌层）：AOE 打到的若是「当前最强势力」的敌人，这一击对
+		-- 平衡更有利（不打工，削独大）；打到弱势力则相对价值低。
+		if self:aoeIsEffective(card, p, self.player) and not self:isFriend(p) then
+			local bonus = self:hegemonyBalanceBonus(p)
+			if bonus > 0 then good = good + 8 * bonus
+			elseif bonus < 0 then bad = bad + 8 * (-bonus) end
+		end
 	end
 
 	if isEffective_F == 0 and isEffective_E == 0 then
@@ -7623,6 +7822,11 @@ end
 
 function SmartAI:touhouDelayTrickBadTarget(card, to, from)
 	from = from or self.player
+
+	-- 改革模式「主公天铭」: 带 tianming 的角色不受延时锦囊影响, 当坏目标排除。
+	if card and card:isKindOf("DelayedTrick") and to and to:hasSkill("tianming") then
+		return true
+	end
 
 	for _, askill in sgs.qlist(to:getVisibleSkillList()) do
 		local s_name = askill:objectName()

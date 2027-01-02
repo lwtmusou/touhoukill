@@ -75,6 +75,9 @@ sgs.ai_choicemade_filter.cardResponded["@jiexianrecover"] = function(self, playe
 		sgs.updateIntention(player, target, 80)
 	end
 end
+-- [界线] 自定义了 cost：直接 askForCard 出 ♥/♠ 牌，不走 askForSkillInvoke，
+-- 所以没有 ai_skill_invoke.jiexian 的询问点；AI 全部由上面两个
+-- @jiexiandamage / @jiexianrecover 的 ai_skill_cardask 决定是否出牌。
 
 --神 蕾米莉亚·斯卡蕾特
 --[昼夜]

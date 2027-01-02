@@ -957,6 +957,8 @@ function SmartAI:lastEnemy(player,target)
 	end
 	return true
 end
+-- 无寿: 摸 X (体力上限) 张 -> 弃 Y (当前体力) 张手牌。
+-- 摸牌再弃牌本身就是一次筛牌, 不论体力如何都是净赚, 必定发动。
 sgs.ai_skill_invoke.wushou = true
 sgs.ai_skill_discard.wushou = sgs.ai_skill_discard.gamerule
 sgs.ai_slash_prohibit.wushou = function(self, from, to, card)
@@ -1178,6 +1180,15 @@ sgs.ai_card_intention.ZhengtiCard = 10
 --神灵庙SP小伞
 --[晴雨]
 sgs.ai_skill_invoke.qingyu = true
+-- 晴雨 cost: 用一张手牌当兵粮寸断贴进自己判定区(askForCard prompt "@qingyu")。
+-- 之前没有 @qingyu 的 handler -> askForCard 返回 nil -> 技能永远发动不了。
+-- 给最不值钱的手牌(留关键牌); 只要手里有手牌就转化。
+sgs.ai_skill_cardask["@qingyu"] = function(self, data)
+	local cards = sgs.QList2Table(self.player:getCards("hs"))
+	if #cards < 1 then return "." end
+	self:sortByKeepValue(cards)
+	return "$" .. cards[1]:getId()
+end
 sgs.ai_skill_cardask["@qingyu-discard"] = function(self, data)
 	local source=data:toPlayer()
 	if self:isEnemy(source) and self.player:getHandcardNum()>2 then
