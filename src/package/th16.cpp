@@ -586,7 +586,7 @@ public:
             }
         }
 
-        return {};
+        return d;
     }
 
     bool cost(TriggerEvent triggerEvent, Room *room, QSharedPointer<SkillInvokeDetail> invoke, QVariant &data) const override
