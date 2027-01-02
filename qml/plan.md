@@ -19,9 +19,9 @@
 ## 2. 项目结构
 
 ### C++ 侧
-- `src/dialog/mainwindow.cpp`：构造 `QQuickWidget`，`setContextProperty` 暴露 `MainWindowInstance`/`Sanguosha`/`Config`，`setSource("qml/main.qml")`。提供 `qml_switchToRoomScene()` 信号。全局 `QPointer<MainWindow> MainWindowInstance`（仿 `RoomSceneInstance`，构造函数第一行赋值）。
+- `src/dialog/mainwindow.cpp`：构造 `QQuickWidget`，通过 `qmlRegisterSingletonInstance` 将 `MainWindowInstance`、`Sanguosha`、`Config` 注册为 `rocks.touhousatsu 1.0` 单例（C++ 保留实例所有权，不用 `setContextProperty`），`setSource("qml/main.qml")`。提供 `qml_switchToRoomScene()` 信号。全局 `QPointer<MainWindow> MainWindowInstance`（仿 `RoomSceneInstance`，构造函数第一行赋值）。
 - `src/qmlui/qmlui.cpp`：`Q_COREAPP_STARTUP_FUNCTION(registerCore)` 自动注册 QML 类型。
-  - 单例：`G`（`TouhouKillQmlUiGlobal`，字体/游戏模式判断、`getAssetUrl(path)`/`assetExists(path)` 资源访问）、`ServerInfo`（含 `EnableAI`/`GameMode`/`FreeChoose` 等）。
+  - 单例：`G`（`TouhouKillQmlUiGlobal`，字体/游戏模式判断、`getAssetUrl(path)`/`assetExists(path)` 资源访问）、`ServerInfo`（含 `EnableAI`/`GameMode`/`FreeChoose` 等）；`MainWindowInstance`/`Sanguosha`/`Config` 在 `MainWindow` 构造函数中经 `qmlRegisterSingletonInstance` 注册（QML 引用它们需 `import rocks.touhousatsu 1.0`）。
   - 可创建：`CppRoomScene`（`RoomScene`，`QQuickItem` 桥接宿主）。
   - uncreatable：`Card`/`EquipCard`（暴露 `Location` 枚举）/`Player`/`ClientPlayer`/`General`/`Client`/`Skill`/`ViewAsSkill`/`FilterSkill`/`ProhibitSkill`/`DistanceSkill`/`MaxCardsSkill`/`TargetModSkill`/`AttackRangeSkill`。
 - `src/qmlui/roomscene.h/cpp`：桥接层。`Q_PROPERTY` 暴露 `Self`（`ClientPlayer *`）、`ClientInstance`（`Client *`）；`connectClientSignals()` 集中连接 Client 信号；`Q_INVOKABLE replyToServer/notifyServer/freeChooseGeneral`。全局 `QPointer<RoomScene> RoomSceneInstance`。
@@ -213,7 +213,7 @@
 - **QML 装备区拆两套（不共用）**：旧版 C++ 用 `PlayerCardContainer` 基类 + `_getEquipParent()` 分流（Dashboard/Photo 共用 `addEquips` 等逻辑）。QML 不沿用基类共用——**拆两套**：self 装备区进 Dashboard 左侧（`SelfEquipArea.qml` 或 Dashboard 内联，含点击分流/有效态/broken）；非 self 装备区独立 `PhotoEquipArea.qml`，Photo 用 `Component.createObject` 加载放 Photo 下方（纯展示+broken）。可共用 `EquipAreaBase.qml` 基类（5 槽布局+装备图+broken 占位图），派生差异化。原因：self/非self 交互差异大（选中态/技能按钮/pending 仅 self 有），共用单一组件需大量 selfPhoto 分支，不如派生清晰。
 
 ### 其他
-- **qmllint 假告警与告警分界**：`rocks.touhousatsu` 模块类型信息由构建生成到 `qml-modules/rocks/touhousatsu`（见"构建"小节），qmllint/qmlls 加上该导入路径后不再产生模块导入/类型未解析类假告警。剩余告警来源：(1) 上下文属性 `Sanguosha`/`MainWindowInstance`/`Config`（`mainwindow.cpp` 运行时 `setContextProperty` 注入，qmllint 无法静态知类型，部分报 `unqualified`）；(2) 代码级告警（`block-scope-var-declaration`、`unqualified` 外层属性/`parent`/`modelData`/`index` 注入、`missing-property` 如 `createObject` 返回 `QObject` 与 `parent` 静态类型为 `QQuickItem`、`id-shadows-member`、`incompatible-type`、`stale-property-read` 等）。
+- **qmllint 假告警与告警分界**：`rocks.touhousatsu` 模块类型信息由构建生成到 `qml-modules/rocks/touhousatsu`（见"构建"小节），qmllint/qmlls 加上该导入路径后不再产生模块导入/类型未解析类假告警。`Sanguosha`/`Config`/`MainWindowInstance` 已是模块单例，不计入 `unqualified`；根组件成员在子元素中的裸访问已加根 `id` 限定。剩余告警来源：(1) 代码级 `unqualified`（内联组件/委托引用外层 `id` 或属性未加 `pragma ComponentBehavior: Bound`、委托隐式注入 `modelData`/`index`、跨文件动态作用域链引用 `backgroundImage`/`roomScene`、非可视化 `Binding` 内裸 `parent`）；(2) 其他代码级告警（`block-scope-var-declaration`、`missing-property` 如 `createObject` 返回 `QObject`、`parent` 静态类型为 `QQuickItem`、`getRealCard()` 静态返回基类 `Card*` 取子类 `EquipCard.location`、`id-shadows-member`、`incompatible-type`、`stale-property-read` 等）。
 - **auto 使用规则**（C++ modernize 约束）：**`auto` 仅用于无法显式写出类型的 lambda 相关场景**——(1) 声明 lambda 对象本身（`auto f = [](){};`）；(2) 模板推导结果含 lambda 类型（lambda 类型匿名，只能用 auto，如 `auto x = std::make_tuple([](){}, 1);`）。其余一律用显式类型——含 lambda 函数体内、普通变量、范围 for、返回值。**禁用结构化绑定 `auto [a,b,c] = ...`**。另：C++17 CTAD `std::unique_ptr ptr = std::make_unique<xxx>();`（不写模板参数，靠推导）可用。
 - **日志**：桥接层 `qDebug` 带 `[bridge]` 前缀，不打印大 payload。
 - **旧代码类名注意**：`src/uibackup/` 中以 `Q+大写字母` 打头的类不全是 Qt 自带，有自定义类：`QSan*` 系列（`QSanSelectableItem`/`QSanButton`/`QSanSkillButton`/`QSanInvokeSkillButton` 等）与 `QAnimatedEffect`(`src/uibackup/sprite.h:28`，继承 Qt 自带 `QGraphicsEffect`，用于动画效果，配合 `EffectAnimation` 使用)。阅读代码时需确认是 Qt 自带（如 `QGraphicsDropShadowEffect`/`QGraphicsObject`/`QGraphicsProxyWidget`/`QGraphicsEffect`）还是自定义（`QSan*` 系列、`QAnimatedEffect`）。
@@ -547,6 +547,13 @@
 - `qml/RoomScene.qml` 的 `findPhotoByPlayerName(playerName: string): Photo` 补 `: Photo` 返回类型并去掉 QTBUG-148521 TODO 注释（`: Photo` 不触发该 qmlformat `: var` bug），消除 4 处 `findPhotoByPlayerName(...).equipArea`/`.judgeArea` 在 `"undefined"` 上的 `missing-property`。
 - `qml/Dashboard.qml` Cancel 按钮 `onClicked` 中 `dashboard.cardArea.unselectAll()` 改为内部 id 直调 `cardArea.unselectAll()`（`Dashboard` 未导出 `cardArea` 属性/别名，`dashboard.cardArea` 在运行时为 `undefined`，`Playing` 状态点 Cancel 会抛 TypeError）；消除该处 `missing-property` 与潜在运行时错误。
 - 确认 qmllint 本地目录内组件互引需带 `-I qml`（同时带 `-I <构建目录>/qml-modules`）。
+
+### 2027-01-02：qmllint unqualified 第 1、2 类处理
+- 第 2 类改用模块单例方案（保留 QML 原调用名、不加 `G.` 前缀）：`mainwindow.cpp` 原 3 行 `setContextProperty` 替换为 `qmlRegisterSingletonInstance<MainWindow/Engine/Settings>("rocks.touhousatsu", 1, 0, "MainWindowInstance"/"Sanguosha"/"Config", ...)`，删去 `setContextProperty`；`qml/main.qml` 补 `import rocks.touhousatsu 1.0`。其余文件均已 import 该模块，36 处 QML 调用行未改。
+- `qmltypesforeign.h` include `engine.h`/`mainwindow.h`/`settings.h` 并立即 `#undef Sanguosha`、`#undef Config`（防全局宏污染 `QML_NAMED_ELEMENT`），新增 3 个 `QML_NAMED_ELEMENT`+`QML_SINGLETON`+`QML_FOREIGN` 包装类；`qmltypes.pri` 的 `QML_FOREIGN_META_HEADERS`/`QML_FOREIGN_META_JSONS` 增加这 3 个头及对应 `.json`（`qmltyperegistrar` 会把属性引用的 `Engine`/`Settings`/`MainWindow` 类信息内联进 `.qmltypes`，无需给它们注册可导入 QML 类型名）。
+- 第 1 类为根组件成员在子元素中的裸访问补根 `id` 前缀，共保留 48 处（涉及 `Dashboard`/`Photo`/`PlayerCardBox`/`QSanButton`/`RoleComboBox`/`RoomScene`/`SkillDock`；`SkillDock` 根 `id` 为 `root` 故写 `root.roomScene`）。部分原裸属性访问（`HegRoleComboBox` 的 `selected`/`expandFinish`、`RoleComboBox` 的 `expandFinish`）位于内联组件内，加 `id` 前缀后会变为 `Bound` pragma 类告警，按第 3/4 类不动原则还原未改。
+- 未动 `StartScene.qml` 5 处 `Binding` 内裸 `parent`：经最小 QML 实测 `Binding` 内 `parent` 为 `null`，`value: parent.width` 运行时会抛 `TypeError: Cannot read property 'width' of null`（`logoWidthBinding` `when: true` 原本就在报错，logo 宽度实际回落到图片自然宽度），直接改为具体 `id.width` 会改变显示宽度，留待决定。
+- 单例化使 `Sanguosha` 返回值类型可被静态推导，新暴露 2 条既有 `missing-property`：`RoomScene.qml` 两处 `Sanguosha.getEngineCard(...).getRealCard().location`（C++ `getRealCard()` 声明返回 `Card*`，`location` 定义在子类 `EquipCard` 上，运行时对象实为 `EquipCard`）。
 
 ## 7. 下一步
 

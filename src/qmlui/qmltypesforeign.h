@@ -16,14 +16,20 @@
 #include "cardcontainer.h"
 #include "client.h"
 #include "clientplayer.h"
+#include "engine.h"
 #include "general.h"
+#include "mainwindow.h"
 #include "photo.h"
 #include "player.h"
 #include "protocol.h"
 #include "qmlui.h"
 #include "roomscene.h"
+#include "settings.h"
 #include "skill.h"
 #include "standard.h"
+
+#undef Sanguosha
+#undef Config
 
 class QmlTypesCppRoomScene : public QObject
 {
@@ -60,6 +66,30 @@ class QmlTypesServerInfo : public QObject
     QML_NAMED_ELEMENT(ServerInfo)
     QML_SINGLETON
     QML_FOREIGN(TouhouKillServerInfoStruct)
+};
+
+class QmlTypesSanguosha : public QObject
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(Sanguosha)
+    QML_SINGLETON
+    QML_FOREIGN(Engine)
+};
+
+class QmlTypesConfig : public QObject
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(Config)
+    QML_SINGLETON
+    QML_FOREIGN(Settings)
+};
+
+class QmlTypesMainWindowInstance : public QObject
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(MainWindowInstance)
+    QML_SINGLETON
+    QML_FOREIGN(MainWindow)
 };
 
 class QmlTypesCard : public QObject

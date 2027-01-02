@@ -98,7 +98,7 @@ Image {
         anchors.fill: parent
         color: Qt.rgba(1, 1, 1, .25)
         // Hide hover overlay in platter mode (platter has its own hover state image).
-        opacity: overlayEnabled ? 1 : 0
+        opacity: qSanButton.overlayEnabled ? 1 : 0
         visible: false
     }
 
@@ -111,7 +111,7 @@ Image {
         text: parent.text
         textFormat: Text.PlainText
         verticalAlignment: Text.AlignVCenter
-        visible: overlayEnabled
+        visible: qSanButton.overlayEnabled
     }
 
     MouseArea {

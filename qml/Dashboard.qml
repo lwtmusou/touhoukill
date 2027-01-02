@@ -237,8 +237,8 @@ Item {
 
         anchors.bottom: cardBg.top
         anchors.right: cardBg.right
-        phase: photo.phase
-        visible: photo.gameStarted
+        phase: dashboard.photo.phase
+        visible: dashboard.photo.gameStarted
     }
 
     // Judge area (delayed tricks): one icon per card. RoomScene dispatches

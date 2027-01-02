@@ -93,7 +93,7 @@ Item {
             root.rebuild();
         }
 
-        target: roomScene
+        target: root.roomScene
     }
 
     Flow {

@@ -65,7 +65,10 @@ QML_FOREIGN_META_HEADERS = \
     $$_PRO_FILE_PWD_/src/core/general.h \
     $$_PRO_FILE_PWD_/src/core/skill.h \
     $$_PRO_FILE_PWD_/src/core/protocol.h \
-    $$_PRO_FILE_PWD_/src/package/standard.h
+    $$_PRO_FILE_PWD_/src/package/standard.h \
+    $$_PRO_FILE_PWD_/src/core/engine.h \
+    $$_PRO_FILE_PWD_/src/core/settings.h \
+    $$_PRO_FILE_PWD_/src/dialog/mainwindow.h
 
 # Keep in sync with QML_FOREIGN_META_HEADERS above (qmltype_meta_<base>.cpp.json).
 QML_FOREIGN_META_JSONS = \
@@ -81,7 +84,10 @@ QML_FOREIGN_META_JSONS = \
     qmltype_meta_general.cpp.json \
     qmltype_meta_skill.cpp.json \
     qmltype_meta_protocol.cpp.json \
-    qmltype_meta_standard.cpp.json
+    qmltype_meta_standard.cpp.json \
+    qmltype_meta_engine.cpp.json \
+    qmltype_meta_settings.cpp.json \
+    qmltype_meta_mainwindow.cpp.json
 
 # Each rule has a real command producing its .json target (safe for clean and
 # incremental builds, including parallel make). Prefix qmltype_meta_ avoids

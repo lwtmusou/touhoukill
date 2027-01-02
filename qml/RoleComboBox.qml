@@ -38,10 +38,10 @@ Item {
 
         MouseArea {
             anchors.fill: parent
-            enabled: !fixed
+            enabled: !roleComboBox.fixed
 
             onClicked: {
-                if (!fixed)
+                if (!roleComboBox.fixed)
                     expandArea.visible = true;
             }
         }
@@ -78,7 +78,7 @@ Item {
                 appearAnimation.start();
             } else {
                 appearAnimation.stop();
-                expandFinish = false;
+                roleComboBox.expandFinish = false;
                 expandArea.opacity = 0;
                 expandYScale.yScale = 0.5;
             }
@@ -89,7 +89,7 @@ Item {
 
             running: false
 
-            onFinished: expandFinish = true
+            onFinished: roleComboBox.expandFinish = true
 
             PropertyAnimation {
                 duration: 200

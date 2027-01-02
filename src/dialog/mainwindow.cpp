@@ -54,6 +54,7 @@
 #include <QToolButton>
 #include <QVariant>
 #include <QtMath>
+#include <QtQml/qqml.h>
 
 #ifdef Q_OS_WIN
 #include <QWinTaskbarButton>
@@ -105,9 +106,9 @@ MainWindow::MainWindow(QWidget *parent)
     qw = new QQuickWidget(this);
 
     qw->setResizeMode(QQuickWidget::SizeViewToRootObject);
-    qw->rootContext()->setContextProperty(QStringLiteral("MainWindowInstance"), this);
-    qw->rootContext()->setContextProperty(QStringLiteral("Sanguosha"), Sanguosha);
-    qw->rootContext()->setContextProperty(QStringLiteral("Config"), &Config);
+    qmlRegisterSingletonInstance<MainWindow>("rocks.touhousatsu", 1, 0, "MainWindowInstance", this);
+    qmlRegisterSingletonInstance<Engine>("rocks.touhousatsu", 1, 0, "Sanguosha", Sanguosha);
+    qmlRegisterSingletonInstance<Settings>("rocks.touhousatsu", 1, 0, "Config", &Config);
     qw->setSource(QStringLiteral("qml/main.qml"));
 
     setCentralWidget(qw);

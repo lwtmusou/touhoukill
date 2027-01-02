@@ -347,7 +347,7 @@ CppRoomScene {
                             target.addEquip(loc, m.cardIds[k]);
                         }
                     }
-                } else if (isTablePilePlace(m.toPlace) && !isTablePilePlace(m.fromPlace)) {
+                } else if (roomScene.isTablePilePlace(m.toPlace) && !roomScene.isTablePilePlace(m.fromPlace)) {
                     for (var j = 0; j < m.cardIds.length; ++j)
                         tablePile.addCard(m.cardIds[j]);
                 } else if (m.toPlace === Player.PlaceDelayedTrick && m.toPlayer !== null) {
@@ -375,7 +375,7 @@ CppRoomScene {
                             target.removeEquip(loc);
                         }
                     }
-                } else if (isTablePilePlace(m.fromPlace) && !isTablePilePlace(m.toPlace)) {
+                } else if (roomScene.isTablePilePlace(m.fromPlace) && !roomScene.isTablePilePlace(m.toPlace)) {
                     for (var j = 0; j < m.cardIds.length; ++j)
                         tablePile.removeCard(m.cardIds[j]);
                 } else if (m.fromPlace === Player.PlaceDelayedTrick && m.fromPlayer !== null) {
@@ -408,9 +408,9 @@ CppRoomScene {
         }
 
         function onNotifyPlayerAdded(newPlayer) {
-            for (var i = 0; i < otherPhotos.length; ++i) {
-                if (otherPhotos[i].player === null) {
-                    otherPhotos[i].player = newPlayer;
+            for (var i = 0; i < roomScene.otherPhotos.length; ++i) {
+                if (roomScene.otherPhotos[i].player === null) {
+                    roomScene.otherPhotos[i].player = newPlayer;
                     break;
                 }
             }
@@ -421,10 +421,10 @@ CppRoomScene {
         }
 
         function onNotifyPlayerRemoved(playerName) {
-            for (var i = 0; i < otherPhotos.length; ++i) {
-                var p = otherPhotos[i].player;
+            for (var i = 0; i < roomScene.otherPhotos.length; ++i) {
+                var p = roomScene.otherPhotos[i].player;
                 if (p !== null && p.objectName === playerName) {
-                    otherPhotos[i].player = null;
+                    roomScene.otherPhotos[i].player = null;
                     break;
                 }
             }
@@ -448,9 +448,9 @@ CppRoomScene {
 
         function onNotifySeatsArranged() {
             // Seat is assigned by arrangeSeats; read it back from each bound Photo.player.
-            for (var i = 0; i < otherPhotos.length; ++i) {
-                if (otherPhotos[i].player !== null)
-                    otherPhotos[i].seat = otherPhotos[i].player.seat;
+            for (var i = 0; i < roomScene.otherPhotos.length; ++i) {
+                if (roomScene.otherPhotos[i].player !== null)
+                    roomScene.otherPhotos[i].seat = roomScene.otherPhotos[i].player.seat;
             }
             if (roomScene.Self !== null)
                 selfPhoto.seat = roomScene.Self.seat;
@@ -625,7 +625,7 @@ CppRoomScene {
         anchors.centerIn: parent
         color: Qt.rgba(0, 0, 0, 0.9)
         height: 600
-        visible: !gameStarted
+        visible: !roomScene.gameStarted
         width: parent.width - 2 * 336 - 2 * 20
 
         Row {

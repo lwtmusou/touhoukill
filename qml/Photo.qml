@@ -143,7 +143,7 @@ CppPhoto {
         clip: true
         fillMode: Image.PreserveAspectCrop
         height: photo.height
-        source: (player != null && player.duozhi) ? getImageSourceUrl("yingyingguai") : getImageSourceUrl(general)
+        source: (photo.player != null && photo.player.duozhi) ? photo.getImageSourceUrl("yingyingguai") : photo.getImageSourceUrl(photo.general)
         width: photo.width
 
         Image {
@@ -154,8 +154,8 @@ CppPhoto {
             clip: true
             fillMode: Image.PreserveAspectCrop
             opacity: 0
-            source: getImageSourceUrl(huashenGeneral)
-            visible: huashenGeneral != ""
+            source: photo.getImageSourceUrl(photo.huashenGeneral)
+            visible: photo.huashenGeneral != ""
 
             onVisibleChanged: {
                 if (visible)
@@ -216,7 +216,7 @@ CppPhoto {
                 style: Text.Outline
                 styleColor: "#BBBBBB"
                 verticalAlignment: Text.AlignVCenter
-                verticalText: getGeneralName(general)
+                verticalText: photo.getGeneralName(photo.general)
                 width: 45
             }
         }
@@ -231,8 +231,8 @@ CppPhoto {
         clip: true
         fillMode: Image.PreserveAspectCrop
         height: photo.height
-        source: (player != null && player.duozhi) ? getImageSourceUrl("yingyingguai") : getImageSourceUrl(general2)
-        visible: general2 != ""
+        source: (photo.player != null && photo.player.duozhi) ? photo.getImageSourceUrl("yingyingguai") : photo.getImageSourceUrl(photo.general2)
+        visible: photo.general2 != ""
         width: photo.width / 2.
 
         Image {
@@ -243,8 +243,8 @@ CppPhoto {
             clip: true
             fillMode: Image.PreserveAspectCrop
             opacity: 0
-            source: getImageSourceUrl(huashenGeneral2)
-            visible: huashenGeneral2 != ""
+            source: photo.getImageSourceUrl(photo.huashenGeneral2)
+            visible: photo.huashenGeneral2 != ""
 
             onVisibleChanged: {
                 if (visible)
@@ -305,7 +305,7 @@ CppPhoto {
                 style: Text.Outline
                 styleColor: "#BBBBBB"
                 verticalAlignment: Text.AlignVCenter
-                verticalText: getGeneralName(general2)
+                verticalText: photo.getGeneralName(photo.general2)
                 width: 45
             }
         }
