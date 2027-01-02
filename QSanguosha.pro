@@ -432,4 +432,6 @@ TRANSLATIONS += builds/sanguosha.ts
     system("$$dirname(QMAKE_QMAKE)/lrelease $$_PRO_FILE_PWD_/builds/sanguosha.ts -qm $$_PRO_FILE_PWD_/sanguosha.qm")
 }
 
+include(src/qmlui/qmltypes.pri)
+
 # ANDROID_PACKAGE_SOURCE_DIR = $$_PRO_FILE_PWD_/resource/android

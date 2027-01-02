@@ -1,0 +1,6 @@
+{
+    "qt-qml.qmlls.additionalImportPaths": [
+        "${workspaceFolder}/../build-QSanguosha-Qt_6-Release/qml-modules",
+        "${workspaceFolder}/../build-QSanguosha-Qt_6-Debug/qml-modules"
+    ]
+}

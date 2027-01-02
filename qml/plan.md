@@ -54,6 +54,7 @@
 - `QSanguosha.pro`：`SOURCES`/`HEADERS` 含 `src/qmlui/*`；QML 文件在 `lupdate_only { SOURCES += ... }` 块（见下"lupdate QML 识别"）。`src/uibackup` 未引用。
 - `compile_commands.json`：构建目录 `/Users/fs/build-QSanguosha-Qt_6-Release`，clang++ Qt6 arm64 macOS。
 - **lupdate QML 识别**：`QSanguosha.pro` 用 `lupdate_only { SOURCES += <qml 文件列表> }` 块（非 `OTHER_FILES`，非 file glob）。lupdate-pro 扫描 SOURCES 的 qsTr，OTHER_FILES 不扫描；`lupdate_only` 块仅 lupdate 处理，qmake 构建忽略（.qml/.js 无编译规则，不会进入构建）。QML 翻译字符串用 `qsTr()`。
+- **qmllint/qmlls 类型元数据**：`QSanguosha.pro` 末尾 `include(src/qmlui/qmltypes.pri)`，构建时把 `.qmltypes` 生成到 `$$OUT_PWD/qml-modules/rocks/touhousatsu/rocks.qmltypes` 并配 `qmldir`（`module rocks.touhousatsu` + `import QtQuick`/`import QtQml` + `typeinfo rocks.qmltypes`），作为 `QSanguosha` 二进制的前置目标随普通构建自动产出。包装头 `src/qmlui/qmltypesforeign.h` 用 `QML_FOREIGN`/`QML_FOREIGN_NAMESPACE` 描述全部 `qmlRegister*` 类型（19 类 + `QSanProtocol`），仅跑 `moc --output-json` 与 `qmltyperegistrar --generate-qmltypes`；两者生成的 C++（含静态自注册 `QQmlModuleRegistration`）**不加入 `SOURCES`、不编译不链接**，运行注册仍只在 `qmlui.cpp`/`roomscene.cpp`。新增/修改 `qmlRegister*` 时同步维护 `qmltypesforeign.h` 与 `qmltypes.pri` 的头清单。VS Code Qt 官方扩展经 `qmlls` 提供 QML 诊断（`BUILD_DIR` 只来自 CMake 项目，qmake 项目不会自动传 `-b`），故本机 `.vscode/settings.json` 用 `qt-qml.qmlls.additionalImportPaths` 指向影子构建目录的 `qml-modules`；CLI qmllint 用 `-I <build>/qml-modules` 或 `QML_IMPORT_PATH=<build>/qml-modules` 加 `-E`。
 
 ## 3. 任务清单
 
@@ -212,7 +213,7 @@
 - **QML 装备区拆两套（不共用）**：旧版 C++ 用 `PlayerCardContainer` 基类 + `_getEquipParent()` 分流（Dashboard/Photo 共用 `addEquips` 等逻辑）。QML 不沿用基类共用——**拆两套**：self 装备区进 Dashboard 左侧（`SelfEquipArea.qml` 或 Dashboard 内联，含点击分流/有效态/broken）；非 self 装备区独立 `PhotoEquipArea.qml`，Photo 用 `Component.createObject` 加载放 Photo 下方（纯展示+broken）。可共用 `EquipAreaBase.qml` 基类（5 槽布局+装备图+broken 占位图），派生差异化。原因：self/非self 交互差异大（选中态/技能按钮/pending 仅 self 有），共用单一组件需大量 selfPhoto 分支，不如派生清晰。
 
 ### 其他
-- **qmllint 假告警**：未生成 qmltypes 时 `CppRoomScene`/`rocks.touhousatsu` 未识别，大量 `unqualified`/`missing-type` warning，构建后消除，非真实错误。
+- **qmllint 假告警与告警分界**：`rocks.touhousatsu` 模块类型信息由构建生成到 `qml-modules/rocks/touhousatsu`（见"构建"小节），qmllint/qmlls 加上该导入路径后不再产生模块导入/类型未解析类假告警。剩余告警来源：(1) 上下文属性 `Sanguosha`/`MainWindowInstance`/`Config`（`mainwindow.cpp` 运行时 `setContextProperty` 注入，qmllint 无法静态知类型，部分报 `unqualified`）；(2) 代码级告警（`block-scope-var-declaration`、`unqualified` 外层属性/`parent`/`modelData`/`index` 注入、`missing-property` 如 `createObject` 返回 `QObject` 与 `parent` 静态类型为 `QQuickItem`、`id-shadows-member`、`incompatible-type`、`stale-property-read` 等）。
 - **auto 使用规则**（C++ modernize 约束）：**`auto` 仅用于无法显式写出类型的 lambda 相关场景**——(1) 声明 lambda 对象本身（`auto f = [](){};`）；(2) 模板推导结果含 lambda 类型（lambda 类型匿名，只能用 auto，如 `auto x = std::make_tuple([](){}, 1);`）。其余一律用显式类型——含 lambda 函数体内、普通变量、范围 for、返回值。**禁用结构化绑定 `auto [a,b,c] = ...`**。另：C++17 CTAD `std::unique_ptr ptr = std::make_unique<xxx>();`（不写模板参数，靠推导）可用。
 - **日志**：桥接层 `qDebug` 带 `[bridge]` 前缀，不打印大 payload。
 - **旧代码类名注意**：`src/uibackup/` 中以 `Q+大写字母` 打头的类不全是 Qt 自带，有自定义类：`QSan*` 系列（`QSanSelectableItem`/`QSanButton`/`QSanSkillButton`/`QSanInvokeSkillButton` 等）与 `QAnimatedEffect`(`src/uibackup/sprite.h:28`，继承 Qt 自带 `QGraphicsEffect`，用于动画效果，配合 `EffectAnimation` 使用)。阅读代码时需确认是 Qt 自带（如 `QGraphicsDropShadowEffect`/`QGraphicsObject`/`QGraphicsProxyWidget`/`QGraphicsEffect`）还是自定义（`QSan*` 系列、`QAnimatedEffect`）。
@@ -527,6 +528,16 @@
   - `Player::kongcheng` 改为 **BINDABLE computed property**：`Q_PROPERTY(bool kongcheng READ isKongcheng STORED false BINDABLE bindableKongcheng)` + `Q_OBJECT_COMPUTED_PROPERTY(Player, bool, boundKongcheng, &Player::isKongcheng)` + `bindableKongcheng()` 返回 `QBindable<bool>(&boundKongcheng)`。computed property 不自动跟踪 `handcard_num` 依赖，故 `notifyHandcardChanged()` 里手动 `boundKongcheng.notify()`（handcard_num 变化处）。QML 绑定可直接用 `player.kongcheng`。
   - `qml/Photo.qml`：`HandcardNum.num` 绑 `photo.player ? photo.player.handcard : 0`。
 - `setCards` 不动 `handcard_num`（它只同步 known_cards 已知牌集，与实际手牌数分离——其他玩家 known ≤ actual，实际数由 `setHandcardNum` 从服务器计数设置）。
+
+### 2027-01-02：构建期生成 rocks.touhousatsu qmltypes
+- 新增工具专用头 `src/qmlui/qmltypesforeign.h`（纯 ASCII，已 clang-format）：19 个包装类用 `QML_NAMED_ELEMENT` + `QML_FOREIGN`（3 个 `Cpp*` 可创建、`G`/`ServerInfo` 用 `QML_SINGLETON`、14 个 uncreatable），1 个 `QML_FOREIGN_NAMESPACE` 对应 `QSanProtocol`。
+- 新增 `src/qmlui/qmltypes.pri`（由 `QSanguosha.pro` 末尾 include）：
+  - 对包装头 + 12 个相关类型头显式 `moc --output-json`（输出前缀 `qmltype_meta_`，规则目标即 `.cpp.json` 本身，不依赖 `metatypes.prf` 的 `.json` 侧车假规则），与正常 `moc_*.cpp` 互不冲突。
+  - 调 `qmltyperegistrar --generate-qmltypes`（`--import-name=rocks.touhousatsu --major-version=1 --minor-version=0 --foreign-types=<Qt 6 metatypes>`，Qt metatypes 文件名按 `qt6<module>` 匹配并兼容带 ABI/build-type 后缀版本）产出 `rocks.qmltypes`；`-o` 输出到构建目录普通路径且不加入 `SOURCES`（避免其内 `QQmlModuleRegistration` 静态自注册干扰运行时 `qmlRegister*`）。
+  - qmake `write_file` 生成含 `import QtQuick`/`import QtQml` 的 `qmldir`（缺这两行时 `Cpp*` 原型 `QQuickItem` 解析不到会级联报 `QQuickItem was not found`）。
+  - 两个 extra compiler 均为 `no_link`（后者 `target_predeps`），只把 `rocks.qmltypes` 挂进主二进制前置依赖。
+- 确认 VS Code 官方 Qt QML 扩展（`theqtcompany.qt-qml`）通过启动 `qmlls`（`-I` 传 `additionalImportPaths` 与 `QT_INSTALL_QML`）做 QML 诊断，`BUILD_DIR` 仅由 `qt-cpp` 扩展从 CMake 项目提供（本 qmake 项目为空）；本机新增 `.vscode/settings.json` 配置 `qt-qml.qmlls.additionalImportPaths` 指向 `../build-QSanguosha-Qt_6-Release/qml-modules` 与 `../build-QSanguosha-Qt_6-Debug/qml-modules`（`.vscode` 已在 `.gitignore` 中忽略）。
+- 未改任何 `.qml` 文件。剩余告警类别已归类到"设计决策与约定 -> 其他"（上下文属性与代码级告警），供后续处理。
 
 ## 7. 下一步
 
