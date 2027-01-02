@@ -840,6 +840,12 @@ function SmartAI:hegemonyAllyFocusBonus(target)
 	return bonus
 end
 
+-- 均势 / 绝对优势:
+--   * 目标属最强势力(且不是自己) -> 削独大, +1
+--   * 己方势力最强:
+--       - 势均力敌/略有优势: -1 (别替别人清路, 别主动开新战场)
+--       - 绝对优势: +0.5 (已经压住了, 趁势收割残血/落水狗, 不该过度防守)
+-- 返回 >0 优先打, 0 正常, <0 尽量往后放.
 function SmartAI:hegemonyBalanceBonus(target)
 	if not target or target:isDead() then return 0 end
 	local value = sgs.ai_kingdom_value
@@ -859,8 +865,44 @@ function SmartAI:hegemonyBalanceBonus(target)
 	if target_kingdom == max_k and target_kingdom ~= self_kingdom then
 		return 1
 	end
-	-- our own kingdom is the strongest: we are the target, do not make new enemies
+	-- our own kingdom is the strongest
 	if self_kingdom == max_k then
+		-- 绝对优势判定: 自己势力估值 >= 其余全部势力之和(>=2 倍), 或已压到只剩一个对手且残血
+		local others = 0
+		for _, k in ipairs(sgs.KingdomsTable) do
+			if k ~= self_kingdom and value[k] then others = others + value[k] end
+		end
+		local dominant = value[self_kingdom] >= others * 2
+		if not dominant then
+			-- 第二种绝对优势: 其他势力存活人数 <= 1 或只剩一个势力且其最强单体残血
+			local alive_other, alive_kingdoms = 0, {}
+			for _, p in sgs.qlist(self.room:getAlivePlayers()) do
+				if p:getRole() ~= self_kingdom then
+					alive_other = alive_other + 1
+					alive_kingdoms[p:getRole()] = true
+				end
+			end
+			if alive_other <= 1 then dominant = true
+			elseif not next(alive_kingdoms, next(alive_kingdoms)) then
+				-- 只剩一个其它势力: 看它最强单体的强度, 已明显弱于自己时趁势收
+				local enemy_max = 0
+				for _, p in sgs.qlist(self.room:getAlivePlayers()) do
+					if p:getRole() ~= self_kingdom then
+						local s = sgs.getDynamicPlayerStrength(p) + sgs.getDefense(p) / 2
+						if s > enemy_max then enemy_max = s end
+					end
+				end
+				local my_max = 0
+				for _, p in sgs.qlist(self.room:getAlivePlayers()) do
+					if p:getRole() == self_kingdom then
+						local s = sgs.getDynamicPlayerStrength(p) + sgs.getDefense(p) / 2
+						if s > my_max then my_max = s end
+					end
+				end
+				if my_max >= enemy_max * 2 then dominant = true end
+			end
+		end
+		if dominant then return 0.5 end
 		return -1
 	end
 	return 0
