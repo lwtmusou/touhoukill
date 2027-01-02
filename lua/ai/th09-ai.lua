@@ -473,76 +473,208 @@ sgs.ai_skill_invoke.qucai = true
 
 --比那名居天子
 --[绯想]
-sgs.ai_skill_playerchosen.feixiang = function(self, targets)
-	local judge=self.player:getTag("feixiang_judge"):toJudge()
-	local cards={}
-	table.insert(cards,judge.card)
-	local ex_id = self:getRetrialCardId(cards, judge)
+-- [feixiang] Retrial target/card selection.
+-- Decision is keyed on the value of the current judge card (judge.card):
+--   low (< 7)  -> prefer enemy equipment (retrial works; also strips the enemy).
+--   high (>= 7)-> prefer own cards, then friends' equipment.
+-- If no retriable card exists:
+--   low  -> hit enemy equipment first (even without a good result), else random enemy hand card.
+--   high -> own hand -> friends' hand -> friendly lowest-value equipment.
+-- If judge.card is a Peach: never pick an enemy as the retrial target; use own/friendly cards.
+local feixiangLowJudgeThreshold = 7
 
-	local judgecard_value = self:getUseValue(judge.card)
-	--ex_id 不为-1 则代表 此牌作为判定牌生效的话，对天子而言是个好结果
-	local retrial_targets={}
-	for _,target in sgs.qlist(targets) do
-        	local flag = "es"
-        	if target:objectName() == self.player:objectName() then flag = "hes" end
-		local cards1 = sgs.QList2Table(target:getCards(flag))
-		local self_card =  target:objectName()== self.player:objectName()
-		local new_id = self:getRetrialCardId(cards1, judge,self_card)
-		--new_id 不为-1 代表 装备区的id去改判，可以得到好结果
-        	if new_id == -1 then continue end
-		--牌的基础使用价值
-        	local new_value = self:getUseValue(sgs.Sanguosha:getCard(new_id))
-        	local diff = judgecard_value - new_value
-        	if not self:isEnemy(target) then
-			diff = 0 - diff
-        	end
+-- A Peach must not be used as a retrial card at all (never hand it to the opponent,
+-- and do not throw away our own Peach either).
+local function feixiangFilterNonPeach(cards)
+	local out = {}
+	for _, c in ipairs(cards) do
+		if not c:isKindOf("Peach") then table.insert(out, c) end
+	end
+	return out
+end
 
-        	--改判结果的价值修正
-        	if ex_id == -1 and new_id ~= -1 then
-			diff = diff + 15
-        	elseif  new_id == -1 then
-			if ex_id ~= -1 then
-              			diff = diff - 15
-			else
-				diff = diff - 3
+local function feixiangIsEnemy(self, from, target)
+	if from:objectName() == target:objectName() then return false end
+	return self:isEnemy(from, target) == true
+end
+
+-- Same good/bad check as SmartAI:getRetrialCardId: does setting 'card' as the judge
+-- card give a good result for the judge owner (inverted for enemies)?
+local function feixiangRetrialGood(self, judge, card, is_self)
+	local reason = judge.reason
+	local who = judge.who
+	local need_reverse = false
+	if reason == "lightning" and who:hasSkill("jingdian") then
+		need_reverse = true
+	elseif reason == "pohuai" and self:isFriend(who) then
+		local need_pohuai = false
+		if self:pohuaiBenefit(who) > 0 then
+			need_pohuai = true
+		elseif who:hasSkill("yuxue") then
+			local callback = sgs.ai_need_damaged["yuxue"]
+			if callback and callback(self, who, who) then need_pohuai = true end
+		end
+		need_reverse = not need_pohuai
+	end
+	local good = judge:isGood(card)
+	if need_reverse then good = not good end
+	if self:isFriend(who) then return good end
+	if self:isEnemy(who) then return not good end
+	return false
+end
+
+local function feixiangEquipCards(player)
+	return feixiangFilterNonPeach(sgs.QList2Table(player:getCards("e")))
+end
+
+local function feixiangHandCards(player)
+	return feixiangFilterNonPeach(sgs.QList2Table(player:getCards("h")))
+end
+
+local function feixiangPickFrom(self, player, cards, judge, is_self)
+	local use_cards = {}
+	for _, c in ipairs(cards) do
+		if feixiangRetrialGood(self, judge, c, is_self) then
+			table.insert(use_cards, c)
+		end
+	end
+	if #use_cards == 0 then return nil end
+	if self:needToThrowArmor() and player:getArmor() then
+		for _, c in ipairs(use_cards) do
+			if c:getEffectiveId() == player:getArmor():getEffectiveId() then return c end
+		end
+	end
+	self:sortByKeepValue(use_cards)
+	return use_cards[1]
+end
+
+-- Collect enemies and friends once.
+local function feixiangSplit(self)
+	local enemies, friends = {}, {}
+	for _, p in sgs.qlist(self.room:getOtherPlayers(self.player)) do
+		if p:isAlive() then
+			if feixiangIsEnemy(self, self.player, p) then table.insert(enemies, p)
+			else table.insert(friends, p) end
+		end
+	end
+	return enemies, friends
+end
+
+-- Pick the (target, card) pair to retry with. Returns nil when no legal card exists.
+-- When the current judge card is a Peach, never pick an enemy as the retrial target,
+-- and do not touch the Peach itself.
+local function feixiangPickRetrial(self, judge, low_judge, enemies, friends, forced_who, peach_judge)
+	local function enemy_equip_first()
+		local best_p, best_c, best_good = nil, nil, false
+		for _, p in ipairs(enemies) do
+			for _, c in ipairs(feixiangEquipCards(p)) do
+				local good = feixiangRetrialGood(self, judge, c, false)
+				if good then return p, c, true end
+				if not best_c then best_p, best_c = p, c end
 			end
-        	end
-        --还需要计算拔装备的价值？
-
-		local array={player= target, value= diff}
-		table.insert(retrial_targets,array)
+		end
+		return best_p, best_c, best_good
+	end
+	local function enemy_hand_random()
+		for _, p in ipairs(enemies) do
+			local hand = feixiangHandCards(p)
+			if #hand > 0 then return p, hand[math.random(1, #hand)] end
+		end
+	end
+	local function own_then_friend_hand()
+		local c = feixiangPickFrom(self, self.player, feixiangHandCards(self.player), judge, true)
+		if c then return self.player, c end
+		for _, p in ipairs(friends) do
+			c = feixiangPickFrom(self, p, feixiangHandCards(p), judge, false)
+			if c then return p, c end
+		end
+	end
+	local function friendly_equip_lowest()
+		local best_p, best_c = nil, nil
+		local pair = {}
+		for _, c in ipairs(feixiangEquipCards(self.player)) do table.insert(pair, {card = c, player = self.player}) end
+		for _, p in ipairs(friends) do
+			for _, c in ipairs(feixiangEquipCards(p)) do table.insert(pair, {card = c, player = p}) end
+		end
+		for _, entry in ipairs(pair) do
+			if feixiangRetrialGood(self, judge, entry.card, entry.player:objectName() == self.player:objectName()) then
+				if not best_c or self:getUseValue(entry.card) < self:getUseValue(best_c) then
+					best_p, best_c = entry.player, entry.card
+				end
+			end
+		end
+		if best_c then return best_p, best_c end
+		-- no good one: use the lowest-value friendly equipment
+		for _, entry in ipairs(pair) do
+			if not best_c or self:getUseValue(entry.card) < self:getUseValue(best_c) then
+				best_p, best_c = entry.player, entry.card
+			end
+		end
+		return best_p, best_c
 	end
 
-	local compare_func = function(a, b)
-		return a.value > b.value
+	if forced_who then
+		local is_enemy = feixiangIsEnemy(self, self.player, forced_who)
+		if is_enemy and not peach_judge then
+			local equip = feixiangEquipCards(forced_who)
+			if #equip > 0 then
+				local c = feixiangPickFrom(self, forced_who, equip, judge, false)
+				if not c then
+					self:sortByKeepValue(equip)
+					c = equip[1]
+				end
+				return forced_who, c
+			end
+			local hand = feixiangHandCards(forced_who)
+			if #hand > 0 then return forced_who, hand[math.random(1, #hand)] end
+			return nil
+		end
+		-- friend/self target: own or friend hand first, then friendly equipment
+		local c = feixiangPickFrom(self, self.player, feixiangHandCards(self.player), judge, true)
+		if c then return self.player, c end
+		for _, p in ipairs(friends) do
+			c = feixiangPickFrom(self, p, feixiangHandCards(p), judge, false)
+			if c then return p, c end
+		end
+		return friendly_equip_lowest()
 	end
+	if low_judge and not peach_judge then
+		-- low: enemy equipment first (good result or not, still strips the enemy)
+		local p, c = enemy_equip_first()
+		if p then return p, c end
+		return enemy_hand_random()
+	end
+	-- high: own hand -> friend hand -> friendly lowest-value equipment
+	local p, c = own_then_friend_hand()
+	if p then return p, c end
+	return friendly_equip_lowest()
+end
 
-    if #retrial_targets>0 then
-		table.sort(retrial_targets, compare_func)
-        for _, t in ipairs(retrial_targets) do
-			if t.value >= 5 then return t.player end
-        end
-    end
+sgs.ai_skill_playerchosen.feixiang = function(self, targets)
+	local judge = self.player:getTag("feixiang_judge"):toJudge()
+	if not judge or not judge.card then return nil end
+	-- Peach judge: only retrial if a non-Peach card for us exists (never give Peach to enemy)
+	local low_judge = self:getUseValue(judge.card) < feixiangLowJudgeThreshold
+	local peach_judge = judge.card:isKindOf("Peach")
+	local enemies, friends = feixiangSplit(self)
+	local p, c = feixiangPickRetrial(self, judge, low_judge, enemies, friends, nil, peach_judge)
+	if p then return p end
 	return nil
 end
 
 sgs.ai_skill_cardchosen.feixiang = function(self, who, flags)
-	local flag = "es"
-	local judge=self.player:getTag("feixiang_judge"):toJudge()
-	local cards={}
-	table.insert(cards,judge.card)
-	--local ex_id = self:getRetrialCardId(cards, judge)
-
-	if who:objectName() == self.player:objectName() or self.player:hasSkill("duxin") then
-		flag  = "hes"
-	end
+	local judge = self.player:getTag("feixiang_judge"):toJudge()
+	if not judge or not judge.card then return nil end
+	local low_judge = self:getUseValue(judge.card) < feixiangLowJudgeThreshold
+	local peach_judge = judge.card:isKindOf("Peach")
+	local enemies, friends = feixiangSplit(self)
+	local p, c = feixiangPickRetrial(self, judge, low_judge, enemies, friends, who, peach_judge)
+	if c then return c end
+	-- no legal retrial card: fall back to any visible card of the given target
+	local is_self = who:objectName() == self.player:objectName()
+	local flag = is_self and "hes" or "es"
 	local cards1 = sgs.QList2Table(who:getCards(flag))
-	local self_card =  who:objectName()== self.player:objectName()
-	local new_id=self:getRetrialCardId(cards1, judge, self_card)
-	if new_id ~= -1 then
-		return sgs.Sanguosha:getCard(new_id)
-	end
-
+	if #cards1 == 0 then return nil end
 	return cards1[math.random(1, #cards1)]
 end
 
