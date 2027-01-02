@@ -46,7 +46,7 @@ class Player : public QObject
     Q_PROPERTY(bool chained READ isChained WRITE setChained NOTIFY chainedchanged)
     Q_PROPERTY(bool removed READ isRemoved WRITE setRemoved NOTIFY removedChanged)
     Q_PROPERTY(bool owner READ isOwner WRITE setOwner NOTIFY owner_changed)
-    Q_PROPERTY(bool role_shown READ hasShownRole WRITE setShownRole)
+    Q_PROPERTY(bool role_shown READ hasShownRole WRITE setShownRole NOTIFY role_shown_changed)
 
     Q_PROPERTY(bool general_showed READ hasShownGeneral WRITE setGeneralShowed NOTIFY head_state_changed)
     Q_PROPERTY(bool general2_showed READ hasShownGeneral2 WRITE setGeneral2Showed NOTIFY deputy_state_changed)
@@ -438,6 +438,7 @@ signals:
 
     void kingdom_changed(const QString &new_kingdom);
     void role_changed(const QString &new_role);
+    void role_shown_changed(bool shown);
     void general_changed(const QString &general_name);
     void general2_changed(const QString &general2_name);
     void state_changed(const QString &new_state);

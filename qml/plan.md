@@ -220,7 +220,7 @@
 - **旧代码宏定义注意**：`G_ROOM_SKIN`/`G_DASHBOARD_LAYOUT`/`G_ROOM_LAYOUT`/`G_PHOTO_LAYOUT`/`G_COMMON_LAYOUT` 等是宏定义（`#define`，在 `SkinBank.h:481-485`，**非全局变量**），旧 `uibackup` 代码大量使用（如 `G_COMMON_LAYOUT.m_cardNormalHeight`、`G_ROOM_LAYOUT.m_discardPilePadding` 等）。`SkinBank.h`/`SkinBank.cpp` 在 `uibackup/`（含 `QSanRoomSkin` 完整定义：`PlayerCardContainerLayout`/`DashboardLayout`/`PhotoLayout` 结构、`getSkillButtonPixmap`/`getButtonPixmap` 等、`S_SKIN_KEY_EQUIP_ICON`/`S_SKIN_KEY_EQUIP_BROKEN_ICON` 等皮肤键）；`src/dialog/uilegacy/` 也有一份（仍在用，非死代码）。阅读旧代码时 `G_*` 形式的标识符需确认是宏还是变量。
 - **兼容性**：保留 `MainWindow` 现有 `qml_switchToRoomScene` 等接口签名。
 - **QTBUG-147713 workaround**（`property list<xxx>` 导致 qmlformat 解析错乱）：workaround 是加一个字母序靠后的 property——RoomScene.qml 用 `readonly property int zzzWorkaroundQTBUG147713: 0`（`zzz` 前缀确保排在 `otherPhotos` 后）。**删除条件**：之后若新增 property 字母序排在 `list<xxx>` 类型 property 之后，该 property 自然承担"排序靠后"角色，即可删除 `zzzWorkaroundQTBUG147713`。
-- **QTBUG-148521 workaround**（qmlformat 6.11.1：函数 `: var` 返回类型注解 + `.qmlformat.ini` 设 `MaxColumnWidth` → 函数体缩进错乱 + 末尾多 `}`；`:string` 返回类型不触发，仅 `: var` 触发）：`RoomScene.qml` `findPhotoByPlayerName` 暂不加 `: var`（带 `// TODO: add : var once QTBUG-148521 is resolved` 注释），忍受运行时 "insufficiently annotated" 警告（`target.addEquip`/`removeEquip` 调用）。**删除条件**：QTBUG-148521 修复后加回 `: var`。
+- **QTBUG-148521 注意**（qmlformat 6.11.1：函数 `: var` 返回类型注解 + `.qmlformat.ini` 设 `MaxColumnWidth` → 函数体缩进错乱 + 末尾多 `}`；`:bool`/`:string`/`:Photo` 等具体类型不触发，仅 `: var` 触发）：函数返回类型不写 `: var`，改用具体类型（如 `findPhotoByPlayerName` 标 `: Photo`、找不到返回 `null`，调用处按玩家存在直接链式取 `.equipArea`/`.judgeArea`）。
 
 ## 5. 关键代码流程
 
@@ -538,6 +538,15 @@
   - 两个 extra compiler 均为 `no_link`（后者 `target_predeps`），只把 `rocks.qmltypes` 挂进主二进制前置依赖。
 - 确认 VS Code 官方 Qt QML 扩展（`theqtcompany.qt-qml`）通过启动 `qmlls`（`-I` 传 `additionalImportPaths` 与 `QT_INSTALL_QML`）做 QML 诊断，`BUILD_DIR` 仅由 `qt-cpp` 扩展从 CMake 项目提供（本 qmake 项目为空）；本机新增 `.vscode/settings.json` 配置 `qt-qml.qmlls.additionalImportPaths` 指向 `../build-QSanguosha-Qt_6-Release/qml-modules` 与 `../build-QSanguosha-Qt_6-Debug/qml-modules`（`.vscode` 已在 `.gitignore` 中忽略）。
 - 未改任何 `.qml` 文件。剩余告警类别已归类到"设计决策与约定 -> 其他"（上下文属性与代码级告警），供后续处理。
+
+### 2027-01-02：role_shown 补充 NOTIFY
+- `Player::role_shown` 的 `Q_PROPERTY` 增加 `NOTIFY role_shown_changed`（新增信号 `void role_shown_changed(bool shown)`），`Player::setShownRole` 改为仅在 `role_shown` 值变化时赋值并 emit（原实现仅赋值不 emit，调用方含 Lua 绑定）。
+- `Player::screenname` 不加 `CONSTANT` 也不加 `NOTIFY`，保留 `qml/Photo.qml` 中 `screenName` 的 `stale-property-read` 告警作提示；不为此加 `.qmllint.ini` 屏蔽。
+
+### 2027-01-02：补函数返回类型消除部分 missing-property
+- `qml/RoomScene.qml` 的 `findPhotoByPlayerName(playerName: string): Photo` 补 `: Photo` 返回类型并去掉 QTBUG-148521 TODO 注释（`: Photo` 不触发该 qmlformat `: var` bug），消除 4 处 `findPhotoByPlayerName(...).equipArea`/`.judgeArea` 在 `"undefined"` 上的 `missing-property`。
+- `qml/Dashboard.qml` Cancel 按钮 `onClicked` 中 `dashboard.cardArea.unselectAll()` 改为内部 id 直调 `cardArea.unselectAll()`（`Dashboard` 未导出 `cardArea` 属性/别名，`dashboard.cardArea` 在运行时为 `undefined`，`Playing` 状态点 Cancel 会抛 TypeError）；消除该处 `missing-property` 与潜在运行时错误。
+- 确认 qmllint 本地目录内组件互引需带 `-I qml`（同时带 `-I <构建目录>/qml-modules`）。
 
 ## 7. 下一步
 

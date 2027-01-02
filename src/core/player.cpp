@@ -68,7 +68,10 @@ bool Player::hasShownRole() const
 
 void Player::setShownRole(bool shown)
 {
-    this->role_shown = shown;
+    if (this->role_shown != shown) {
+        this->role_shown = shown;
+        emit role_shown_changed(shown);
+    }
 }
 
 void Player::setHp(int hp)

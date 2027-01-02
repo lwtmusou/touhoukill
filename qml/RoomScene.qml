@@ -48,8 +48,7 @@ CppRoomScene {
     signal spaceClicked
 
     // Find a non-self Photo by player objectName. Returns null if not found.
-    // TODO: add `: var` return value type notation once QTBUG-148521 is resolved
-    function findPhotoByPlayerName(playerName: string) {
+    function findPhotoByPlayerName(playerName: string): Photo {
         for (var i = 0; i < otherPhotos.length; ++i) {
             var p = otherPhotos[i].player;
             if (p !== null && p.objectName === playerName)

@@ -182,7 +182,7 @@ Item {
 
                     if (basic === Client.Playing) {
                         // Just unselect all (no server response for Playing cancel).
-                        dashboard.cardArea.unselectAll();
+                        cardArea.unselectAll();
                     } else if (basic === Client.Responding || basic === Client.AskForShowOrPindian || basic === Client.Discarding || basic === Client.Exchanging || basic
                                === Client.AskForSkillInvoke || basic === Client.AskForPlayerChoose) {
                         if (rs !== null)
