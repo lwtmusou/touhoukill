@@ -410,7 +410,9 @@ SWIGDEPENDS += $$_PRO_FILE_PWD_/swig/sanguosha.i \
                $$_PRO_FILE_PWD_/swig/qvariant.i
 
 SWIG_bin = "swig"
-contains(QMAKE_HOST.os, "Windows"): SWIG_bin = "$$_PRO_FILE_PWD_/tools/swig/swig.exe"
+contains(QMAKE_HOST.os, "Windows") {
+    exists("$$_PRO_FILE_PWD_/tools/swig/swig.exe"): SWIG_bin = "$$_PRO_FILE_PWD_/tools/swig/swig.exe"
+}
 contains(QMAKE_HOST.os, "Darwin"): contains(QMAKE_HOST.arch, "arm64"): SWIG_bin = "/opt/homebrew/bin/swig"
 
 swig.commands = "$$system_path($$SWIG_bin) -c++ -lua -cppext cpp -o ${QMAKE_FILE_OUT} ${QMAKE_FILE_NAME}"

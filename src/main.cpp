@@ -25,7 +25,11 @@ int main(int argc, char *argv[])
     }
 
 #ifdef QT_NO_DEBUG
-    // QDir::setCurrent(qApp->applicationDirPath());
+    if (argc > 1 && strcmp(argv[1], "-debug") == 0) {
+        //
+    } else {
+        QDir::setCurrent(qApp->applicationDirPath());
+    }
 #endif
 
 #ifdef Q_OS_LINUX
