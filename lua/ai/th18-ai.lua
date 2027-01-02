@@ -186,8 +186,75 @@ sgs.ai_skill_invoke.juezhu = function(self, data)
 	return self:getCardsNum("Slash") > getCardsNum("Slash", target, self.player)
 end
 
---[战意] 可将X张牌(X=体力值与手牌数之差，至少1)当【杀】使用或打出
---[战意] 可将X张牌(X=体力值与手牌数之差，至少1)当【杀】使用或打出 (ViewAsSkill 自动处理响应; 这里只给个不干扰的占位)
+--[zhanyi] Use X cards (X = HP - hand count, at least 1) as a Slash.
+-- Rule: X = max(1, |HP - handcount|); in the play phase only when Slash::IsAvailable
+-- holds (can still Slash this turn); as a response (SavageAssault / Duel / etc. asking
+-- for a Slash) it can also be played as a Slash.
+-- Cost: X handcards for the effect of 1 Slash. X=1 is near free; the larger X the worse.
+-- Policy: use actively when X=1; never when X>2, except at low HP when asked to respond.
+local zhanyi_skill = {}
+zhanyi_skill.name = "zhanyi"
+table.insert(sgs.ai_skills, zhanyi_skill)
+local function zhanyi_num(player)
+	return math.max(1, math.abs(player:getHp() - player:getHandcardNum()))
+end
+
+-- allow X>2 only while responding to a Slash request (SavageAssault / Duel) and low HP
+local function zhanyi_responding_slash()
+	local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+	return pattern ~= nil and pattern:find("slash") ~= nil
+end
+-- low HP: down to 1 HP (near the dying line); follow the dying threshold when it changes
+local function zhanyi_emergency(player)
+	return player:getHp() <= player:dyingThreshold() and player:getHp() <= 1
+end
+-- a Peach / Analeptic on hand can save us -> do not burn X>2 zhanyi, keep the cards
+local function zhanyi_has_rescue(player)
+	local rescue = sgs.QList2Table(player:getCards("he"))
+	for _, c in ipairs(rescue) do
+		if c:isKindOf("Peach") or c:isKindOf("Analeptic") then return true end
+	end
+	return false
+end
+
+sgs.ai_view_as.zhanyi = function(card, player, card_place, class_name)
+	-- handle Slash requests only
+	if class_name and class_name ~= "Slash" then return nil end
+	if not class_name then
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+		if not pattern or not pattern:find("slash") then return nil end
+	end
+	if card_place == sgs.Player_PlaceSpecial or card:hasFlag("using") then return nil end
+	local x = zhanyi_num(player)
+	-- no Slash window in the play phase -> do not offer
+	local reason = sgs.Sanguosha:getCurrentCardUseReason()
+	if reason == sgs.CardUseStruct_CARD_USE_REASON_PLAY and not sgs.Slash_IsAvailable(player) then return nil end
+	-- normally X<=2 only; X>=3 only at 1 HP, asked for a Slash, with no Peach/Analeptic
+	if x > 2 and not (zhanyi_responding_slash() and zhanyi_emergency(player) and not zhanyi_has_rescue(player)) then return nil end
+	return ("slash:zhanyi[%s:%s]=%d"):format(card:getSuitString(), card:getNumberString(), card:getEffectiveId())
+end
+
+zhanyi_skill.getTurnUseCard = function(self, inclusive)
+	local player = self.player
+	local x = zhanyi_num(player)
+	-- play phase: never use X>2 proactively; at low HP it is still only a survival tool
+	if x > 2 then return nil end
+	if not sgs.Slash_IsAvailable(player) then return nil end
+	local cards = sgs.QList2Table(player:getCards("hs"))
+	if #cards < x then return nil end
+	self:sortByKeepValue(cards)
+	local ids = {}
+	for i = 1, x do ids[#ids + 1] = cards[i]:getEffectiveId() end
+	local card_str = ("slash:zhanyi[to_be_decided:0]=%s"):format(table.concat(ids, "+"))
+	-- only fold when there is an enemy the Slash can actually reach and hurt
+	local probe = sgs.Card_Parse(card_str)
+	local usable = false
+	for _, enemy in ipairs(self.enemies) do
+		if player:canSlash(enemy) and self:slashIsEffective(probe, enemy) then usable = true break end
+	end
+	if not usable then return nil end
+	return probe
+end
 
 -- ===== 菅牧典 =====
 --[挑唆] 其他角色出牌阶段开始时，可将一张黑色牌交给其并横置或重置其与另一名角色；其此阶段用杀次数+1无距离，且杀/决斗不能选与它横竖状态不同的角色

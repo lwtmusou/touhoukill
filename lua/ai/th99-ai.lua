@@ -755,6 +755,31 @@ function SmartAI:touhouDamageTransfer(player)
 	end
 	return false
 end
+--[zheshe] External view: the holder can discard a red handcard to prevent the hit and
+-- reflect 1 damage onto someone else (that someone then draws lost HP cards).
+-- So a Slash / damage trick aimed at a holder who still has a red handcard is a wasted hit.
+-- Rule: not a friend + target has zheshe + target still has a red handcard.
+-- NOTE: Slash flow falls back to forbidden targets when there is no other choice,
+-- so when the only remaining enemy is Sunny, the AI still attacks her as usual.
+local function zhesheBlock(self, from, to)
+	if not to or to:isDead() then return false end
+	if not to:hasSkill("zheshe") then return false end
+	if self:isFriend(from, to) then return false end
+	for _, c in sgs.qlist(to:getHandcards()) do
+		if c:isRed() then return true end
+	end
+	return false
+end
+sgs.ai_slash_prohibit.zheshe = function(self, from, to, card)
+	return zhesheBlock(self, from, to)
+end
+sgs.ai_trick_prohibit.zheshe = function(self, from, to, card)
+	if not card or not self:touhouIsDamageCard(card) then return false end
+	return zhesheBlock(self, from, to)
+end
+sgs.ai_damage_prohibit.zheshe = function(self, from, to, damage)
+	return zhesheBlock(self, from, to)
+end
 --[助戏]
 sgs.ai_skill_invoke.zhuxi =  function(self, data)
 	local target = data:toPlayer()

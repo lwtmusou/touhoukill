@@ -7253,6 +7253,10 @@ function SmartAI:touhouRecoverAfterAttack(damage,player)
 	and damage.damage ==player:getHp() and damage.damage == 1 and self:invokeTouhouJudge(player) then
 		return 1
 	end
+	-- bianhuan_hegemony: may lose 1 HP to prevent this damage (1 point of value)
+	if player:hasSkill("bianhuan_hegemony") then
+		return 1
+	end
 	return 0
 end
 

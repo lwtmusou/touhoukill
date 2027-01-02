@@ -733,6 +733,38 @@ sgs.ai_damageInflicted.shaojie =function(self, damage)
 	return damage
 end
 
+--[shaojie] External view: if the attacker has a shown handcard and this card has
+-- the same color as one of them, hitting the shaojie holder is wasted (it gets prevented).
+-- Same rule as ai_damageInflicted.shaojie: the card's color matches any shown handcard
+-- of the player, or the card itself is a shown card.
+-- So when picking Slash / damage-trick targets, mark that "wasted hit" as unprofitable
+-- and skip the holder.
+-- (Avoid only; no card-order combo that spends the same-color card first and comes back.)
+local function shaojieBlock(self, from, to, card)
+	if not to or to:isDead() then return false end
+	if not to:hasSkill("shaojie") then return false end
+	if self:isFriend(from, to) then return false end
+	if not card then return false end
+	if card:hasFlag("showncards") then return true end
+	local suit = card:getColor()
+	for _, id in sgs.qlist(from:getShownHandcards()) do
+		local c = sgs.Sanguosha:getCard(id)
+		if c and c:getColor() == suit then return true end
+	end
+	return false
+end
+sgs.ai_slash_prohibit.shaojie = function(self, from, to, card)
+	return shaojieBlock(self, from, to, card)
+end
+sgs.ai_trick_prohibit.shaojie = function(self, from, to, card)
+	if not self:touhouIsDamageCard(card) then return false end
+	return shaojieBlock(self, from, to, card)
+end
+sgs.ai_damage_prohibit.shaojie = function(self, from, to, damage)
+	if not damage or not damage.card then return false end
+	return shaojieBlock(self, from, to, damage.card)
+end
+
 --秋穰子
 --[丰穰]
 local fengrang_skill = {}

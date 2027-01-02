@@ -141,6 +141,55 @@ sgs.ai_skill_invoke.yaoshi_hegemony = function(self, data)
 	return true
 end
 
+--[yaoshi_hegemony] Target of a yaoshi source: damage from a friend who has yaoshi
+-- will be prevented and turned into 1 recovery, so do not dodge - decline to respond.
+-- Covers the hegemony damage cards: Slash / Duel / FireAttack / SavageAssault / ArcheryAttack.
+-- Applies when: source ~= self; source has yaoshi; source is a friend; HP can still
+-- take the hit (>1) so there is room to save yourself.
+-- (No yaoshi on the source, or an enemy source -> applies nothing, respond as usual.)
+function SmartAI:yaoshiHurtInstead(from, to)
+	if not from or not to or from:objectName() == to:objectName() then return false end
+	if not from:hasSkill("yaoshi_hegemony") then return false end
+	if not self:isFriend(from, to) then return false end
+	-- can still survive this hit, otherwise keep the jink/slash for self rescue
+	return to:getHp() > 1
+end
+
+-- Slash -> asked for a Jink: source has yaoshi and is a friend -> skip the Jink
+local yaoshi_old_slash_jink = sgs.ai_skill_cardask["slash-jink"]
+if type(yaoshi_old_slash_jink) == "function" then
+	sgs.ai_skill_cardask["slash-jink"] = function(self, data, pattern, target)
+		if type(data) == "userdata" then
+			local ok, effect = pcall(function() return data:toSlashEffect() end)
+			if ok and effect and effect.from and self:yaoshiHurtInstead(effect.from, self.player) then return "." end
+		end
+		return yaoshi_old_slash_jink(self, data, pattern, target)
+	end
+end
+
+-- Duel -> asked for a Slash: target is the duel opponent (source), friend with yaoshi -> skip
+local yaoshi_old_duel_slash = sgs.ai_skill_cardask["duel-slash"]
+if type(yaoshi_old_duel_slash) == "function" then
+	sgs.ai_skill_cardask["duel-slash"] = function(self, data, pattern, target)
+		if target and self:yaoshiHurtInstead(target, self.player) then return "." end
+		return yaoshi_old_duel_slash(self, data, pattern, target)
+	end
+end
+
+-- SavageAssault / ArcheryAttack -> asked for a Slash/Jink: target is the source,
+-- friend with yaoshi -> decline. Both go through ai_skill_cardask.aoe, so wrapping aoe covers them.
+local yaoshi_old_aoe = sgs.ai_skill_cardask.aoe
+if type(yaoshi_old_aoe) == "function" then
+	sgs.ai_skill_cardask.aoe = function(self, data, pattern, target, name)
+		if target and self:yaoshiHurtInstead(target, self.player) then return "." end
+		return yaoshi_old_aoe(self, data, pattern, target, name)
+	end
+end
+
+-- FireAttack: the "@fire_attack_show" ask is not a damage response, and the damage
+-- comes from the user discarding a same-suit card, so the target cannot cancel it.
+-- useCardFireAttack only targets enemies anyway, so no change here.
+
 --藤原妹红
 --[凯风]
 sgs.ai_skill_invoke.kaifeng = true

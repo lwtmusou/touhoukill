@@ -268,14 +268,24 @@ sgs.ai_skill_invoke.shehuo = function(self, data)
 	local incoming = sgs.cloneCard(parts[4], sgs.Card_NoSuit, 0)
 	if not incoming then return false end
 	local ndtrick = incoming:isNDTrick()
-	incoming:deleteLater()
 	if self.player == from then
-		-- attacker: the target will counter us if it can, so only invoke when it cannot
-		return self:isEnemy(to) and not shehuo_counter_target(self, to, ndtrick)
+		-- attacker(探女自己出牌): 目标能反打 -> 不发动(送人头); 不能反打 -> 发动(变成不可响应的牌)
+		local result = self:isEnemy(to) and not shehuo_counter_target(self, to, ndtrick)
+		incoming:deleteLater()
+		return result
 	elseif self.player == to then
-		-- target: cancel and counter the attacker when possible
-		return self:isEnemy(from) and shehuo_counter_target(self, self.player, ndtrick)
+		-- 目标是探女. 她要二选一: (a) 用不同类别牌反打 -> 取消目标并反打对方; (b) 令此牌不可响应(杀必中/锦囊不可无懈).
+		-- 收益比较只在"自己有牌可反打"时才有意义; 无牌反打只能吃(b), 那要看自己扛不扛得住.
+		if not self:isEnemy(from) then
+			incoming:deleteLater()
+			return false
+		end
+		local canCounter = shehuo_counter_target(self, self.player, ndtrick)
+		local worth = self:shehuoBenefit(incoming, from, self.player, canCounter)
+		incoming:deleteLater()
+		return worth
 	end
+	incoming:deleteLater()
 	return false
 end
 sgs.ai_skill_use["BasicCard+^Jink,EquipCard|.|.|sqchuangshi"] = function(self, prompt, method)
@@ -320,6 +330,44 @@ sgs.ai_skill_use["TrickCard+^Nullification,EquipCard|.|.|sqchuangshi"] = functio
 		return shehuo_use_counter(self, target, "trick")
 	end
 	return "."
+end
+
+--[shehuo] Benefit comparison: the two-way choice belongs to the target (Sagume herself),
+-- i.e. she picks the better of "counter with a card of a different category" and
+-- "make this card unrespondable". (cf. askForUseCard(player, ...) in th15.cpp)
+--   A. counter: spend one card of a different category, cancel this target and play
+--      that card at the opponent -> cancels the hit + hurts the opponent back
+--   B. unrespondable: spend nothing, but must take this card (cannot Jink / Nullify)
+-- Choose: counter first when possible; switch to B only when the counter card's
+-- cost outweighs the gain.
+function SmartAI:shehuoBenefit(incoming, from, to, canCounter)
+	local isSlash = incoming:isKindOf("Slash")
+	-- (B) gain of unrespondable: the value of this card landing / taking effect
+	local gainB = isSlash and 1.0 or 0.8
+	-- (A) gain of counter: cancel self as target (= avoid the hit) + land the counter card on the opponent
+	local avoidLoss = isSlash and ((self:getCardsNum("Jink", to) > 0) and 0.5 or 1.2) or 0.8
+	if to:getHp() <= 1 then avoidLoss = avoidLoss + 1.0 end
+	local gainA = avoidLoss + 0.5
+	-- cost of counter: is the different-category card worth giving up (estimate via cheapest)
+	local costA = 0.6
+	if not canCounter then costA = 99 end
+	local netA = gainA - costA
+	-- at 1 HP without a Jink, counter to block the hit; otherwise pick by net gain
+	if to:getHp() <= 1 and isSlash then return true end
+	return netA >= gainB
+end
+
+--[shehuo] External view: a single-target normal trick aimed at Sagume lets her counter
+-- (play a different-category card back) and cancel the target - a wasted card for us.
+-- So "use a normal trick on Sagume" is marked unprofitable.
+-- Only trick_prohibit is added: Slash against Sagume is unaffected (explicit requirement).
+-- Condition: not a friend + target is Sagume + the card is an NDTrick (not delayed/equip) + she has a counter card.
+sgs.ai_trick_prohibit.shehuo = function(self, from, to, card)
+	if not to or to:isDead() then return false end
+	if not to:hasSkill("shehuo") then return false end
+	if self:isFriend(from, to) then return false end
+	if not card or not card:isNDTrick() then return false end
+	return shehuo_counter_target(self, to, true)
 end
 
 --[慎言]

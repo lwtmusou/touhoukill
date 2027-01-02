@@ -813,7 +813,38 @@ sgs.ai_skill_invoke.dongjie_hegemony = function(self, data)
 	return self:isFriend(to) ~= to:faceUp()
 end
 
---[冰魄]
+--[bingpo] Compulsory: prevent non-fire damage when damage >= target's current HP.
+-- ai_damageInflicted already zeroes the predicted damage, but that only feeds the
+-- damage forecast; it never reaches the "do not pick this target" layer. Add
+-- ai_slash_prohibit / ai_trick_prohibit / ai_damage_prohibit on the same rule.
+-- Rule: not a friend (do not hurt our own side) + non-fire + damage >= target's current HP.
+-- Fire damage, or damage below current HP (2 HP taking 1) is NOT blocked.
+local function bingpoBlock(self, from, to, damage)
+	if not to or to:isDead() then return false end
+	if not to:hasSkill("bingpo") and not to:hasSkill("bingpo_hegemony") then return false end
+	if self:isFriend(from, to) then return false end
+	if damage.nature == sgs.DamageStruct_Fire then return false end
+	return damage.damage >= to:getHp()
+end
+sgs.ai_slash_prohibit.bingpo = function(self, from, to, card)
+	local damage = sgs.DamageStruct(card, from, to, 1, self:touhouDamageNature(card, from, to))
+	return bingpoBlock(self, from, to, damage)
+end
+sgs.ai_slash_prohibit.bingpo_hegemony = sgs.ai_slash_prohibit.bingpo
+sgs.ai_trick_prohibit.bingpo = function(self, from, to, card)
+	-- only damage-dealing tricks matter (Duel / AOE / FireAttack and the like)
+	if not (card:isKindOf("Duel") or card:isKindOf("AOE") or card:isKindOf("FireAttack")
+		or sgs.dynamic_value.damage_card[card:getClassName()]) then
+		return false
+	end
+	local damage = sgs.DamageStruct(card, from, to, 1, self:touhouDamageNature(card, from, to))
+	return bingpoBlock(self, from, to, damage)
+end
+sgs.ai_trick_prohibit.bingpo_hegemony = sgs.ai_trick_prohibit.bingpo
+sgs.ai_damage_prohibit.bingpo = function(self, from, to, damage)
+	return bingpoBlock(self, from, to, damage)
+end
+sgs.ai_damage_prohibit.bingpo_hegemony = sgs.ai_damage_prohibit.bingpo
 sgs.ai_skill_invoke.bingpo =  true
 sgs.ai_damageInflicted.bingpo =function(self, damage)
 	if damage.nature ~= sgs.DamageStruct_Fire then
